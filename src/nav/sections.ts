@@ -14,6 +14,8 @@ export interface Section {
   lines?: boolean;
   /** Its list is a tab of our Community page. */
   community?: boolean;
+  /** Each of its entries has a page that is not built like that of a mod, and stays GameBanana's. */
+  own?: boolean;
 }
 
 const section = (model: string, slug: string, name: string, one: string, icon: IconName, more: Partial<Section> = {}): Section => ({
@@ -26,6 +28,7 @@ const section = (model: string, slug: string, name: string, one: string, icon: I
 });
 const lines = { lines: true };
 const community = { community: true };
+const own = { own: true };
 
 // GameBanana's data feed often gives only the model name of a section. This is our own order.
 const LIST: Section[] = [
@@ -44,7 +47,7 @@ const LIST: Section[] = [
   section('Blog', 'blogs', 'Blogs', 'Blog', 'rss', { ...lines, ...community }),
   section('Concept', 'concepts', 'Concepts', 'Concept', 'palette'),
   section('Project', 'projects', 'Projects', 'Project', 'briefcase'),
-  section('Contest', 'contests', 'Contests', 'Contest', 'trophy'),
+  section('Contest', 'contests', 'Contests', 'Contest', 'trophy', own),
   section('Event', 'events', 'Events', 'Event', 'calendar'),
   section('Jam', 'jams', 'Jams', 'Jam', 'zap', community),
   section('Poll', 'polls', 'Polls', 'Poll', 'vote', { ...lines, ...community }),
@@ -52,11 +55,11 @@ const LIST: Section[] = [
   section('Wiki', 'wikis', 'Wikis', 'Wiki', 'book-open', { ...lines, ...community }),
   section('Idea', 'ideas', 'Ideas', 'Idea', 'lightbulb', { ...lines, ...community }),
   section('Initiative', 'initiatives', 'Initiatives', 'Initiative', 'target', { ...lines, ...community }),
-  section('Studio', 'studios', 'Studios', 'Studio', 'star', community),
-  section('Club', 'clubs', 'Clubs', 'Club', 'users', community),
+  section('Studio', 'studios', 'Studios', 'Studio', 'star', { ...community, ...own }),
+  section('Club', 'clubs', 'Clubs', 'Club', 'users', { ...community, ...own }),
   section('Model', 'models', 'Models', 'Model', 'box'),
   section('Review', 'reviews', 'Reviews', 'Review', 'clipboard-check', lines),
-  section('Collection', 'collections', 'Collections', 'Collection', 'library'),
+  section('Collection', 'collections', 'Collections', 'Collection', 'library', own),
 ];
 
 // Not lists of ours, but their entries turn up in search and in the feed.

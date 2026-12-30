@@ -58,7 +58,7 @@ test('NavOptions explains what it still changes', async ({ page }) => {
   await expect(note).toHaveCount(0);
 });
 
-for (const path of ['/members/1000001', '/members/1000002', '/members/lists/likes/1000002', '/members/reminders/1000001', '/mods/123']) {
+for (const path of ['/members/1000001', '/members/1000002', '/members/lists/likes/1000002', '/members/reminders/1000001', '/apps/123']) {
   test(`${path} gets nothing extra`, async ({ page }) => {
     await page.goto(path);
     await expect(bar(page).getByRole('button', { name: 'My games' })).toBeVisible();
@@ -86,7 +86,7 @@ test('the original form still saves by itself', async ({ page, server }) => {
 
 test('the sections are there right after logging in', async ({ page, server }) => {
   asGuest(server);
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(page.locator('bgbui-bar').getByRole('link', { name: 'Log in' })).toBeVisible();
   server.reset();
   await page.goto('/members/settings/identity/1000001');

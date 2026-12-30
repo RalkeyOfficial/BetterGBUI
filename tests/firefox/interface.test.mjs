@@ -16,7 +16,7 @@ after(async () => {
 });
 
 test('from the avatar menu to a setting and back', async () => {
-  await ff.open('/mods/123');
+  await ff.open('/apps/123');
   await (await ff.inShadow('bgbui-bar', '[aria-label^="Your account"]')).click();
   await (await ff.inShadow('bgbui-bar', 'a[href$="bgbui=settings/account"]')).click();
   const find = await ff.inShadow('bgbui-view', 'input[type="search"]');
@@ -35,7 +35,7 @@ test('from the avatar menu to a setting and back', async () => {
 
 test('the login goes along with our requests, on both kinds of page', async () => {
   for (const [path, host] of [
-    ['/mods/123', 'bgbui-bar'],
+    ['/apps/123', 'bgbui-bar'],
     ['/?bgbui=status', 'bgbui-view'],
   ]) {
     site.reset();

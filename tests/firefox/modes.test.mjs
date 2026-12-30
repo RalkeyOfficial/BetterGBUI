@@ -24,7 +24,7 @@ test('our view replaces the page', async () => {
 });
 
 test('other pages keep running without their bars', async () => {
-  await ff.open('/mods/123');
+  await ff.open('/apps/123');
   assert.equal(await ff.visible('#MainContent h1'), true);
   assert.equal(await ff.driver.executeScript(() => document.documentElement.dataset.late), '1');
   assert.equal(await ff.visible('#PrimaryNav'), false);
@@ -33,7 +33,7 @@ test('other pages keep running without their bars', async () => {
 
 test('original mode leaves the page alone and can be left', async () => {
   await ff.driver.executeScript(() => sessionStorage.setItem('bgbui:original', '1'));
-  await ff.open('/mods/123');
+  await ff.open('/apps/123');
   assert.equal(await ff.visible('#PrimaryNav'), true);
   await (await ff.inShadow('bgbui-original', 'button')).click();
   await ff.driver.wait(async () => !(await ff.visible('#PrimaryNav').catch(() => true)), 5000);

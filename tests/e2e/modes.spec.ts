@@ -10,7 +10,7 @@ test('our view replaces the page', async ({ page }) => {
 });
 
 test('other pages keep running without their bars', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(page.locator('#MainContent h1')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-late');
   await expect(page.locator('#PrimaryNav')).toBeHidden();
@@ -18,7 +18,7 @@ test('other pages keep running without their bars', async ({ page }) => {
 });
 
 test('original mode leaves the page alone and can be left', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await page.evaluate(() => sessionStorage.setItem('bgbui:original', '1'));
   await page.reload();
   await expect(page.locator('#PrimaryNav')).toBeVisible();
@@ -35,7 +35,7 @@ test('pages that are not GameBanana pages are left alone', async ({ page }) => {
 });
 
 test("GameBanana's styles do not reach ours", async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await page.evaluate(() => sessionStorage.setItem('bgbui:original', '1'));
   await page.reload();
   const button = page.getByRole('button', { name: 'Back to BetterGBUI' });

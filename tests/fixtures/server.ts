@@ -16,7 +16,7 @@ export interface Reply {
 }
 export interface Hit {
   method: string;
-  /** `/mods/123` for a page, `Member/UiConfig` for data. */
+  /** `/apps/123` for a page, `Member/UiConfig` for data. */
   path: string;
   query: string;
   body: string;

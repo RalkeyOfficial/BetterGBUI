@@ -6,6 +6,20 @@ const PLACE_NAMES = ['activity', 'people', 'status', 'uploads', 'all'] as const;
 /** Tabs of a game that are not a section, with the part of GameBanana's address for them. */
 const GAME_TABS = { start: 'start', featured: 'featured', replies: 'discussions' } as const;
 
+/** Tabs of a post with the part of GameBanana's address for them. Overview has none. */
+const POST_TABS = {
+  files: 'download',
+  updates: 'updates',
+  issues: 'issues',
+  todos: 'todos',
+  license: 'license',
+  likes: 'likes',
+  subscribers: 'subscribers',
+  collections: 'collections',
+  thankers: 'thankers',
+} as const;
+
+export type PostTab = 'overview' | keyof typeof POST_TABS;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 export type PlaceName = (typeof PLACE_NAMES)[number];
 export type View =
@@ -17,7 +31,9 @@ export type View =
   | { name: 'game'; id: number; tab: string }
   | { name: 'category'; model: string; id: number }
   /** The tab is a section's model name, `spotlight` or `replies`. */
-  | { name: 'community'; tab: string };
+  | { name: 'community'; tab: string }
+  /** `files` is Overview, scrolled to the files. */
+  | { name: 'post'; model: string; id: number; tab: PostTab };
 export type Mode = { kind: 'replaced'; view: View } | { kind: 'framed' } | { kind: 'original'; failed: boolean };
 
 const ORIGINAL = 'bgbui:original';
@@ -45,6 +61,10 @@ function pathOf(view: View): string {
       if (tab === 'about') return `/?bgbui=game/${id}/about`;
       const own = Object.entries(GAME_TABS).find(([key]) => key === tab)?.[1];
       return own ? `/games/${own}/${id}` : `/${sectionOf(tab).slug}/games/${id}`;
+    }
+    case 'post': {
+      const { slug } = sectionOf(view.model);
+      return view.tab === 'overview' ? `/${slug}/${view.id}` : `/${slug}/${POST_TABS[view.tab]}/${view.id}`;
     }
     case 'settings':
       return `/?bgbui=settings/${view.section}`;
@@ -94,9 +114,12 @@ export function parseView(url: URL): View | null {
   const { model } = section;
   if (second === undefined) return section.community ? { name: 'community', tab: model } : { name: 'section', model };
   if (second === 'featured' && third === undefined) return { name: 'featured', model };
+  if (third === undefined) return !section.own && /^\d+$/.test(second) ? { name: 'post', model, id: Number(second), tab: 'overview' } : null;
   if (id === null) return null;
   if (second === 'games') return { name: 'game', id, tab: model };
-  return second === 'cats' ? { name: 'category', model, id } : null;
+  if (second === 'cats') return { name: 'category', model, id };
+  const tab = (Object.keys(POST_TABS) as (keyof typeof POST_TABS)[]).find((key) => POST_TABS[key] === second);
+  return tab && !section.own ? { name: 'post', model, id, tab } : null;
 }
 
 /** GameBanana's own page for an address, which for our views is the closest one it has. No visitor means we do not know who it is. */

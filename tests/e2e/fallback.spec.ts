@@ -75,12 +75,12 @@ test('no answer within ten seconds opens the original', async ({ page, server })
 
 test('Back skips the page that failed', async ({ page, server }) => {
   server.set(PORTAL, { status: 500 });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await bar(page).getByRole('button', { name: /^Your account/ }).click();
   await bar(page).getByRole('link', { name: 'Settings' }).click();
   await expect(notice(page)).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(`${SITE}/mods/123`);
+  await expect(page).toHaveURL(`${SITE}/apps/123`);
   await expect(bar(page).getByRole('button', { name: 'My games' })).toBeVisible();
 });
 
@@ -117,7 +117,7 @@ test('a later failure is told in place', async ({ page, server }) => {
 
 test('a bar without the feed still browses, and offers the original', async ({ page, server }) => {
   server.set('Member/UiConfig', { status: 500 });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await bar(page).getByRole('button', { name: 'Browse' }).click();
   await expect(bar(page).getByRole('link', { name: 'Community' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'View original page' }).click();
@@ -125,7 +125,7 @@ test('a bar without the feed still browses, and offers the original', async ({ p
 });
 
 test('a full storage does not make a failing page load over and over', async ({ page, server }) => {
-  await page.goto('/mods/123', { waitUntil: 'commit' });
+  await page.goto('/apps/123', { waitUntil: 'commit' });
   await page.evaluate(() => {
     for (let size = 1 << 20; size; size >>= 1)
       try {

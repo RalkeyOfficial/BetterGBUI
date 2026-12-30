@@ -30,9 +30,10 @@ export function titleOf(view: View): string {
       return `${sectionOf(view.model).name} - ${SITE}`;
     case 'featured':
       return `Best of ${SITE}`;
-    // The page itself puts the game's name here once it knows it.
+    // The page itself puts its name here once it knows it.
     case 'game':
     case 'category':
+    case 'post':
       return SITE;
     case 'community':
       if (view.tab === 'spotlight') return `Community - ${SITE}`;

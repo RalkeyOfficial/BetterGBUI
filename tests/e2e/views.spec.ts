@@ -49,7 +49,7 @@ test('all 66 items can be reached', async ({ page }) => {
     await expect(view(page).getByRole('list').last()).toBeVisible();
     await collect(view(page));
   }
-  for (const name of [/^Notifications/, /^Your account/]) {
+  for (const name of [/^Notifications/, /^Your account, \d/]) {
     await bar(page).getByRole('button', { name }).click();
     await expect(bar(page).getByText('Loading')).toHaveCount(0);
     await collect(bar(page));

@@ -12,7 +12,7 @@ const RESULTS = 'Util/Search/Results';
 const asked = (server: FakeSite) => server.hits.filter((h) => h.path === RESULTS).map((h) => Object.fromEntries(new URLSearchParams(h.query)));
 
 test('the bar has a button that searches', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await bar(page).getByRole('searchbox').fill('sonic');
   await bar(page).getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL(`${SITE}/search?_sSearchString=sonic`);

@@ -11,6 +11,7 @@ import FeaturedView from './FeaturedView.vue';
 import GamesView from './GamesView.vue';
 import GameView from './GameView.vue';
 import HomeView from './HomeView.vue';
+import PostView from './PostView.vue';
 import { followViewLinks, titleOf, useView } from './router';
 import SearchView from './SearchView.vue';
 import SectionView from './SectionView.vue';
@@ -27,6 +28,7 @@ const PAGES: Partial<Record<View['name'], Component>> = {
   category: GameView,
   search: SearchView,
   community: CommunityView,
+  post: PostView,
 };
 
 const view = useView();

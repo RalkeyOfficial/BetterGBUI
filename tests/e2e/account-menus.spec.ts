@@ -7,7 +7,7 @@ const link = (page: Page, name: string | RegExp) => bar(page).getByRole('link', 
 const own = (path: string) => `${SITE}${path}/1000001`;
 
 test('the bell lists notifications', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   const list = bar(page).getByRole('list', { name: 'Latest notifications' }).getByRole('listitem');
   await expect(list).toHaveCount(2);
@@ -21,7 +21,7 @@ test('the bell lists notifications', async ({ page }) => {
 });
 
 test('notifications are marked as seen only when asked', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await expect(button(page, 'Mark all as seen')).toBeVisible();
   expect(server.hits.filter((h) => h.method !== 'GET')).toEqual([]);
@@ -33,7 +33,7 @@ test('notifications are marked as seen only when asked', async ({ page, server }
 });
 
 test('all notifications can be marked as seen', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await button(page, 'Mark all as seen').click();
   await expect.poll(() => server.count('Member/PersonalNotifications/MarkAllAsSeen', 'PATCH')).toBe(1);
@@ -49,7 +49,7 @@ test('names are shown as text', async ({ page, server }) => {
   const config = fixture('Member/UiConfig');
   config._aSubscribedGames[2]._sName = evil;
   server.set('Member/UiConfig', { body: config });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await expect(bar(page).getByText(evil)).toBeVisible();
   await expect(bar(page).getByText('Robin commented')).toBeVisible();
@@ -60,7 +60,7 @@ test('names are shown as text', async ({ page, server }) => {
 });
 
 test('using the activity feed marks it as seen', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   expect(server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(0);
   await link(page, 'Activity feed').click();
@@ -69,7 +69,7 @@ test('using the activity feed marks it as seen', async ({ page, server }) => {
 });
 
 test('only opening the activity feed marks it, not its context menu', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await link(page, 'Activity feed').click({ button: 'right' });
   await page.waitForTimeout(300);
@@ -82,7 +82,7 @@ test('only opening the activity feed marks it, not its context menu', async ({ p
 
 test('new activity alone also shows on the bell', async ({ page, server }) => {
   server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aNavigator: { _bHasUnseenActivities: true } } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await expect(link(page, 'Activity feed')).toContainText('New');
 });
@@ -90,13 +90,13 @@ test('new activity alone also shows on the bell', async ({ page, server }) => {
 test('another member sees nothing of the last one', async ({ page, server }) => {
   server.set('Member/Navigator/Manage', { body: { _aGames: [] } });
   server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 7 } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Your account, 7 withheld submissions').click();
   await expect(button(page, 'Staff tools')).toBeVisible();
   server.reset();
   server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _idMemberRow: 1000002 }, delayMs: 300 });
   server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 0 } });
-  await page.goto('/mods/124');
+  await page.goto('/apps/124');
   await expect(button(page, /^Your account$/)).toBeVisible();
   await button(page, /^Your account$/).click();
   await expect(link(page, 'Your profile')).toHaveAttribute('href', `${SITE}/members/1000002`);
@@ -106,7 +106,7 @@ test('another member sees nothing of the last one', async ({ page, server }) => 
 
 test('nothing new means nothing to mark', async ({ page, server }) => {
   server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aNavigator: {} } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Messages').click();
   await expect(link(page, 'Legacy PMs')).toBeVisible();
   await button(page, 'Notifications').click();
@@ -116,7 +116,7 @@ test('nothing new means nothing to mark', async ({ page, server }) => {
 });
 
 test('opening messages marks them as seen', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Messages, new').click();
   await expect.poll(() => server.count('Member/Navigator/MarkAsSeen', 'PATCH')).toBe(1);
   expect(JSON.parse(server.hits.find((h) => h.method === 'PATCH')!.body)).toEqual({ _sPane: 'Messages' });
@@ -127,23 +127,23 @@ test('opening messages marks them as seen', async ({ page, server }) => {
 });
 
 test('a conversation opens where it can be read and answered', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Messages, new').click();
   await button(page, /About your mod/).click();
   await expect(page.locator('#SecondaryNav')).toBeVisible();
-  await expect(page).toHaveURL(`${SITE}/mods/123`);
+  await expect(page).toHaveURL(`${SITE}/apps/123`);
 });
 
 test('conversations of an unknown shape do not break the menu', async ({ page, server }) => {
   server.set('DirectMessages', { body: { _aRecords: [{ odd: true }] } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Messages, new').click();
   await expect(link(page, 'Legacy PMs')).toBeVisible();
   await expect(button(page, 'New message')).toBeVisible();
 });
 
 test('the avatar menu has everything in order', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Your account, 1 withheld submission').click();
   const panel = bar(page).getByRole('group', { name: 'Your account' });
   await expect(link(page, /^Sam/)).toHaveAttribute('href', own('/members/stats/points'));
@@ -167,14 +167,14 @@ test('the avatar menu has everything in order', async ({ page }) => {
 
 test('nothing withheld means no warning', async ({ page, server }) => {
   server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 0 } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, /^Your account$/).click();
   await expect(link(page, 'Account status')).toHaveText('Account status');
 });
 
 test('staff tools are only for staff', async ({ page, server }) => {
   server.set('Member/Navigator/Manage', { body: { _aGames: [] } });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, /^Your account/).click();
   await button(page, 'Staff tools').click();
   await expect(page.locator('#SecondaryNav')).toBeVisible();
@@ -183,18 +183,18 @@ test('staff tools are only for staff', async ({ page, server }) => {
 test('a member\'s own shortcuts are links', async ({ page, server }) => {
   const body = { ...fixture('Member/Navigator/Personal'), _sShortcuts: '<a href="/mods/9">My best mod</a><script>1</script>' };
   server.set('Member/Navigator/Personal', { body });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, /^Your account/).click();
   const shortcuts = bar(page).getByRole('list', { name: 'Your shortcuts' });
   await expect(shortcuts.getByRole('link', { name: 'My best mod' })).toHaveAttribute('href', `${SITE}/mods/9`);
 });
 
 test('view original page shows the same page', async ({ page }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, /^Your account/).click();
   await button(page, 'View original page').click();
   await expect(page.locator('#PrimaryNav')).toBeVisible();
-  await expect(page).toHaveURL(`${SITE}/mods/123`);
+  await expect(page).toHaveURL(`${SITE}/apps/123`);
 });
 
 test('view original page on our Settings shows Control Center', async ({ page }) => {
@@ -207,7 +207,7 @@ test('view original page on our Settings shows Control Center', async ({ page })
 
 test('guests can view the original page too', async ({ page, server }) => {
   asGuest(server);
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(link(page, 'Log in')).toBeVisible();
   await expect(button(page, /^(Notifications|Messages|Your account)/)).toHaveCount(0);
   await button(page, 'Browse').click();
@@ -216,7 +216,7 @@ test('guests can view the original page too', async ({ page, server }) => {
 });
 
 test('logging out forgets the account', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, /^Your account/).click();
   asGuest(server);
   await link(page, 'Log out').click();
@@ -228,18 +228,18 @@ test('logging out forgets the account', async ({ page, server }) => {
 
 test('logging in changes the bar on a page visited before', async ({ page, server }) => {
   asGuest(server);
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(link(page, 'Log in')).toBeVisible();
   await link(page, 'Log in').click();
   server.reset();
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(button(page, /^Your account/)).toBeVisible();
   await expect(link(page, 'Log in')).toHaveCount(0);
 });
 
 test('a page the browser restores asks again who is visiting', async ({ page, server }) => {
   asGuest(server);
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await expect(link(page, 'Log in')).toBeVisible();
   server.reset();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
@@ -248,7 +248,7 @@ test('a page the browser restores asks again who is visiting', async ({ page, se
 
 test('one failing menu does not break the bar', async ({ page, server }) => {
   server.set('Member/PersonalNotifications', { status: 500 });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   await button(page, 'Notifications, new').click();
   await expect(bar(page).getByText('Notifications could not be loaded.')).toBeVisible();
   await expect(link(page, 'Reminders')).toBeVisible();
@@ -261,7 +261,7 @@ test('one failing menu does not break the bar', async ({ page, server }) => {
 
 test('the whole bar fits at 360 pixels', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   const last = button(page, /^Your account/);
   const box = (await last.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(360);

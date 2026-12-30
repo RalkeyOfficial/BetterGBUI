@@ -19,7 +19,7 @@ test('the spotlight has everything, with studios and clubs', async ({ page }) =>
 });
 
 test('the menu leads to Community and its tabs', async ({ page, server }) => {
-  await page.goto('/mods/123');
+  await page.goto('/apps/123');
   const bar = page.locator('bgbui-bar');
   await bar.getByRole('button', { name: 'Browse' }).click();
   await expect(bar.getByRole('group', { name: 'Browse' }).getByRole('link')).toHaveText(['Mods', 'Games', 'Best of GameBanana', 'Community', 'All pages']);

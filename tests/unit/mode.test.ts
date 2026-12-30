@@ -39,10 +39,14 @@ test.each([
   ['/polls', { name: 'community', tab: 'Poll' }],
   ['/questions', { name: 'community', tab: 'Question' }],
   ['/studios', { name: 'community', tab: 'Studio' }],
+  ['/mods/123', { name: 'post', model: 'Mod', id: 123, tab: 'overview' }],
+  ['/mods/123?ref=somewhere', { name: 'post', model: 'Mod', id: 123, tab: 'overview' }],
+  ['/tuts/7/', { name: 'post', model: 'Tutorial', id: 7, tab: 'overview' }],
+  ['/polls/5435', { name: 'post', model: 'Poll', id: 5435, tab: 'overview' }],
 ])('%s is our view', (path, view) => expect(parseView(url(path))).toEqual(view));
 
 test.each([
-  '/mods/123',
+  '/apps/123',
   '/mods/add',
   '/games/add',
   '/games/abc',
@@ -53,7 +57,18 @@ test.each([
   '/toString/games/6498',
   '/toString',
   '/mods/cats/',
-  '/polls/5435',
+  '/mods/123/extra',
+  '/mods/edit/123',
+  '/mods/embeddables/123',
+  '/mods/toString/123',
+  '/mods/updates/abc',
+  '/mods/updates',
+  '/posts/123',
+  '/contests/123',
+  '/studios/123',
+  '/clubs/123',
+  '/collections/123',
+  '/collections/likes/123',
   '/members/settings/identity/1000001',
   '/?bgbui=nonsense',
   '/?bgbui=toString',
@@ -80,6 +95,16 @@ test.each([
   [{ name: 'community', tab: 'spotlight' }, '/?bgbui=community'],
   [{ name: 'community', tab: 'replies' }, '/discussions'],
   [{ name: 'community', tab: 'Club' }, '/clubs'],
+  [{ name: 'post', model: 'Script', id: 9, tab: 'overview' }, '/scripts/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'files' }, '/mods/download/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'updates' }, '/mods/updates/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'issues' }, '/mods/issues/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'todos' }, '/mods/todos/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'license' }, '/mods/license/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'likes' }, '/mods/likes/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'subscribers' }, '/mods/subscribers/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'collections' }, '/mods/collections/9'],
+  [{ name: 'post', model: 'Mod', id: 9, tab: 'thankers' }, '/mods/thankers/9'],
 ] as [View, string][])('%o has an address of its own', (view, path) => {
   expect(viewHref(view)).toBe(SITE + path);
   expect(parseView(url(path))).toEqual(view);
@@ -95,19 +120,19 @@ test('original lasts until it is left', () => {
   expect(decideMode(url('/mods'), sessionStorage)).toEqual({ kind: 'original', failed: false });
   expect(decideMode(url('/?bgbui=settings'), sessionStorage)).toEqual({ kind: 'original', failed: false });
   leaveOriginal(sessionStorage);
-  expect(decideMode(url('/mods/123'), sessionStorage)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/apps/123'), sessionStorage)).toEqual({ kind: 'framed' });
 });
 
 test('a fallback counts for one load of one page', () => {
   fallBackOnce(`${SITE}/members/settings/1000001`, sessionStorage);
-  expect(decideMode(url('/mods/123'), sessionStorage)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/apps/123'), sessionStorage)).toEqual({ kind: 'framed' });
   expect(decideMode(url('/members/settings/1000001'), sessionStorage)).toEqual({ kind: 'original', failed: true });
   expect(decideMode(url('/members/settings/1000001'), sessionStorage).kind).toBe('replaced');
 });
 
 test('storage that is blocked counts as no flags', () => {
   const blocked = { getItem: () => { throw new Error('denied'); } } as unknown as Storage;
-  expect(decideMode(url('/mods/123'), blocked)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/apps/123'), blocked)).toEqual({ kind: 'framed' });
 });
 
 test('each view has an original', () => {
@@ -118,7 +143,8 @@ test('each view has an original', () => {
   expect(originalHref(url('/?bgbui=settings'), guest)).toBe(`${SITE}/members/account/login`);
   expect(originalHref(url('/?bgbui=settings'), null)).toBe(`${SITE}/`);
   expect(originalHref(url('/members/settings/1000001'), null)).toBe(`${SITE}/members/settings/1000001`);
-  expect(originalHref(url('/mods/123'), null)).toBe(`${SITE}/mods/123`);
+  expect(originalHref(url('/apps/123'), null)).toBe(`${SITE}/apps/123`);
+  expect(originalHref(url('/mods/updates/7'), member)).toBe(`${SITE}/mods/updates/7`);
   expect(originalHref(url('/games/7?_sSort=x'), member)).toBe(`${SITE}/games/7?_sSort=x`);
   expect(originalHref(url('/'), member)).toBe(`${SITE}/`);
   expect(originalHref(url('/?bgbui=community'), member)).toBe(`${SITE}/`);
