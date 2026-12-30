@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/.browser/profile/**)",
+      "Edit(/.browser/profile/**)"
+    ]
+  }
+}

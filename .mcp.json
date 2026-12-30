@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "browser": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.88",
+        "--browser",
+        "chromium",
+        "--headless",
+        "--viewport-size",
+        "1440x900",
+        "--init-page",
+        "${CLAUDE_PROJECT_DIR:-.}/.claude/browser-guard.ts",
+        "--user-data-dir",
+        "${CLAUDE_PROJECT_DIR:-.}/.browser/profile",
+        "--output-dir",
+        "${CLAUDE_PROJECT_DIR:-.}/.browser/output"
+      ]
+    }
+  }
+}
