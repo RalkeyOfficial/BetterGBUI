@@ -25,7 +25,7 @@ function open(): void {
   <section class="o3">
     <h2>{{ post.model === 'Jam' ? 'Winners' : 'Points given out' }}</h2>
     <table v-if="shown.length" class="table">
-      <thead><tr><th>{{ post.model === 'Jam' ? 'Winner' : 'Who' }}</th><th>For</th><th>Points</th></tr></thead>
+      <thead><tr><th>{{ post.model === 'Jam' ? 'Winner' : 'Who' }}</th><th>{{ post.model === 'Jam' ? 'Entry' : 'For' }}</th><th>Points</th></tr></thead>
       <tbody>
         <tr v-for="prize in shown" :key="prize.key">
           <td><a v-if="prize.who" class="plain" :href="prize.who.url || undefined"><MemberName :who="prize.who" /></a><span v-else class="muted">Unknown</span></td>

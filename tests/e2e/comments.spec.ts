@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { bare, commentsOf, FULL, fullMod } from '../fixtures/posts.ts';
+import { bare, commentOf, commentsOf, FULL, fullMod } from '../fixtures/posts.ts';
 import { asGuest, expect, fixture, SITE, test } from './extension';
 
 const comments = (page: Page) => page.locator('bgbui-view').getByRole('region', { name: 'Comments' });
@@ -131,4 +131,10 @@ test('a list that fails can be asked for again', async ({ page, server }) => {
   server.set(LIST, commentsOf(3)(new URLSearchParams()));
   await comments(page).getByRole('button', { name: 'Try again' }).click();
   await expect(top(page).first()).toContainText('Comment 1');
+});
+
+test('a heading in a comment stays smaller than those of the page', async ({ page, server }) => {
+  server.set(LIST, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [commentOf(1, { _sText: '<h1>LOUD</h1>' })] } });
+  await open(page);
+  await expect(top(page).getByRole('heading', { name: 'LOUD' })).toHaveCSS('font-size', '17px');
 });

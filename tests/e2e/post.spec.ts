@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { record } from '../fixtures/lists.ts';
 import { bare, file, FULL, fullMod, installer } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { asGuest, expect, SITE, test } from './extension';
@@ -31,7 +32,7 @@ test('a mod shows what it is, whose it is and how it does', async ({ page }) => 
 test('the tabs name what there is', async ({ page }) => {
   await open(page);
   const tabs = view(page).getByRole('navigation', { name: 'This mod' });
-  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Updates7', 'Issues', 'Todos3', 'License']);
+  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Updates7', 'Issues12', 'Todos1/3', 'License']);
   await tabs.getByRole('button', { name: 'People' }).click();
   await expect(tabs.getByRole('group').getByRole('link')).toHaveText(['Likes440', 'Subscribers34', 'Collections', 'Thankers5']);
 });
@@ -346,4 +347,37 @@ test('the title has the keyboard after opening another post', async ({ page }) =
   await next.press('Enter');
   await expect(page).not.toHaveURL(new RegExp(`/${FULL}$`));
   await expect(heading(page)).toBeFocused();
+});
+
+for (const width of [1440, 1000, 390])
+  test(`the numbers under small tiles fit at ${width}`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const busy = record('Mod', 9, { _nLikeCount: 12_345, _nViewCount: 1_234_567, _nPostCount: 1_234, _nBounty: 1_000, _bWasFeatured: true, _tsDateAdded: 1_400_000_000, _tsDateUpdated: 0 });
+    server.set('Mod/Index', { body: { _aMetadata: { _nRecordCount: 4, _nPerpage: 15, _bIsComplete: true }, _aRecords: [1, 2, 3, 4].map((n) => ({ ...busy, _idRow: 900 + n })) } });
+    await open(page);
+    await view(page).locator('.near-mark').first().evaluate((el) => el.scrollIntoView());
+    const tiles = part(page, 'More from Maker 7').getByRole('article');
+    await expect(tiles).toHaveCount(4);
+    const over = await tiles.evaluateAll((all) => all.map((tile) => Math.max(...[...tile.querySelectorAll('.nums > span')].map((e) => e.getBoundingClientRect().right)) - tile.getBoundingClientRect().right));
+    expect(Math.max(...over)).toBeLessThanOrEqual(0.5);
+    expect(await sideways(page)).toBe(0);
+  });
+
+test('a video without a still takes the room of a picture', async ({ page, server }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  give(server, { _aEmbeddedMedia: ['https://giphy.com/gifs/abcdefghij'] });
+  await open(page);
+  await expect(gallery(page).getByRole('button', { name: 'Play the video' })).toBeVisible();
+  const before = (await gallery(page).locator('.stage').boundingBox())!.height;
+  await gallery(page).getByRole('button', { name: 'Next picture' }).click();
+  expect((await gallery(page).locator('.stage').boundingBox())!.height).toBe(before);
+});
+
+test('the author is followed, thanked and befriended from one row', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const author = part(page, 'Author');
+  await expect(author.getByRole('button', { name: 'Thank' })).toBeVisible();
+  const tops = await author.getByRole('button').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
 });

@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="menu" @keydown.escape="onEscape" @focusout="onFocusOut">
+  <div ref="root" class="menu" :class="{ 'in-page': fixed }" @keydown.escape="onEscape" @focusout="onFocusOut">
     <button
       ref="button"
       type="button"
@@ -236,8 +236,7 @@ onBeforeUnmount(() => {
     width: auto;
   }
 
-  .trigger .label,
-  .trigger .chevron {
+  .menu:not(.in-page) > .trigger :is(.label, .chevron) {
     display: none;
   }
 }

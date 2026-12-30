@@ -4,7 +4,7 @@ import { short } from '../format';
 import Icon from '../Icon.vue';
 import { useAct } from './useAct';
 
-const props = defineProps<{ model: string; id: number; subscription: number | null; subscribers: number }>();
+const props = defineProps<{ model: string; id: number; subscription: number | null; subscribers: number; /** Only words, where there is little room. */ plain?: boolean }>();
 const emit = defineEmits<{ change: [now: { subscription: number | null; subscribers: number }]; failed: [why: string] }>();
 
 const { busy, failed, run } = useAct(async () => {
@@ -20,6 +20,6 @@ async function toggle(): Promise<void> {
 
 <template>
   <button type="button" class="btn" :class="{ on: subscription }" :aria-pressed="!!subscription" :disabled="busy" @click="toggle">
-    <Icon name="bell" />{{ subscription ? 'Subscribed' : 'Subscribe' }}<span class="n">{{ short(subscribers) }}</span>
+    <Icon v-if="!plain" name="bell" />{{ subscription ? 'Subscribed' : 'Subscribe' }}<span class="n">{{ short(subscribers) }}</span>
   </button>
 </template>

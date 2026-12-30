@@ -16,7 +16,7 @@ const dates = computed(() =>
 
 <template>
   <span class="nums">
-    <span :title="`${full(entry.likes)} likes`"><Icon name="thumbs-up" />{{ short(entry.likes) }}</span>
+    <span :title="`${full(entry.likes)} likes`"><Icon name="heart" />{{ short(entry.likes) }}</span>
     <span v-if="entry.views" :title="`${full(entry.views)} views`"><Icon name="eye" />{{ short(entry.views) }}</span>
     <span class="posts" :title="`${full(entry.posts)} comments`"><Icon name="message-square" />{{ short(entry.posts) }}</span>
     <span v-if="entry.bounty" :title="`${full(entry.bounty)} points offered`"><Icon name="gift" />{{ short(entry.bounty) }}</span>

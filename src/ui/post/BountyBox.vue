@@ -35,8 +35,9 @@ function open(): void {
       <ListMore v-else :list="list" />
     </template>
     <p v-if="bounty.entryMedal || bounty.winnerMedal" class="medals">
-      <img v-if="bounty.entryMedal" :src="bounty.entryMedal" alt="Medal for taking part" title="Medal for taking part" />
-      <img v-if="bounty.winnerMedal" :src="bounty.winnerMedal" alt="Medal for winners" title="Medal for winners" />
+      <img v-if="bounty.entryMedal" :src="bounty.entryMedal" alt="" />
+      <img v-if="bounty.winnerMedal" :src="bounty.winnerMedal" alt="" />
+      <span class="muted">{{ bounty.entryMedal && bounty.winnerMedal ? 'Medals for taking part and for winning' : bounty.entryMedal ? 'Medal for taking part' : 'Medal for winning' }}</span>
     </p>
   </section>
 </template>

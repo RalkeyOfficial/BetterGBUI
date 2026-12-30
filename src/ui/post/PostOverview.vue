@@ -33,10 +33,10 @@ const { post } = usePost();
       <SoundBlock v-if="post.sound" />
       <ReviewBlock v-if="post.review" :review="post.review" />
       <PostWinners v-if="post.bounty?.awards" />
-      <PostWorks v-if="post.model === 'Jam' && post.entries" title="Entries" />
+      <PostWorks v-if="post.model === 'Jam' && post.entries" title="Entries" works="Entries" />
       <PostText />
       <VoteBlock v-if="post.vote" :vote="post.vote" />
-      <PostWorks v-if="post.model === 'Project'" title="Finished works" />
+      <template v-if="post.model === 'Project'"><PostWorks title="WiPs" works="Wips" /><PostWorks title="Finished works" works="FinishedWorks" /></template>
       <LatestUpdate v-if="post.updates" />
       <PlannedTodos v-if="post.todos" />
       <PostComments v-if="post.commentsMode !== 'hidden'" />

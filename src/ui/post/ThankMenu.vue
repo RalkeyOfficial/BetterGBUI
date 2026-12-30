@@ -2,7 +2,6 @@
 import { ref } from 'vue';
 import { POINTS, thank } from '../../api/acts';
 import { full, short } from '../format';
-import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import { isMember, usePost } from './context';
 import { say } from './toast';
@@ -21,9 +20,9 @@ const { busy, failed, run } = useAct(async () => {
 </script>
 
 <template>
-  <button v-if="!isMember" type="button" class="btn" @click="run"><Icon name="hand-coins" />Thank<span class="n">{{ short(post.thanks) }}</span></button>
+  <button v-if="!isMember" type="button" class="btn" @click="run">Thank<span class="n">{{ short(post.thanks) }}</span></button>
   <MenuButton v-else :class="{ done: post.thanked }" :label="`${post.thanked ? 'Thanked' : 'Thank'} ${short(post.thanks)}`" align="left" fixed @open="given = 0">
-    <template #button><Icon name="hand-coins" />{{ post.thanked ? 'Thanked' : 'Thank' }}<span class="n">{{ short(post.thanks) }}</span></template>
+    <template #button>{{ post.thanked ? 'Thanked' : 'Thank' }}<span class="n">{{ short(post.thanks) }}</span></template>
     <div v-if="given" class="ask"><p>You gave {{ full(given) }} points.</p></div>
     <div v-else class="ask">
       <p>Give {{ post.by!.name }} some of your points.</p>

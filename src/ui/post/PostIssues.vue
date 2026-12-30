@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { issueList, type Issue } from '../../api/postLists';
 import { gb } from '../../origin';
 import MoreBelow from '../browse/MoreBelow.vue';
@@ -17,6 +17,7 @@ const place = `issue/${post.model}/${post.id}`;
 const begun = computed(() => !writing.value && readDraft(place) !== null);
 const list = useList(() => String(version.value), () => issueList(post.model, post.id));
 const issues = list.items;
+watch(list.total, (total) => (post.issues = total));
 
 function added(): void {
   writing.value = false;

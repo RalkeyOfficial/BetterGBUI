@@ -145,11 +145,12 @@ export const prizeList = (model: string, id: number): ListSource<Prize> =>
 export const giverList = (model: string, id: number): ListSource<Row & { points: number }> =>
   rows(`${model}/${id}/Bounty/Contributors`, {}, (r) => ({ who: toMember(r._aContributor), at: count(r._tsDateAdded), points: count(r._nAmount) }));
 
-/** The entries of a jam or the finished works of a project. */
+/** The entries of a jam, or what a project works on and has finished. */
+export type Works = 'Entries' | 'Wips' | 'FinishedWorks';
 export const workList =
-  (model: string, id: number): ListSource<Entry> =>
+  (model: string, id: number, works: Works): ListSource<Entry> =>
   (page) =>
-    loadPage(`${model}/${id}/${model === 'Project' ? 'FinishedWorks' : 'Entries'}`, { _nPage: page }, (r) => toEntry(r));
+    loadPage(`${model}/${id}/${works}`, { _nPage: page }, (r) => toEntry(r));
 
 export interface Around {
   title: string;

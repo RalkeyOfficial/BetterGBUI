@@ -282,6 +282,10 @@
     border-radius: var(--radius);
     background: rgb(0 0 0 / 0.45);
 
+    &:not(:has(> img)) {
+      height: min(56vw, 520px);
+    }
+
     img {
       width: 100%;
       height: min(56vw, 520px);
@@ -858,6 +862,15 @@
   }
 
   .near {
+    .nums {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+
+    .nums .posts {
+      display: none;
+    }
+
     .head {
       flex-wrap: nowrap;
       margin-bottom: 8px;
@@ -1116,7 +1129,22 @@
     margin-top: 12px;
   }
 
+  .comment .prose {
+    h3 {
+      font-size: 17px;
+    }
+
+    h4 {
+      font-size: 16px;
+    }
+
+    h5 {
+      font-size: 15px;
+    }
+  }
+
   .mantra {
+    font-style: italic;
     margin-top: 10px;
     color: var(--muted);
     font-size: 13px;
@@ -1258,6 +1286,14 @@
       padding: 0 16px;
       border: 1px solid var(--line);
       border-radius: var(--radius);
+    }
+
+    .film::before {
+      width: 11px;
+      height: 13px;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      content: '';
     }
 
     .film:hover {
@@ -1562,15 +1598,15 @@
       color: var(--muted);
     }
 
-    li > .Bugfix {
+    li > span.Bugfix {
       color: #ff9c8f;
     }
 
-    li > :is(.Addition, .Feature) {
+    li > span:is(.Addition, .Feature) {
       color: #8fbfe8;
     }
 
-    li > :is(.Adjustment, .Improvement) {
+    li > span:is(.Adjustment, .Improvement) {
       color: #9bd48b;
     }
   }
@@ -1650,6 +1686,8 @@
 
   .medals {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
     margin-top: 12px;
 

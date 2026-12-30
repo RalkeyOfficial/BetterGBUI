@@ -37,3 +37,9 @@ Turn that into a table with a row for everything on GameBanana's page and where 
 ## Check
 
 Put the finished mockup next to GameBanana's screenshots and go through the table once more, row by row. Try each row in the mockup instead of assuming it is there. Only then show it to the user.
+
+## After building
+
+- Have someone who did not build it compare the mockup with the finished page: every block, control, state and tab, wide and on a phone, as a guest and as a member. Tell a reviewer where the mockup is, because the design document does not hold every detail of it.
+- What got lost by accident is put back. What came out different on purpose is told to the user.
+- Look at what is on the screen and not only in the code. A style can be there and still lose to another one.

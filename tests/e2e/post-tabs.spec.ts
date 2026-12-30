@@ -105,3 +105,18 @@ test('a name picture is shown whole', async ({ page, server }) => {
   // The picture is 320 by 180.
   await expect.poll(async () => { const box = (await name.boundingBox())!; return (box.width / box.height).toFixed(1); }).toBe('1.8');
 });
+
+test('each kind of change has its colour', async ({ page, server }) => {
+  const kinds = ['Bugfix', 'Addition', 'Improvement', 'Removal'];
+  server.set(`Mod/${FULL}/Updates`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [{ _idRow: 1, _sName: 'One', _tsDateAdded: 1, _aChangeLog: kinds.map((cat) => ({ cat, text: 'x' })) }] } });
+  await open(page, 'updates');
+  await expect(view(page).getByText('Bugfix')).toBeVisible();
+  const colors = await Promise.all(kinds.map((kind) => view(page).getByText(kind, { exact: true }).evaluate((e) => getComputedStyle(e).color)));
+  expect(new Set(colors).size).toBe(4);
+});
+
+test('on a phone a menu in the page still looks like one', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  await expect(tabs(page).getByRole('button', { name: 'People' }).locator('.chevron')).toBeVisible();
+});

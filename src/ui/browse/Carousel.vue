@@ -144,7 +144,7 @@ const pictureOf = (entry: Entry, big: boolean) => (covered(entry) ? entry.blurre
             <span class="says who">
               {{ [entry.category, entry.by && `by ${entry.by}`].filter(Boolean).join(', ') }}
               <span class="nums">
-                <span title="Likes"><Icon name="thumbs-up" />{{ short(entry.likes) }}</span>
+                <span title="Likes"><Icon name="heart" />{{ short(entry.likes) }}</span>
                 <span title="Comments"><Icon name="message-square" />{{ short(entry.posts) }}</span>
               </span>
             </span>

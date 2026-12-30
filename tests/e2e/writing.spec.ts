@@ -424,3 +424,18 @@ test('the member that Enter would choose is announced', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(field).not.toHaveAttribute('aria-activedescendant');
 });
+
+test('the empty field says what it is for', async ({ page }) => {
+  const field = await write(page);
+  const hint = () => field.locator('p').first().evaluate((e) => getComputedStyle(e, '::before').content);
+  expect(await hint()).toBe('"Write something"');
+  await page.keyboard.type('Hi');
+  expect(await hint()).toBe('none');
+  expect(await source(page)).toBe('<p>Hi</p>');
+});
+
+test('a long request to those who comment keeps the field in sight', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/ProfilePage`, { body: fullMod(FULL, { _sFeedbackInstructions: '<p>Please read this.</p>'.repeat(40) }) });
+  await write(page);
+  expect((await comments(page).locator('.asks').boundingBox())!.height).toBeLessThanOrEqual(200);
+});

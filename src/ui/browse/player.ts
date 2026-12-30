@@ -19,6 +19,15 @@ function sound(): HTMLAudioElement {
   return audio;
 }
 
+/** Gets a sound ready without playing it, unless another one plays. */
+export function readySound(key: string, url: string): void {
+  if (player.playing) return;
+  const element = sound();
+  Object.assign(player, { key, failed: false, time: 0, length: 0 });
+  element.preload = 'metadata';
+  element.src = url;
+}
+
 export function toggleSound(key: string, url: string): void {
   const element = sound();
   if (player.key !== key || player.failed) {

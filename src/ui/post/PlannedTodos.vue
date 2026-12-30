@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { todoList } from '../../api/postLists';
 import { viewHref } from '../../mode';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
+import { openTodos } from './openTodos';
 import TodoItem from './TodoItem.vue';
 
 const { post } = usePost();
-const { data: todos, failed, retry } = useLoad(() => todoList(post.model, post.id, false)(1));
+const { data: todos, failed, retry } = useLoad(() => openTodos(post));
 </script>
 
 <template>

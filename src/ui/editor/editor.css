@@ -22,6 +22,8 @@
 .asks {
   margin-bottom: 12px;
   padding: 10px 14px;
+  max-height: 180px;
+  overflow: auto;
   border-left: 3px solid var(--accent);
   background: var(--bg);
 }
@@ -285,6 +287,14 @@
 
   > :first-child {
     margin-top: 0;
+  }
+
+  > .is-editor-empty::before {
+    float: left;
+    height: 0;
+    color: var(--muted);
+    content: attr(data-placeholder);
+    pointer-events: none;
   }
 
   .Spoiler {

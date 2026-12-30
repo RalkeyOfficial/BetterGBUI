@@ -61,11 +61,14 @@ A post is anything with its own page: a mod, a sound, a question, a jam and so o
 | `{Model}/{id}/Posts?_sSort=popular\|newest&_nPage=` | Comments. `Post/{id}/Posts` gives the replies to one |
 | `Post/{id}/Stamps` | The stamps of a comment with who placed them |
 | `Util/Config/Stamps`, `Post/{id}/AccessorStamps` | Every stamp there is, and the ones this visitor can place |
+| `{Model}/{id}/Updates`, `/Todos`, `/Issues` | Updates, todos and issues. The post itself does not say how many issues there are. `Todos` takes `_bIsComplete=false` |
+| `Project/{id}/Wips`, `Project/{id}/FinishedWorks`, `Jam/{id}/Entries` | The works that belong to a project or a jam |
 | `{Model}/{id}/AccessorCollections` | The visitor's own collections, for "Collect" |
 | `DirectMessage/RecipientSearch?_sUsername=&_bMinimalResponse=true` | Members by name, for mentions |
 
 - `_iPinLevel` of a comment is 4 for staff, 3 when the author pinned it, 2 for the best answer and 1 for a good example.
 - A removed comment stays in the list without its text only when it has replies.
+- GameBanana translates only comments (`POST Post/{id}/Translation`), not the text of a post.
 - An answer to a change has only the fields that changed.
 
 What members do on these pages. Everything here can be seen by others or changes the account, so never send one while testing without the developer's yes:

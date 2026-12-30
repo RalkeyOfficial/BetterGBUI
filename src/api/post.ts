@@ -91,6 +91,8 @@ export interface Post {
   thanks: number;
   updates: number;
   todos: number;
+  /** Not known until the list of issues is there. */
+  issues: number;
 
   own: boolean;
   liked: boolean;
@@ -325,6 +327,7 @@ export function toPost(post: any, model: string): Post {
     thanks: count(post._nThanksCount),
     updates: count(post._nUpdatesCount),
     todos: count(post._nAllTodosCount),
+    issues: 0,
 
     own,
     liked: post._bAccessorHasLiked === true,

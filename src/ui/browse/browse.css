@@ -653,6 +653,7 @@
 }
 
 .star {
+  position: relative;
   color: var(--accent);
 }
 

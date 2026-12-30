@@ -13,6 +13,8 @@ test('a sound plays on its own page', async ({ page, server }) => {
   give(server, 'Sound', { _aPreviewContent: { audio: { _sUrl: `${SITE}/sounds/50.wav` } } });
   await open(page, 'sounds');
   const listen = part(page, 'Listen');
+  await expect(listen.getByText('0:00 / 0:10')).toBeVisible();
+  await expect(listen.getByRole('button', { name: 'Pause' })).toHaveCount(0);
   await listen.getByRole('button', { name: 'Play' }).click();
   await expect(listen.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(listen.getByText('/ 0:10')).toBeVisible();
@@ -94,7 +96,7 @@ test('an idea shows how members rate it', async ({ page, server }) => {
 });
 
 test('a jam shows its winners, entries and points', async ({ page, server }) => {
-  give(server, 'Jam', { _sState: 'Ended', _sStateMessage: 'Thanks to all', _nTotalPointBounty: 5000, _nTotalPointBountyAwarded: 4000, _nBounty: 1000, _nBountyContributions: 6, _nBountyAwards: 19, _nEntryCount: 20 });
+  give(server, 'Jam', { _sState: 'Ended', _sStateMessage: 'Thanks to all', _nTotalPointBounty: 5000, _nTotalPointBountyAwarded: 4000, _nBounty: 1000, _nBountyContributions: 6, _nBountyAwards: 19, _nEntryCount: 20, _sEntryMedalUrl: `${SITE}/pictures/in.png`, _sBountyMedalUrl: `${SITE}/pictures/won.png`, _sText: '<p>All about it</p>' });
   server.set('Jam/50/Bounty/Recipients', prizesOf(19));
   server.set('Jam/50/Bounty/Contributors', giversOf(6));
   server.set('Jam/50/Entries', entriesOf(20));
@@ -112,6 +114,10 @@ test('a jam shows its winners, entries and points', async ({ page, server }) => 
   await expect(entries.getByRole('article')).toHaveCount(20);
   const points = part(page, 'Points to win');
   await expect(points).toContainText('1,000 still to give out');
+  await expect(points).toContainText('Medals for taking part and for winning');
+  await expect(winners.getByRole('columnheader')).toHaveText(['Winner', 'Entry', 'Points']);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect((await entries.boundingBox())!.y).toBeLessThan((await part(page, 'Description').boundingBox())!.y);
   await expect(points.getByRole('listitem')).toHaveText([/Maker 1\s*100/, /Anonymous\s*200/, /Maker 3\s*300/, /Maker 4\s*400/]);
 });
 
@@ -124,9 +130,11 @@ test('a request names its wishes', async ({ page, server }) => {
 
 test('a project shows what came out of it', async ({ page, server }) => {
   give(server, 'Project', {});
+  server.set('Project/50/Wips', entriesOf(2));
   server.set('Project/50/FinishedWorks', entriesOf(3));
   await open(page, 'projects');
   await expect(part(page, 'Finished works').getByRole('article')).toHaveCount(3);
+  await expect(part(page, 'WiPs').getByRole('article')).toHaveCount(2);
   await expect(part(page, 'Finished works').getByRole('button', { name: /^Show/ })).toHaveCount(0);
 });
 

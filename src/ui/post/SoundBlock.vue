@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { player, toggleSound } from '../browse/player';
+import { computed, onMounted } from 'vue';
+import { player, readySound, toggleSound } from '../browse/player';
 import SoundControls from '../browse/SoundControls.vue';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
 
 const { post } = usePost();
 const chosen = computed(() => player.key === post.key);
+// Its length and controls are there before it plays.
+onMounted(() => readySound(post.key, post.sound));
 const plays = computed(() => chosen.value && player.playing);
 </script>
 

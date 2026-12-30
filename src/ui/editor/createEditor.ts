@@ -8,10 +8,13 @@ import { TableKit } from '@tiptap/extension-table';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Youtube } from '@tiptap/extension-youtube';
+import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { findMembers } from '../../api/writing';
 import { editHtml } from '../safeHtml';
 import { SpanClass } from './spanClass';
+
+const HINT = 'Write something';
 
 export interface Person {
   id: number;
@@ -94,11 +97,12 @@ export function createEditor(element: HTMLElement, html: string, hooks: EditorHo
       DetailsSummary,
       TableKit,
       mention(hooks),
+      Placeholder.configure({ placeholder: HINT, showOnlyWhenEditable: false }),
       Extension.create({ name: 'linkKey', addKeyboardShortcuts: () => ({ 'Mod-l': () => (hooks.onLink(), true), 'Mod-L': () => (hooks.onLink(), true) }) }),
       ...(hooks.styles ? [TextStyle, Color, TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight.configure({ multicolor: true })] : []),
     ],
     editorProps: {
-      attributes: { class: 'prose sheet', role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label },
+      attributes: { class: 'prose sheet', role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label, 'aria-placeholder': HINT },
       transformPastedHTML: editHtml,
       handlePaste: (_view, event) => take(event, event.clipboardData),
       handleDrop: (_view, event, _slice, moved) => !moved && take(event, event.dataTransfer),
