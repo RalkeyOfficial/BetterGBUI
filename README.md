@@ -2,7 +2,7 @@
 
 A browser extension for Firefox and Chrome that gives GameBanana a simpler, modern interface without taking features away.
 
-It is built in stages. So far it has:
+It is built in stages, see [docs/roadmap.md](docs/roadmap.md). So far it has:
 
 - A new top bar on every page, with clearly named menus that open on click.
 - New pages for finding things: home, games, a game with all its sections and categories, every list, search and the community.
