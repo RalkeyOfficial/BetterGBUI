@@ -13,6 +13,7 @@ Each stage gets its own design. This document covers stage 1 and the foundation 
 1. The new top bar on every page, and one Settings page with the pages around it.
 2. Home, game pages, mod lists, search and mod pages.
 3. Profiles, posting and uploading.
+4. The settings forms and the other account pages, in our own look instead of GameBanana's page with our sections beside it. The user asked for this; its place in the order is still open.
 
 ## Goals of this stage
 
@@ -24,7 +25,7 @@ Each stage gets its own design. This document covers stage 1 and the foundation 
 ## Non-goals of this stage
 
 - Rebuilding browsing, mod, profile or upload pages. They keep GameBanana's own look below our bar.
-- Rebuilding settings forms. Entries open GameBanana's own forms.
+- Rebuilding settings forms. Entries open GameBanana's own forms until stage 4.
 - Restyling GameBanana's content to match ours.
 - Translating our interface. It is in English.
 - Publishing to the browser stores, and signing for Firefox. The user loads the built extension by hand: once in Helium, where it stays, and as a temporary add-on in Firefox.
