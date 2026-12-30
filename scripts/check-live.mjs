@@ -42,7 +42,7 @@ context.on('request', (request) => {
 const open = async (path) => {
   // A page we replace is stopped, so it never reports that it has loaded.
   await page.goto(SITE + path, { waitUntil: 'commit', timeout: 15_000 });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(withAccount ? 2500 : 800);
 };
 /** Reads from the feed inside the page, and returns only what `pick` keeps. */
 const feed = (path, pick) =>
@@ -65,20 +65,61 @@ try {
 process.exit(failed ? 1 : 0);
 
 async function checkGuest() {
-  await open('/mods');
+  await open('/apps');
   for (const id of ['PrimaryNav', 'MainContent']) {
-    check(`/mods has #${id}`, (await page.locator(`#${id}`).count()) === 1);
+    check(`/apps has #${id}`, (await page.locator(`#${id}`).count()) === 1);
   }
   check("GameBanana's bar is hidden", !(await page.locator('#PrimaryNav').isVisible()));
-  const config = await feed('Member/UiConfig?_sUrl=%2Fmods', (a) => ({
+  const config = await feed('Member/UiConfig?_sUrl=%2Fgames%2F6498', (a) => ({
     guest: a._bIsLoggedIn === false,
     trending: a._aTrendingGames?.every((g) => g._idRow && g._sName && g._sProfileUrl && g._sIconUrl),
     version: Boolean(a._aLatestSystemUpdate?._sVersion && a._aLatestSystemUpdate?._sProfileUrl),
+    artwork: /^https:/.test(a._aGame?._sBackgroundUrl ?? ''),
   }));
   for (const [name, passed] of Object.entries(config)) check(`UiConfig: ${name}`, passed);
   check('search suggestions', await feed('Util/Search/Suggestions?_sSearchString=son', (a) => a.length > 0 && a.every((s) => typeof s === 'string')));
   check('mod managers', await feed('Member/Navigator/Installers', (a) => Object.values(a._aModManagers).every((m) => m._sInstallerName && m._sInstallerUrl)));
   check("a game's sections", await feed('Game/8694/NonEmptySections', (a) => a.includes('Mod')));
+
+  const sorts = await feed('Mod/ListFilterConfig', (a) => a._aSorts.map((s) => s._sAlias));
+  for (const sort of ['Newest', 'LatestUpdated', 'MostLiked', 'MostDownloaded', 'MostViewed']) check(`mods can be ordered by ${sort}`, sorts.includes(`Generic_${sort}`));
+
+  // Every page has to show at least this many of these. A part that fails says "could not be loaded".
+  const view = page.locator('bgbui-view');
+  for (const [path, selector, least] of [
+    ['/', '.picks .tile', 12],
+    ['/', '.game-rows a', 18],
+    ['/', '.stories .story', 5],
+    ['/', '.tiles .tile', 15],
+    ['/games', '.game-tile', 15],
+    ['/games/6498', '.slide', 5],
+    ['/games/6498', '.kids a', 10],
+    ['/games/6498', '.tiles .tile', 15],
+    ['/mods/cats/35612', '.crumbs a', 5],
+    ['/questions/games/6498', '.line', 15],
+    ['/sounds/games/6498', '.play', 10],
+    ['/games/start/6498', '.about section', 4],
+    ['/?bgbui=game/6498/about', '.about .story', 3],
+    ['/games/discussions/6498', '.story', 10],
+    ['/games/featured/6498', '.tile', 15],
+    ['/mods', '.tile', 15],
+    ['/sounds/featured', '.line', 15],
+    ['/search?_sSearchString=sonic', '.chips a', 15],
+    ['/search?_sSearchString=sonic&_sModelName=Member', '.people a', 10],
+    ['/?bgbui=community', '.story', 10],
+    ['/?bgbui=community', '.banner-link', 2],
+    ['/discussions', '.story', 10],
+    ['/polls', '.story', 15],
+    ['/clubs', '.banner-link', 15],
+  ]) {
+    if (!page.url().endsWith(path)) await open(path);
+    await view.locator(selector).nth(least - 1).waitFor({ state: 'attached', timeout: 6000 }).catch(() => {});
+    const found = await view.locator(selector).count();
+    check(`${path} has ${selector}`, found >= least, `${found} of ${least}`);
+    const failures = await view.getByText('could not be loaded').count();
+    if (failures) check(`${path} loads everything`, false, `${failures} parts failed`);
+  }
+  check('nothing tried to change anything', writes.length === 0, writes.join(', '));
 }
 
 async function checkAccount() {

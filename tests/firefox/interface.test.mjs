@@ -18,7 +18,7 @@ after(async () => {
 test('from the avatar menu to a setting and back', async () => {
   await ff.open('/mods/123');
   await (await ff.inShadow('bgbui-bar', '[aria-label^="Your account"]')).click();
-  await (await ff.inShadow('bgbui-bar', 'a[href$="bgbui=settings"]')).click();
+  await (await ff.inShadow('bgbui-bar', 'a[href$="bgbui=settings/account"]')).click();
   const find = await ff.inShadow('bgbui-view', 'input[type="search"]');
   await find.sendKeys('gsa');
   const result = await ff.inShadow('bgbui-view', 'a[href$="/members/settings/gsa/1000001"]');
@@ -53,4 +53,19 @@ test('nothing in a narrow window falls off the screen', async () => {
   await ff.inShadow('bgbui-view', '.rows a');
   const { page, inner } = await ff.driver.executeScript(() => ({ page: document.documentElement.scrollWidth, inner: innerWidth }));
   assert.ok(page <= inner, `${page} is wider than ${inner}`);
+});
+
+test('a game, from its categories to a sound', async () => {
+  await ff.driver.manage().window().setRect({ width: 1440, height: 900 });
+  await ff.open('/games/1');
+  await ff.inShadow('bgbui-view', '.slide .win');
+  await (await ff.inShadow('bgbui-view', '.kids a[href$="/mods/cats/10"]')).click();
+  await ff.inShadow('bgbui-view', '.kids a[href$="/mods/cats/20"]');
+  await ff.inShadow('bgbui-view', '.tiles .tile');
+  assert.equal(await ff.driver.getCurrentUrl(), `${SITE}/mods/cats/10`);
+  await (await ff.inShadow('bgbui-view', '.tabs a[href$="/sounds/games/1"]')).click();
+  await (await ff.inShadow('bgbui-view', '.play')).click();
+  await ff.inShadow('bgbui-view', '.playing input');
+  await ff.driver.navigate().back();
+  await ff.inShadow('bgbui-view', '.kids a[href$="/mods/cats/20"]');
 });
