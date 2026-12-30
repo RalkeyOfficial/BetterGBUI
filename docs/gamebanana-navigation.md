@@ -1,0 +1,85 @@
+# GameBanana's navigation and where it goes in BetterGBUI
+
+Everything in GameBanana's top bar, account icons, hamburger menu and footer, read from the live site on 2026-12-30 with a normal member account and as a guest. `{id}` is the member's own number. The 66 items of the Settings panel are in `gamebanana-settings.md`; its 67th link is the Control Center page itself.
+
+## Top bar
+
+| GameBanana | Path | New place |
+| --- | --- | --- |
+| Logo | `/` | Logo |
+| Followed games, each with a list of its sections | `/games/{game}` and the section links from `Game/{game}/NonEmptySections` | Game icons, and My games where each game can be opened to show its sections |
+| Order of subscribed games | `/members/settings/subbedgameorder/{id}` | My games |
+| Search | `/search?_sSearchString=` | Search |
+| Version | `/blogs/{latest}` | All pages, "What's new" |
+| Points | `/members/logs/pointslog/{id}` | Avatar menu header |
+| Log in, Signup | `/members/account/login`, `/members/account/signup` | Bar, guests only |
+
+## Account icons
+
+| GameBanana | Links | New place |
+| --- | --- | --- |
+| Notifications | Each notification | Bell |
+| Personal | Profile, Identity, Unlocks, Apps, Control Center, Subscriptions, Subscribers, Logout | Avatar menu, Settings, My activity, People |
+| Personal: own shortcuts | Links the member made themselves, an unlockable extra | Avatar menu, "Your shortcuts" |
+| Buddies | `/members/network/buddies/{id}`, and open requests at `?selectedTab=1` | People, with the number of open requests |
+| Submissions | One link per type with a count, Sublog, Collections, Contributions, Bitpit, Stamps, GM Apps | My uploads. GM Apps is under Account status |
+| Activity | `/activity` | Bell, "Activity feed" |
+| Reminders | `/members/reminders/{id}` | Bell |
+| Medals | `/members/stats/medals/{id}`, `/members/stats/medalprogress/{id}`, medal library wiki | My activity. The library is in All pages |
+| Messages | Conversations, `/members/messages/{id}`, `/members/submissions/posts/{id}`, `/pms` | Messages |
+| Stats | `/members/stats/overview/{id}`, `/members/logs/pointslog/{id}`, `/members/public/logs/points` | My activity. The public log is in All pages |
+| Installers | About 70 mod managers, and the Installers Wiki | All pages, "Mod managers" |
+| NavOptions | `/members/settings/navoptions/{id}` | Settings, Site appearance |
+| Settings | 67 links | Settings and the account views |
+| Manage, Admin | Staff only, contents unknown | Avatar menu, "Staff tools" |
+
+## Hamburger menu
+
+All of it is in All pages. Links marked with * are in Browse too.
+
+| Group in All pages | Links |
+| --- | --- |
+| Content | Mods* `/mods`, Games* `/games`, Apps `/apps`, Generators `/generators`, Models `/models`, Reviews `/reviews` |
+| Community | Discussions* `/discussions`, Ideas* `/ideas`, Wikis* `/wikis`, Clubs* `/clubs`, Studios* `/studios`, Bugs `/bugs`, Initiatives `/initiatives`, Status Updates `/statusupdates` |
+| Members | All Members* `/members`, Online `/members/public/online`, Honorary `/members/public/honorary`, Portfolio `/members/public/portfolio` |
+| Leaderboards | Under `/members/public/leaderboards/`: `donors`, `donees`, `exemplifications`, `submitters`, `subscribers`, `thankers`, `thanked` |
+| Activity logs | `/members/public/logs/awards`, `/medals`, `/members/public/logs/points`, `/members/public/logs/unlocks` |
+| GameBanana | Ripe `/ripe`, Checkpoint `https://checkpoint.cc`, version `/blogs/{latest}` |
+
+Add (`/add`) is the Upload button. `/mods` is not in GameBanana's own menu; we add it because browsing mods is the main thing people do.
+
+## Footer
+
+Also in All pages. The footer itself stays visible on pages we have not rebuilt.
+
+| Group in All pages | Links |
+| --- | --- |
+| Help | About `/wikis/1931`, FAQ `/wikis/1890`, Contact `/wikis/16`, Feedback `/ideas/add`, Report a bug `/bugs/add` |
+| Rules and policies | Site Rules `/rules`, Terms of Service `/wikis/334`, Privacy Policy `/wikis/1873`, DMCA Policy `/wikis/677`, Sexual Harassment `/wikis/2097`, Age Restrictions `/wikis/2036`, Do Not Sell My Personal Information (opens the original homepage at `#ccpa-optout`, because GameBanana's own page has to handle it) |
+| Network | BananaExchange `/exchange`, Fileservers `/fileservers`, gbAPI, old gbAPI, genr8rs, banana.org |
+| Follow GameBanana | Discord, Steam, Bluesky, Twitter, YouTube, Facebook |
+
+## Data behind it
+
+All paths are under `https://gamebanana.com/apiv13/` and use the visitor's own login.
+
+| Request | What we use from it |
+| --- | --- |
+| `Member/UiConfig?_sUrl={path}` | `_bIsLoggedIn`, `_idMemberRow`, `_sAvatarUrl`, `_aSubscribedGames`, `_aTrendingGames`, `_aNavOptions._aSubscribedGameRowIdsOrdering`, `_aPointDetails._nPoints`, `_aLatestSystemUpdate`, `_aNavigator` (`_bHasUnseenNotifications`, `_bHasUnseenActivities`, and `_bHasUnseenDms` when there are new messages) |
+| `Member/PersonalNotifications` | `_aRecords[]` with `_aFocus` (name, link, picture), `_bIsSeen` and `_aNotifications[]` |
+| `DirectMessages` | `_aRecords[]`. The test account had none, so the shape of a conversation is unknown |
+| `Member/Reminders/Summary` | `_nWithheldSubmissions` |
+| `Member/BuddyOverview` | Buddies and open requests |
+| `Member/Navigator/Personal` | Username, profile link and avatar |
+| `Member/Navigator/Submissions` | `_aSubmissionLinks` by type with `_sPluralTitle`, `_sUrl`, `_nSubmissionCount`, and `_nCollectionsCount` |
+| `Member/Navigator/Installers` | `_aModManagers` with `_sInstallerName`, `_sInstallerUrl`, `_sIconUrl`, `_aGameRowIds` |
+| `Member/Navigator/Manage`, `Member/Navigator/Admin` | `_sErrorCode` for normal members |
+| `Member/{id}/SettingsPortal` | `_aCategories` by group name, each a list with `_sTitle`, `_sDescription`, `_sUrl`, and sometimes `_nCount` |
+| `Game/{game}/NonEmptySections` | A game's sections |
+| `Util/Search/Suggestions?_sSearchString=` | Up to ten words or phrases |
+
+Marking as seen, sent by GameBanana's own script the first time the mouse enters the icon:
+
+- Messages: `PATCH Member/Navigator/MarkAsSeen` with `_sPane: "Messages"`.
+- Activity: `PATCH Member/Activity/MarkAsSeen`.
+- Notifications: no such request was found in the main script, and reading the list did not clear the marker.
