@@ -31,7 +31,7 @@ const page = computed(() => (post.own || has(rights.value, 'WithholdPost_ListRec
         You can talk to the moderators on the withhold page.
         <template v-if="has(rights, 'WithholdReview_Add')">When everything is fixed, ask for a review there.</template>
       </p>
-      <p><a class="btn" :href="page"><Icon name="pause" />Go to withhold page</a></p>
+      <p><a class="btn" :href="page">Go to withhold page<Icon name="arrow-right" /></a></p>
     </template>
   </div>
 </template>

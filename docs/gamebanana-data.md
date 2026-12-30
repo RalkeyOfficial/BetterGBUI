@@ -98,3 +98,6 @@ What members do on these pages. Everything here can be seen by others or changes
 - `_aWithholdNotice` has `_sType` (`softhold` is harder to find, `hardhold` is hidden from others), `_aWithholder`, `_sNotes`, `_bIsInReview`, `_bHasFailedReview` and `_aRulesViolated`, where `_bIsAddressed` marks what is fixed.
 - The withhold page reads `{Model}/{id}/WithholdInfo` and `{Model}/{id}/WithholdPosts`, the conversation with the moderators. It asks for its permission with `PATCH {Model}/{id}/Withhold?info`, so it stays empty in the `browser` tools, whose guard blocks that.
 - `_bIsOwnedByAccessor` marks the visitor's own posts in lists.
+- Analytics exist only for posts where they were turned on, and count from that moment. Turning them on is a setting of each post, "Analytics" in the part "Settings" of the edit form, and off by default. It needs the unlock `analytics`, which costs 2,000 points or comes with Ripe; `_aEnabledUnlocks` of `Member/UiConfig` has it then. Nearly all kinds of posts have the setting, site bugs do not.
+- `{Model}/{id}/AnalyticsPage?_akPeriod=last_7_days` answers `ANALYTICS_DISABLED` when they are off, with or without the unlock, and `ANALYTICS_NOT_RECORDED` when there are no numbers yet.
+- Links cannot open the part "Settings" of the edit form, its parts are hidden until someone clicks them.

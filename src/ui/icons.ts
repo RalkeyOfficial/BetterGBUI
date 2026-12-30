@@ -5,6 +5,7 @@ import alignLeft from 'lucide-static/icons/align-left.svg?raw';
 import alignRight from 'lucide-static/icons/align-right.svg?raw';
 import archive from 'lucide-static/icons/archive.svg?raw';
 import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw';
+import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import atSign from 'lucide-static/icons/at-sign.svg?raw';
 import award from 'lucide-static/icons/award.svg?raw';
 import bell from 'lucide-static/icons/bell.svg?raw';
@@ -125,6 +126,7 @@ export const icons = {
   'align-center': alignCenter,
   archive,
   'arrow-left': arrowLeft,
+  'arrow-right': arrowRight,
   'at-sign': atSign,
   award,
   bell,

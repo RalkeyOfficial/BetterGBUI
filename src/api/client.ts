@@ -7,6 +7,8 @@ export class ApiError extends Error {
     readonly status?: number,
     /** What GameBanana says about it, if anything. */
     readonly reason = '',
+    /** GameBanana's name for the problem, if anything. */
+    readonly code = '',
   ) {
     super(`GameBanana's data feed failed: ${kind}${status ? ` ${status}` : ''}`);
   }
@@ -19,6 +21,8 @@ function reasonOf(body: any): string {
   return typeof said === 'string' ? plainText(said) : '';
 }
 
+const codeOf = (body: any): string => (typeof body?._sErrorCode === 'string' ? body._sErrorCode : '');
+
 async function request(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   let response: Response;
   try {
@@ -30,7 +34,10 @@ async function request(path: string, init: RequestInit, timeoutMs: number): Prom
   } catch (error) {
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
   }
-  if (!response.ok) throw new ApiError('http', response.status, reasonOf(await response.json().catch(() => null)));
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError('http', response.status, reasonOf(body), codeOf(body));
+  }
   return response;
 }
 
@@ -41,7 +48,7 @@ async function read<T>(response: Response): Promise<T> {
   } catch (error) {
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'shape');
   }
-  if (body?._sErrorCode) throw new ApiError('http', response.status, reasonOf(body));
+  if (body?._sErrorCode) throw new ApiError('http', response.status, reasonOf(body), codeOf(body));
   return body;
 }
 

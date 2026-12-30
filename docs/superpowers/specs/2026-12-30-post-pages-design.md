@@ -153,6 +153,7 @@ Only what moved, changed or was left out. Everything else is where the mockup sh
 An owner cannot like or follow their own post, so the numbers of both stand with the other counts, and these take the place of the buttons:
 
 - "Add update", "Edit" and "Admin" with ownership requests, points log, permits, withhold, tickets, history, analytics and trash. People with a permit get the first two, moderators also "Admin".
+- "Analytics" says what it does or why it is not there. Without the unlock it has a lock and leads to the unlocks, with it but turned off for this post it leads to the edit form, and without numbers yet it leads nowhere. The question goes out when the menu opens.
 - The tabs Updates and Todos, also when they are empty, with a way to add something.
 - A withheld post says who withheld it, which rules are fixed, the moderators' notes and how the review goes, and leads to the withhold page. That is where the owner talks to the moderators and asks for a review.
 - Tips from the moderators, on mods, WiPs, questions and tutorials. The owner can tick them off and remove them.

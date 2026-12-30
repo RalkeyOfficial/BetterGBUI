@@ -564,6 +564,27 @@
     }
   }
 
+  /* The note can change while the menu is open, which must not move anything. */
+  .panel:has(.noted) {
+    width: 350px;
+  }
+
+  .noted {
+    small {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    &.off {
+      color: var(--muted);
+    }
+
+    &:not([href]):hover {
+      background: none;
+    }
+  }
+
   .get {
     display: flex;
     flex-wrap: wrap;

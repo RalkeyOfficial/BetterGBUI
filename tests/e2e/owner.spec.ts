@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { record } from '../fixtures/lists.ts';
 import { bare, FULL, fullMod, maker } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { expect, SITE, test } from './extension';
+import { expect, fixture, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const head = (page: Page) => view(page).locator('.post-head');
@@ -40,13 +40,76 @@ test('the owner gets to everything GameBanana has for managing a post', async ({
   await expect(head(page).getByRole('link', { name: 'Add update' })).toHaveAttribute('href', original(`/mods/updates/${FULL}`));
   await head(page).getByRole('button', { name: 'Admin' }).click();
   const items = head(page).getByRole('group').getByRole('link');
-  await expect(items).toHaveText(['Ownership requests', 'Points log', 'Permits', 'Withhold', 'Tickets', 'History', 'Analytics', 'Trash']);
+  await expect(items).toHaveText(['Ownership requests', 'Points log', 'Permits', 'Withhold', 'Tickets', 'History', /Analytics/, 'Trash']);
   expect(await items.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).pathname))).toEqual(
     ['ownershipreqs', 'pointslog', 'permits', 'withhold', 'tickets', 'history', 'analytics', 'trash'].map((name) => `/mods/admin/${name}/${FULL}`),
   );
   await page.keyboard.press('Escape');
   await head(page).getByRole('button', { name: 'More' }).click();
   await expect(head(page).getByRole('link', { name: 'Report' })).toBeVisible();
+});
+
+const analytics = async (page: Page) => {
+  await open(page);
+  await head(page).getByRole('button', { name: 'Admin' }).click();
+  return head(page).getByRole('group').locator('a').filter({ hasText: 'Analytics' });
+};
+const refused = (code: string) => ({ status: 400, body: { _sErrorCode: code, _sErrorMessage: 'Analytics are not available' } });
+
+test('analytics open when GameBanana keeps them', async ({ page, server }) => {
+  own(server);
+  server.set(`Mod/${FULL}/AnalyticsPage`, { body: { _aConfig: {}, _aAnalytics: {} } });
+  const item = await analytics(page);
+  await expect(item).toHaveText('AnalyticsViews, downloads and more per day');
+  await expect(item).toHaveAttribute('href', `${SITE}/mods/admin/analytics/${FULL}`);
+});
+
+test('analytics that need an unlock lead to the unlocks', async ({ page, server }) => {
+  own(server);
+  server.set(`Mod/${FULL}/AnalyticsPage`, refused('ANALYTICS_DISABLED'));
+  const item = await analytics(page);
+  await expect(item).toHaveText('AnalyticsLocked. Costs points, or comes with Ripe');
+  await expect(item).toHaveAttribute('href', /^https?:.*\/members\/settings\/unlocks\/\d+#analytics$/);
+});
+
+test('analytics that are off lead to the edit page', async ({ page, server }) => {
+  own(server);
+  server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aEnabledUnlocks: ['analytics'] } });
+  server.set(`Mod/${FULL}/AnalyticsPage`, refused('ANALYTICS_DISABLED'));
+  const item = await analytics(page);
+  await expect(item).toHaveText('AnalyticsOff. Turn them on under Settings when you edit');
+  await expect(item).toHaveAttribute('href', `${SITE}/mods/edit/${FULL}`);
+});
+
+test('the menu keeps its size when the answer about analytics comes', async ({ page, server }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  own(server);
+  server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aEnabledUnlocks: ['analytics'] } });
+  server.set(`Mod/${FULL}/AnalyticsPage`, { ...refused('ANALYTICS_DISABLED'), delayMs: 600 });
+  const item = await analytics(page);
+  const panel = head(page).locator('.panel');
+  await expect(item).toContainText('Views, downloads');
+  const before = await panel.boundingBox();
+  await expect(item).toContainText('Off. Turn them on');
+  const after = await panel.boundingBox();
+  expect(after).toEqual(before);
+  expect(after!.x + after!.width).toBeLessThanOrEqual(360);
+});
+
+test('analytics without numbers yet lead nowhere', async ({ page, server }) => {
+  own(server);
+  server.set(`Mod/${FULL}/AnalyticsPage`, { body: refused('ANALYTICS_NOT_RECORDED').body });
+  const item = await analytics(page);
+  await expect(item).toHaveText('AnalyticsOn, but nothing is recorded yet');
+  await expect(item).not.toHaveAttribute('href');
+});
+
+test('a moderator only hears that analytics are off', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Config`, { body: { _aAccess: { Withhold: true } } });
+  server.set(`Mod/${FULL}/AnalyticsPage`, refused('ANALYTICS_DISABLED'));
+  const item = await analytics(page);
+  await expect(item).toHaveText('AnalyticsOff for this mod');
+  await expect(item).not.toHaveAttribute('href');
 });
 
 test('the owner sees the likes and subscribers without the buttons', async ({ page, server }) => {
