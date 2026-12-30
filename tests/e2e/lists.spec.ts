@@ -198,7 +198,7 @@ test('a sound stops when the list no longer has it', async ({ page }) => {
   await view(page).getByRole('button', { name: 'Play Sound 1', exact: true }).click();
   await expect(view(page).getByRole('slider', { name: 'Position' })).toBeVisible();
   await view(page).getByRole('searchbox').fill('sound 20');
-  await expect(view(page).getByRole('listitem')).toHaveCount(1);
+  await expect(view(page).locator('.lines').getByRole('listitem')).toHaveCount(1);
   await view(page).getByRole('searchbox').fill('');
   await expect(view(page).getByRole('button', { name: 'Play Sound 1', exact: true })).toBeVisible();
   await expect(view(page).getByRole('slider', { name: 'Position' })).toHaveCount(0);

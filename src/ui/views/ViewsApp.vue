@@ -2,6 +2,7 @@
 import { type Component, computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import type { View } from '../../mode';
 import { openOriginal } from '../account';
+import SiteFooter from '../SiteFooter.vue';
 import '../browse/browse.css';
 import { stopSound } from '../browse/player';
 import AccountViews from './AccountViews.vue';
@@ -69,14 +70,22 @@ watch(view, async (next) => {
 </script>
 
 <template>
-  <div ref="root" :class="page === AccountViews ? 'view' : 'browse'" @click="followViewLinks" @focusin="showWhole">
-    <main>
+  <div ref="root" @click="followViewLinks" @focusin="showWhole">
+    <div class="page" :class="page === AccountViews ? 'view' : 'browse'"><main>
       <div v-if="failed" role="alert" class="failed">
         <p>This page could not be loaded.</p>
         <button type="button" class="action" @click="retry">Try again</button>
         <button type="button" class="action" @click="openOriginal">Open GameBanana's own page</button>
       </div>
       <component :is="page" v-else :key="attempt" :view="view" @ready="onReady" @failed="onFailed" />
-    </main>
+    </main></div>
+    <SiteFooter v-if="view.name !== 'all'" />
   </div>
 </template>
+
+<style>
+/* The footer starts below the window, so it does not jump while a page loads. */
+.page {
+  min-height: calc(100vh - 56px);
+}
+</style>

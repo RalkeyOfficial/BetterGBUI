@@ -52,7 +52,7 @@ Browse also has Best of GameBanana (`/mods/featured`) and Community, whose tabs 
 
 ## Footer
 
-Also in All pages. The footer itself stays visible on pages we have not rebuilt.
+Also in All pages, and below every page of ours except All pages. Our footer leaves out logging in and signing up, which are in the bar. GameBanana's own footer stays visible on pages we have not rebuilt.
 
 | Group in All pages | Links |
 | --- | --- |

@@ -94,7 +94,7 @@ Tabs: Spotlight, Latest replies, Threads, Blogs, Polls, Jams, News, Studios, Clu
 - **Tiles** for things with a picture that matters: picture, name, category or game, author, likes, views, comments and the most recent date. **Lines** for text sections and sounds.
 - **Sensitive content.** Anything GameBanana marks as something else than `show` is covered with GameBanana's pixelated copy or without a picture. A click uncovers it. The real picture is not requested before that. GameBanana's mark already follows the member's own content settings.
 - **Sounds** play in the list, one at a time.
-- **More loads while scrolling**, one page at a time, and says so when it ends. When a page fails, the list keeps what it has and offers "Try again".
+- **More loads while scrolling**, one page at a time, and says so when it ends. After every three pages it waits for a click on "Show more", so that the footer can be reached. When a page fails, the list keeps what it has and offers "Try again".
 - **Artwork.** The game's wide artwork lies dimmed behind the title and fades out into the page, on game pages and when searching within a game. Home takes the artwork of one of the games in today's picks, another one on every visit. No artwork means a plain page. Text on it keeps a contrast of at least 4.5 to 1. The user saw it behind the whole page too and rejected that.
 - **Text by others** is shown as text. Where formatting matters (welcome text and rules) only plain formatting and links to web addresses pass.
 - A part that fails says so where it would have been. Only when the main part of the first page fails does GameBanana's own page open, as in stage 1.

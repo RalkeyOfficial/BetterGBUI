@@ -10,6 +10,8 @@ export interface List<T> {
   total: Ref<number>;
   sections: Ref<SectionCount[]>;
   state: Ref<ListState>;
+  /** How many pages are on screen. */
+  pages: Ref<number>;
   /** The items still belong to the previous order or filter. */
   stale: Ref<boolean>;
   error: Ref<unknown>;
@@ -26,7 +28,7 @@ export function useList<T extends { key: string | number }>(key: () => string, s
   const stale = shallowRef(false);
   const error = shallowRef<unknown>(null);
   let load: ListSource<T>;
-  let shown = 0;
+  const shown = shallowRef(0);
   let turn = 0;
 
   async function add(count: number) {
@@ -34,10 +36,10 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     state.value = 'loading';
     let pages: Page<T>[];
     try {
-      pages = await Promise.all(Array.from({ length: count }, (_, i) => load(shown + i + 1)));
+      pages = await Promise.all(Array.from({ length: count }, (_, i) => load(shown.value + i + 1)));
     } catch (reason) {
       if (mine !== turn) return;
-      if (shown === 0) items.value = [];
+      if (shown.value === 0) items.value = [];
       stale.value = false;
       error.value = reason;
       state.value = 'failed';
@@ -45,19 +47,19 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     }
     if (mine !== turn) return;
     // Things move up a page while someone reads, so the next page can repeat a few.
-    const before = shown === 0 ? [] : items.value;
+    const before = shown.value === 0 ? [] : items.value;
+    shown.value += count;
     items.value = [...before, ...unique(pages.flatMap((page) => page.items), before)];
     total.value = pages[0]!.total;
     if (pages[0]!.sections) sections.value = pages[0]!.sections;
     stale.value = false;
-    shown += count;
-    rememberPages(shown);
+    rememberPages(shown.value);
     state.value = pages.some((page) => page.done) ? 'done' : 'ready';
   }
 
   function start(count: number) {
     turn++;
-    shown = 0;
+    shown.value = 0;
     load = source();
     stale.value = items.value.length > 0;
     add(count);
@@ -72,6 +74,7 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     total,
     sections,
     state,
+    pages: shown,
     stale,
     error,
     more: () => void (state.value === 'ready' && add(1)),
