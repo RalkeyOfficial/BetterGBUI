@@ -15,7 +15,8 @@ GameBanana's own page comes first. No mockup, design or code for a page before t
 3. The script visits as a guest. For what only members see, use the `browser` tools as described in `docs/browser.md`. Look at a page as its owner as well when it can have one, with a post of the developer: an owner gets other controls, notices and tabs than a member. What the developer's account cannot show is in GameBanana's scripts, where `_bAccessorIsSubmitter`, `isSelf`, `hasAccess` and `config` mark those parts.
 4. Open what is closed: menus, dropdowns, advanced options, tabs and "show more". Use each control once and see what changes on the page and in the requests. Never submit anything that others can see or that changes the account.
 5. Wait and watch for things that happen by themselves, such as a carousel that moves on, and measure their timing.
-6. Look at more than one example when pages differ, such as a large and a small game, or a guest and a member.
+6. Follow every link and button to where it ends. One that ends at an error, or at something the visitor has to unlock or turn on first, needs a design for that state. Find out when it happens.
+7. Look at more than one example when pages differ, such as a large and a small game, or a guest and a member.
 
 ## Understand
 
@@ -23,7 +24,7 @@ Before designing, write down for the page:
 
 - what people come here to do, and what GameBanana shows first and largest;
 - every block, tab, control and label, what it does and which request is behind it;
-- what each state looks like: empty, loading, sensitive content, logged out.
+- what each state looks like: empty, loading, sensitive content, logged out, locked, turned off.
 
 Turn that into a table with a row for everything on GameBanana's page and where it goes in the new design. When something is left out or moved to a less visible place, the row says so and why.
 

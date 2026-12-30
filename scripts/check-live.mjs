@@ -2,16 +2,9 @@
 // node scripts/check-live.mjs            as a guest
 // node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `lists`, for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
-import { chromium } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import guard from '../.claude/browser-guard.ts';
+import { liveBrowser, SITE } from './live-browser.mjs';
 import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
-const SITE = 'https://gamebanana.com';
-const root = join(import.meta.dirname, '..');
-const extension = join(root, '.output/chrome-mv3');
 const withAccount = process.argv.includes('--account');
 const only = ['posts', 'lists'].find((part) => process.argv.includes(part));
 
@@ -21,16 +14,8 @@ function check(name, passed, detail = '') {
   console.log(`${passed ? 'PASS' : 'FAIL'}  ${name}${detail && !passed ? `: ${detail}` : ''}`);
 }
 
-const profile = withAccount ? join(root, '.browser/profile') : mkdtempSync(join(tmpdir(), 'bettergbui-live-'));
-// The login belongs to the browser of .mcp.json. A newer version would upgrade the profile and lock that one out.
-const profileBrowser = join(homedir(), '.cache/ms-playwright/chromium-1259/chrome-linux64/chrome');
-const context = await chromium.launchPersistentContext(profile, {
-  ...(withAccount ? { executablePath: profileBrowser } : { channel: 'chromium' }),
-  viewport: { width: 1440, height: 900 },
-  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
-});
-const page = await context.newPage();
-await guard({ page });
+const { context, newPage } = await liveBrowser(withAccount);
+const page = await newPage();
 
 const writes = [];
 context.on('request', (request) => {

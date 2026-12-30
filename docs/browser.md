@@ -12,7 +12,7 @@ The `browser` MCP server in `.mcp.json` gives Claude a hidden Chromium browser. 
 npx -y playwright@1.67.0-alpha-2026-12-17 open --user-data-dir .browser/profile https://gamebanana.com/members/account/login
 ```
 
-The version in that command is the Playwright version that `@playwright/mcp` depends on. Update both together. `scripts/check-live.mjs` opens the same profile, so its `profileBrowser` has to follow along.
+The version in that command is the Playwright version that `@playwright/mcp` depends on. Update both together. `scripts/live-browser.mjs` opens the same profile, so its `profileBrowser` has to follow along.
 
 To remove the login from this machine, close the browser and delete `.browser/`.
 

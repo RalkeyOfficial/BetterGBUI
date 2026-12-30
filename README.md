@@ -58,10 +58,11 @@ npm test              # unit tests
 npm run build:test    # builds the extension for the browser tests
 npm run test:e2e      # browser tests in Chromium
 npm run test:firefox  # browser tests in Firefox
+npm run test:all      # all of the above, in this order
 ```
 
 The browser tests use a made-up GameBanana on your own computer, so they need no account. Run `npx playwright install chromium` once before the Chromium tests, and `npm run build:test` again after every change to the extension.
 
-`node scripts/check-live.mjs` checks that the real site still works the way the extension expects. It uses the normal build, so run `npm run build` first. It only reads, and it blocks anything that would change something.
+`node scripts/check-live.mjs` checks that the real site still works the way the extension expects. It uses the normal build, so run `npm run build` first. It only reads, and it blocks anything that would change something. `node scripts/look.mjs /games/6498` takes pictures of our own pages there, see [docs/testing.md](docs/testing.md).
 
 The designs are in [docs/superpowers/specs](docs/superpowers/specs). To let Claude Code use GameBanana with your account, see [docs/browser.md](docs/browser.md).

@@ -8,6 +8,7 @@ A browser extension for Firefox and Chrome that replaces GameBanana's interface 
 - Before designing or mocking up a page, see and understand GameBanana's own version first, as described in `docs/page-design.md`.
 - npm is the package manager.
 - TypeScript stays on 5.9, because `vue-tsc` does not work with 7.
+- Before running tests, looking at our own pages on the real site or adding styles, read `docs/testing.md`.
 - Run `npm run build:test` before the browser tests, they use that build and not the source.
 
 ## Commits
