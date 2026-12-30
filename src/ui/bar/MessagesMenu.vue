@@ -26,6 +26,7 @@ async function load() {
 
 <template>
   <MenuButton label="Messages" icon="mail" icon-only :dot="account.unseen.messages ? 'new' : undefined" dot-label="new" @open="load">
+    <p class="panel-title">Messages</p>
     <p v-if="conversations === 'loading'" class="panel-text">Loading messages...</p>
     <MenuError v-else-if="conversations === 'failed'" what="Messages" />
     <template v-else>
@@ -41,6 +42,7 @@ async function load() {
           </button>
         </li>
       </ul>
+      <p v-else class="panel-text">No messages.</p>
       <button type="button" @click="openOriginal">New message</button>
       <p class="panel-text">Conversations open on GameBanana's original page, in its Messages menu.</p>
     </template>

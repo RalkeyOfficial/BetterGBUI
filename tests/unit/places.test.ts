@@ -116,3 +116,13 @@ test('a page of the member knows its item', () => {
   expect(at('/members/lists/likes/1000002', 1000001)).toBeNull();
   expect(at('/members/lists/likes/1000001', null)).toBeNull();
 });
+
+test('a page of the member that is not in our list still knows where it belongs', () => {
+  const at = (path: string) => placeOfPage(new URL(`${path}/1000001`, SITE), 1000001);
+  expect(at('/members/submissions/mods')).toMatchObject({ key: 'submissions/mods', place: 'uploads', name: '' });
+  expect(at('/members/submissions/support')).toMatchObject({ place: 'status', name: 'Support tickets' });
+  expect(at('/members/settings/pets')).toMatchObject({ key: 'settings/pets', place: 'other', name: '' });
+  // This one is in the Messages menu.
+  expect(at('/members/submissions/posts')).toBeNull();
+  expect(at('/members/stats/pets')).toBeNull();
+});

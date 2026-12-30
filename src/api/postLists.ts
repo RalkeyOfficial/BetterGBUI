@@ -1,4 +1,4 @@
-import { type Entry, count, text, toEntry } from './entries';
+import { count, type Entry, nameFrom, text, toEntry } from './entries';
 import { type ListSource, loadPage, sectionList } from './lists';
 import { type Member, toMember } from './people';
 import type { Post } from './post';
@@ -48,7 +48,7 @@ export function toUpdate(record: any): Update | null {
   if (!record?._idRow) return null;
   return {
     key: record._idRow,
-    name: text(record._sName),
+    name: nameFrom(record._sName),
     version: text(record._sVersion),
     at: count(record._tsDateAdded),
     changes: list(record._aChangeLog)
@@ -80,7 +80,7 @@ export function toIssue(record: any): Issue | null {
     sticky: record._bIsSticky === true,
     at: count(record._tsDateAdded),
     // Reports from before GameBanana had members are signed with an email address, which is nobody's business.
-    by: text(record._aSubmitter?._sName).split('@')[0]!,
+    by: nameFrom(record._aSubmitter?._sName).split('@')[0]!,
     byUrl: toMember(record._aSubmitter)?.id ? toMember(record._aSubmitter)!.url : '',
     mayEdit: record._aAccess?.Issue_Edit === true,
     raw: { ...record, _aSubmitter: undefined },

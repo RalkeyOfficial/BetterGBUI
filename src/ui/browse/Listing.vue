@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { type ListConfig, loadConfig } from '../../api/games';
-import { filterKey, gameFeed, hasFilters, readQuery, sectionList } from '../../api/lists';
+import { featuredList, filterKey, gameFeed, hasFilters, readQuery, sectionList } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
 import Icon from '../Icon.vue';
 import { setQuery, useAddress } from '../views/router';
@@ -15,13 +15,19 @@ const props = defineProps<{
   category?: number;
   /** What to call the entries in the search field. */
   what?: string;
+  /** Only what was featured, the latest first. */
+  featured?: boolean;
   stories?: boolean;
   withGame?: boolean;
 }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
 const NAME = 'Generic_Name';
-const TRENDING = { value: '', name: 'Trending' };
+const FEATURED = 'Generic_WasFeatured';
+/** GameBanana does not rank these. */
+const UNRANKED = ['Collection'];
+/** The order GameBanana has without being asked for one. */
+const OWN_ORDER = { value: '', name: props.featured ? 'Latest featured' : 'Trending' };
 const ROW = [
   { value: 'Generic_Newest', name: 'New' },
   { value: 'Generic_LatestUpdated', name: 'Updated' },
@@ -50,27 +56,30 @@ const name = computed(() => {
 });
 // GameBanana only ranks a whole section of a game, at most narrowed down by a text in the title.
 const canRank = computed(() => {
-  if (!props.game || props.category) return false;
   const used = Object.keys(query.value.filters);
+  if (props.featured) return used.length === 0;
+  if (!props.game || props.category || UNRANKED.includes(props.model)) return false;
   return used.length === 0 || (used.length === 1 && used[0] === NAME && name.value.match === 'contains');
 });
-const order = computed(() => query.value.sort || (canRank.value ? TRENDING.value : 'Generic_Newest'));
+const order = computed(() => query.value.sort || (canRank.value ? OWN_ORDER.value : 'Generic_Newest'));
 const orders = computed(() => [
-  ...(canRank.value ? [TRENDING] : []),
+  ...(canRank.value ? [OWN_ORDER] : []),
   // Until GameBanana says what the section offers, only the orders every section has.
   ...ROW.filter(({ value }) => (config.value ? config.value.sorts.some((s) => s.value === value) : value === 'Generic_Newest')),
 ]);
+const switches = computed(() => config.value?.switches.filter((one) => !props.featured || one.key !== FEATURED));
 const active = computed(() => Object.keys(query.value.filters).length);
 
 const list = useList(
   () => JSON.stringify([props.model, props.game, props.category, order.value, query.value.filters, mixed.value]),
   () => {
     const { model, game, category } = props;
-    if (order.value === TRENDING.value) return gameFeed(game!, 'default', mixed.value ? undefined : model, name.value.text || undefined);
+    if (order.value === OWN_ORDER.value && props.featured) return featuredList({ model });
+    if (order.value === OWN_ORDER.value) return gameFeed(game!, 'default', mixed.value ? undefined : model, name.value.text || undefined);
     return sectionList(
       model,
       { ...query.value, sort: order.value },
-      { ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
+      { ...(props.featured && { [FEATURED]: 'true' }), ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
     );
   },
 );
@@ -138,7 +147,7 @@ const label = computed(() => `Search ${props.what ?? sectionOf(props.model).name
       <Choices :model-value="order" label="Order" :options="orders" @update:model-value="setOrder" />
       <span class="tail">
         <label
-          v-if="model === 'Mod' && canRank && order === TRENDING.value"
+          v-if="model === 'Mod' && game && canRank && order === OWN_ORDER.value"
           class="toggle"
           title="Turn this off to see requests, sounds, WiPs and the rest too"
         >
@@ -155,16 +164,19 @@ const label = computed(() => `Search ${props.what ?? sectionOf(props.model).name
     </div>
 
     <div v-if="open" :id="panelId" class="filters">
-      <label>
-        Name
-        <select v-model="match" @change="setMatch">
-          <option v-for="option in MATCHES" :key="option.value" :value="option.value">{{ option.name }}</option>
-        </select>
-      </label>
+      <div class="name-match">
+        <label>
+          Name
+          <select v-model="match" @change="setMatch">
+            <option v-for="option in MATCHES" :key="option.value" :value="option.value">{{ option.name }}</option>
+          </select>
+        </label>
+        <input v-model="text" type="text" aria-label="Text in the name" placeholder="Text" autocomplete="off" @input="onType" @keydown.enter="setName" />
+      </div>
       <label v-if="config">
         Order
         <select :value="order" @change="setOrder(valueOf($event))">
-          <option v-if="canRank" value="">Trending</option>
+          <option v-if="canRank" value="">{{ OWN_ORDER.name }}</option>
           <option v-for="sort in config.sorts" :key="sort.value" :value="sort.value">{{ sort.name }}</option>
         </select>
       </label>
@@ -176,7 +188,7 @@ const label = computed(() => `Search ${props.what ?? sectionOf(props.model).name
         </select>
       </label>
       <div class="checks">
-        <label v-for="one in config?.switches" :key="one.key" class="toggle">
+        <label v-for="one in switches" :key="one.key" class="toggle">
           <input
             type="checkbox"
             :checked="query.filters[one.key] === 'true'"
@@ -188,7 +200,7 @@ const label = computed(() => `Search ${props.what ?? sectionOf(props.model).name
       </div>
     </div>
 
-    <EntryList :list="list" :model="mixed && order === TRENDING.value ? undefined : model" :stories="stories" :with-game="withGame" :added="order === 'Generic_Newest'">
+    <EntryList :list="list" :model="mixed && order === OWN_ORDER.value ? undefined : model" :stories="stories" :with-game="withGame" :added="featured || order === 'Generic_Newest'">
       <p class="nothing">
         <template v-if="hasFilters(query)">
           Nothing matches what you searched or filtered for. <button type="button" class="link" @click="reset">Show everything</button>

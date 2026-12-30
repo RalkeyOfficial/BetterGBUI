@@ -192,9 +192,15 @@ export function whereText(item: KnownItem): string {
   return SECTIONS.includes(item.place as SectionKey) ? `Settings, ${title}` : title;
 }
 
-/** The item a page belongs to, if it is one of the member's own pages. */
+/** Lists of the member's own posts that GameBanana's settings do not mention. The member's posts under other pages are in the Messages menu. */
+const isUploads = (key: string) => key.startsWith('submissions/') && key !== 'submissions/posts';
+
+/** The item a page belongs to, if it is one of the member's own pages. An item we do not know has no name. */
 export function placeOfPage(url: URL, memberId: number | null): KnownItem | null {
   if (!memberId || !url.pathname.endsWith(`/${memberId}`)) return null;
   const key = itemKey(url.pathname);
-  return ITEMS.find((item) => item.key === key) ?? null;
+  const known = ITEMS.find((item) => item.key === key);
+  if (known) return known;
+  const place = isUploads(key) ? 'uploads' : key.startsWith('settings/') ? 'other' : null;
+  return place && { key, place, group: '', name: '', desc: '' };
 }

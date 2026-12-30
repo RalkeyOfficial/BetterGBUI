@@ -46,9 +46,10 @@ const more = computed<Row[]>(() => [
     <p v-if="!items" class="muted">Loading...</p>
     <ItemRows v-for="group in itemGroups(items ?? [], 'uploads')" :key="group.title" :rows="group.rows" />
     <p v-if="menu === 'failed'" class="muted spaced">Your submission types could not be loaded.</p>
-    <template v-if="types.length">
+    <template v-else-if="menu === 'loading' || types.length">
       <h2>By type</h2>
-      <ItemRows :rows="types" />
+      <p v-if="menu === 'loading'" class="muted">Loading...</p>
+      <ItemRows v-else :rows="types" />
     </template>
     <h2>More</h2>
     <ItemRows :rows="more" />

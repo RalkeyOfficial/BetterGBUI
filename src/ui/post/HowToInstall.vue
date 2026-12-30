@@ -16,7 +16,7 @@ const buttons = computed(() => post.files?.some((f) => f.installers.length));
   <section v-else-if="how && (how.text || how.managers.length)" class="o3">
     <h2>How to install</h2>
     <RichText v-if="how.text" :html="how.text" />
-    <p v-if="how.managers.length" class="muted">
+    <p v-if="how.managers.length" class="muted works-with">
       {{ post.game?.name ?? 'This' }} works with <template v-for="(m, i) in how.managers" :key="m.url"><template v-if="i">, </template><a class="link" :href="m.url">{{ m.name }}</a></template>.
       <template v-if="buttons">You need {{ how.managers.length > 1 ? 'one of them' : 'it' }} for the Install buttons.</template>
     </p>

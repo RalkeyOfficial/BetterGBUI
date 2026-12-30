@@ -272,11 +272,20 @@ test('pictures and free styles only for who unlocked them', async ({ page, serve
   await expect.poll(() => sent(server).at(-1)?.body).toMatchObject({ _sText: '<p style="text-align: center;">Look</p>', _aImageFiles: ['up.png'], _aImages: [{ _sFile: 'up.png' }] });
 });
 
+test('on a phone the button for a comment stands on the left', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await toComments(page);
+  const button = (await comments(page).getByRole('button', { name: 'Add comment' }).boundingBox())!;
+  const head = (await comments(page).locator('.head').boundingBox())!;
+  expect(button.x).toBe(head.x);
+});
+
 test('what the author asks is read first, and pasted text is filtered', async ({ page, server }) => {
-  server.set(`Mod/${FULL}/ProfilePage`, { body: fullMod(FULL, { _sFeedbackInstructions: '<p>Be kind</p>' }) });
+  server.set(`Mod/${FULL}/ProfilePage`, { body: fullMod(FULL, { _sFeedbackInstructions: '<h1>Rules</h1><p>Be kind</p>' }) });
   const field = await write(page);
   await expect(comments(page)).toContainText('Maker 7 asks you to read this first');
   await expect(comments(page)).toContainText('Be kind');
+  await expect(comments(page).locator('.asks').getByText('Rules')).toHaveCSS('font-size', '16px');
   await field.evaluate((element) => {
     const data = new DataTransfer();
     data.setData('text/html', '<p onclick="x()" style="font-size: 90px">Pasted <a href="javascript:alert(1)">link</a><img src="data:image/png;base64,AA"></p>');

@@ -239,3 +239,14 @@ test('titles have the font and colours their makers chose, unless the visitor tu
   await page.mouse.move(0, 0);
   await expect(title(2)).toHaveCSS('color', 'rgb(237, 237, 237)');
 });
+
+test('the name can be typed next to how it has to match', async ({ page, server }) => {
+  await open(page, '/mods');
+  await view(page).getByRole('button', { name: 'Filters' }).click();
+  const top = async (name: string) => (await view(page).getByRole('combobox', { name, exact: true }).boundingBox())!.y;
+  expect(await top('Name')).toBe(await top('Order'));
+  await view(page).getByRole('combobox', { name: 'Name' }).selectOption('Is exactly');
+  await view(page).getByRole('textbox', { name: 'Text in the name' }).fill('mod 1');
+  await expect.poll(() => asked(server, 'Mod/Index').at(-1)!.get('_aFilters[Generic_Name]')).toBe('equals,mod 1');
+  await expect(view(page).getByRole('searchbox', { name: 'Search mods' })).toHaveValue('mod 1');
+});

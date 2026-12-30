@@ -154,3 +154,29 @@ test('a sensitive game is covered', async ({ page, server }) => {
   await show.click();
   await expect.poll(() => server.count('/pictures/banner-Game-3.png')).toBe(1);
 });
+
+test('nothing moves down when the artwork arrives', async ({ page, server }) => {
+  server.set('Member/UiConfig', (query) => (query.get('_sUrl')?.startsWith('/games/') ? { delayMs: 800 } : undefined));
+  await open(page, '/');
+  const title = view(page).getByRole('heading', { name: 'Best of GameBanana' });
+  await expect(title).toBeVisible();
+  const before = (await title.boundingBox())!.y;
+  await expect(view(page).locator('.artwork')).toBeVisible();
+  expect((await title.boundingBox())!.y).toBe(before);
+});
+
+test('featured can be filtered', async ({ page, server }) => {
+  await open(page, '/mods/featured');
+  await expect(view(page).getByRole('button', { name: 'Latest featured' })).toHaveAttribute('aria-pressed', 'true');
+  await view(page).getByRole('button', { name: 'Filters' }).click();
+  await expect(view(page).getByLabel('Was featured')).toHaveCount(0);
+  await view(page).getByRole('searchbox', { name: 'Search featured mods' }).fill('mod 1');
+  await expect.poll(() => asked(server, 'Mod/Index').at(-1)).toMatchObject({
+    _sSort: 'Generic_Newest',
+    '_aFilters[Generic_Name]': 'contains,mod 1',
+    '_aFilters[Generic_WasFeatured]': 'true',
+  });
+  await expect(view(page).getByRole('button', { name: 'New', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await view(page).getByRole('button', { name: 'Reset' }).click();
+  await expect(view(page).getByRole('button', { name: 'Latest featured' })).toHaveAttribute('aria-pressed', 'true');
+});

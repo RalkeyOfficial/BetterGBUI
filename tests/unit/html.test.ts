@@ -18,3 +18,9 @@ test('only real web links are taken, with a name', () => {
   ]);
   expect(linksIn(undefined)).toEqual([]);
 });
+
+test('words on two lines stay two words', () => {
+  expect(plainText('successfully added.<br>But I still')).toBe('successfully added. But I still');
+  expect(plainText('<p>Hope this helps.</p><p>Link</p><ul><li>one</li><li>two</li></ul>')).toBe('Hope this helps. Link one two');
+  expect(plainText('un<b>believ</b>able')).toBe('unbelievable');
+});

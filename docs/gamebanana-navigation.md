@@ -68,7 +68,7 @@ All paths are under `https://gamebanana.com/apiv13/` and use the visitor's own l
 | Request | What we use from it |
 | --- | --- |
 | `Member/UiConfig?_sUrl={path}` | `_bIsLoggedIn`, `_idMemberRow`, `_sAvatarUrl`, `_aSubscribedGames`, `_aTrendingGames`, `_aNavOptions._aSubscribedGameRowIdsOrdering`, `_aPointDetails._nPoints`, `_aLatestSystemUpdate`, `_aNavigator` (`_bHasUnseenNotifications`, `_bHasUnseenActivities`, and `_bHasUnseenDms` when there are new messages) |
-| `Member/PersonalNotifications` | `_aRecords[]` with `_aFocus` (name, link, picture), `_bIsSeen`, `_aRowIds` and `_aNotifications[]` with `_sSentence` (HTML) and `_tsDate` |
+| `Member/PersonalNotifications?_nPage=` | `_aRecords[]` with `_aFocus` (name, link, picture, `_sInitialVisibility`), `_bIsSeen`, `_aRowIds` and `_aNotifications[]` with `_sSentence` (HTML), `_tsDate`, `_iPoints` and `_aLinks` (names by address, or an empty list). `_aMetadata._bIsComplete` marks the last page |
 | `DirectMessages` | `_aRecords[]` with `_idRow`, `_sSubject`, `_bIsSeen`, `_tsLastReply` and `_aParticipants[]` (`_sName`, `_sAvatarUrl`). Read from GameBanana's script, because the test account had none |
 | `Member/Reminders/Summary` | `_nWithheldSubmissions` |
 | `Member/BuddyOverview` | `_aMetadata._nTotalBuddyCount` and `_aMetadata._nPendingRequestsCount` |

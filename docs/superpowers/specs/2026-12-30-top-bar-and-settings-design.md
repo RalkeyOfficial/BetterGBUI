@@ -144,7 +144,7 @@ The approved style is `.mockups/v2`, which exists only on the user's machine and
 - Geist, shipped with the extension. No fonts or other files from outside services.
 - Rows with thin lines rather than cards. 6px corners.
 - No glows, gradients or decorative animation.
-- Usable from phone width up, with visible keyboard focus and readable contrast.
+- Usable from phone width up, with visible keyboard focus and readable contrast. On phones the bar scrolls away with the page.
 - GameBanana's styling and ours must not affect each other.
 
 ## Data, privacy and permissions

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { SectionKey } from '../../mode';
-import { type Item, PLACES, SECTIONS, whereText } from '../../nav/places';
-import { matches } from '../../nav/search';
+import { type Item, PLACES, SECTIONS } from '../../nav/places';
 import ItemRows, { type Row } from '../ItemRows.vue';
 import FindField from './FindField.vue';
-import { itemGroups, toRow } from './itemGroups';
+import { findItems, itemGroups } from './itemGroups';
 import SectionList from './SectionList.vue';
 
 const props = defineProps<{ section: SectionKey; items: Item[] | null }>();
@@ -14,14 +13,7 @@ const query = ref('');
 const searching = computed(() => query.value.trim() !== '');
 const sections = computed(() => SECTIONS.filter((key) => key !== 'other' || props.items?.some((i) => i.place === 'other')));
 
-const results = computed<Row[]>(() =>
-  (props.items ?? [])
-    .filter((item) => matches(query.value.trim(), item.name, item.original, item.desc, whereText(item)))
-    .map((item) => {
-      const known = item.original.toLowerCase() === item.name.toLowerCase();
-      return { ...toRow(item), note: whereText(item) + (known ? '' : `. Called ${item.original} on GameBanana`) };
-    }),
-);
+const results = computed<Row[]>(() => findItems(props.items ?? [], query.value));
 
 const endSearch = () => (query.value = '');
 watch(() => props.section, endSearch);

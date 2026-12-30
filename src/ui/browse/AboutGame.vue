@@ -35,7 +35,7 @@ const level = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
           <template v-if="website"><dt>Website</dt><dd><a class="link" :href="game.homepage" rel="noopener">{{ website }}</a></dd></template>
           <template v-if="game.installers.length">
             <dt>Mod manager</dt>
-            <dd><a v-for="tool in game.installers" :key="tool.url" class="link" :href="tool.url">{{ tool.name }}</a></dd>
+            <dd><a v-for="tool in game.installers" :key="tool.url" class="link" :href="tool.url"><img v-if="tool.icon" :src="tool.icon" alt="" width="20" height="20" />{{ tool.name }}</a></dd>
           </template>
         </dl>
       </section>

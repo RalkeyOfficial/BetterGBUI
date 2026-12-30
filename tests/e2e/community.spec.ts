@@ -127,3 +127,11 @@ test('a jam in the spotlight, which GameBanana does not mark, is not covered', a
   await view(page).getByRole('link', { name: /Jam 310/ }).scrollIntoViewIfNeeded();
   await expect.poll(() => server.hits.some((h) => h.path.startsWith('/pictures/Jam-310-'))).toBe(true);
 });
+
+test('a kind of post in the address is always one of the choices', async ({ page }) => {
+  const chosen = view(page).getByRole('navigation', { name: 'Section' }).locator('[aria-current]');
+  await open(page, '/discussions?_sModelName=Script');
+  await expect(chosen).toHaveText('Scripts');
+  await open(page, '/discussions?_sModelName=Review');
+  await expect(chosen).toHaveText('Reviews');
+});

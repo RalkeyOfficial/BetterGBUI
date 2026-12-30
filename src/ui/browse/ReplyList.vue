@@ -27,7 +27,9 @@ const hrefOf = (chosen: string) => {
 };
 const chips = computed(() => [
   { model: '', name: 'All', href: hrefOf('') },
-  ...props.models
+  // The address can ask for any kind.
+  ...[...new Set([...props.models, model.value])]
+    .filter(Boolean)
     .map((m) => ({ model: m, name: sectionOf(m).name, href: hrefOf(m) }))
     .sort((a, b) => a.name.localeCompare(b.name)),
 ]);

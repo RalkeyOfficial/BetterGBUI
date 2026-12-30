@@ -1,4 +1,4 @@
-import { link, picture, text } from './entries';
+import { link, nameFrom, picture, text } from './entries';
 
 export interface Member {
   /** 0 for someone who is only named. */
@@ -18,7 +18,7 @@ export interface Member {
 const NO_TITLE = 'Bananite';
 
 export function toMember(record: any): Member | null {
-  const name = text(record?._sName);
+  const name = nameFrom(record?._sName);
   if (!name) return null;
   const title = text(record._sUserTitle);
   return {

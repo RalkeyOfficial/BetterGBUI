@@ -102,6 +102,7 @@ async function checkGuest() {
     ['/mods/cats/35612', '.crumbs a', 5],
     ['/questions/games/6498', '.line', 15],
     ['/sounds/games/6498', '.play', 10],
+    ['/collections/games/6498', '.tile, .line', 10],
     ['/games/start/6498', '.about section', 4],
     ['/?bgbui=game/6498/about', '.about .story', 3],
     ['/games/discussions/6498', '.story', 10],

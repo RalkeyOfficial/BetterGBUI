@@ -81,7 +81,7 @@ Four sets: All games in GameBanana's six orders (Most Submissions first), Trendi
 ### Section lists, featured and search
 
 - A section list works like the list of a game, with the game of each entry shown.
-- Featured: today's picks, then everything featured per section, latest or most liked first.
+- Featured: today's picks, then everything featured per section, latest featured first, with the other orders and filters of that section.
 - Search: one row with the term, "Any section", "Any game", Search and Options (order, and which fields to look in). Below it the sections with their number of results, then the results. "Any" shows matching games in a row of their own first. Searching within one game offers "Search in all games".
 - The search field in the bar gets a search button.
 

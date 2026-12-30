@@ -338,3 +338,47 @@ test('categories are only looked up after a pause', async ({ page, server }) => 
   await field.pressSequentially('lassic');
   await expect(view(page).getByRole('link', { name: /Classic Sonic/ })).toBeVisible();
 });
+
+test('collections start with the newest, because GameBanana does not rank them', async ({ page, server }) => {
+  server.set('Game/1/Subfeed', { body: { _aMetadata: { _nRecordCount: 0, _bIsComplete: true }, _aRecords: [] } });
+  await open(page, '/collections/games/1');
+  await expect(tiles(page).first()).toContainText('Collection 1');
+  await expect(order(page, 'New')).toHaveAttribute('aria-pressed', 'true');
+  await expect(order(page, 'Trending')).toHaveCount(0);
+});
+
+test('on a phone the name of a game stands next to its picture', async ({ page, server }) => {
+  server.set('Game/1/ProfilePage', { body: gamePage(1, { _sName: 'Super Smash Bros. Ultimate' }) });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, '/games/1');
+  const banner = (await view(page).locator('.game-head .banner').boundingBox())!;
+  const name = (await view(page).getByRole('heading', { name: 'Super Smash Bros. Ultimate' }).boundingBox())!;
+  expect(name.x).toBeGreaterThan(banner.x + banner.width);
+  expect(name.y).toBeLessThan(banner.y + banner.height);
+});
+
+test('a game has as many mods here as on the home page', async ({ page, server }) => {
+  server.set('Util/Homepage/TopGames', { body: { Trending: [{ _idRow: 1, _sName: 'Sonic Frontiers', _sProfileUrl: `${SITE}/games/1`, _aModCounts: { Mod: 33285 } }], Classics: [], New: [] } });
+  await open(page, '/games/1');
+  await expect(tabs(page).getByRole('link', { name: /^Mods/ })).toHaveText('Mods33k');
+  await expect(categories(page).getByRole('link', { name: /^All mods/ })).toContainText('33k');
+  server.set('Util/Homepage/TopGames', { status: 500 });
+  await open(page, '/games/1');
+  await expect(tabs(page).getByRole('link', { name: /^Mods/ })).toHaveText('Mods34');
+});
+
+test('a guide says what counts, and not which game it is for', async ({ page, server }) => {
+  server.set('Game/1/GetStartedPage', { body: { _aEssentialSubmissions: [record('Tutorial', 1, { _nViewCount: 2581921, _nLikeCount: 171, _nPostCount: 1023 })] } });
+  await open(page, '/games/start/1');
+  const guide = view(page).getByRole('link', { name: /^Tutorial 1/ });
+  await expect(guide).toContainText('2.6M views');
+  await expect(guide).toContainText('171 likes');
+  await expect(guide).toContainText('1.0k comments');
+  await expect(guide).not.toContainText('Sonic Frontiers');
+});
+
+test('About shows the icon of the mod manager', async ({ page, server }) => {
+  server.set('Game/1/ProfilePage', { body: gamePage(1, { _aModInstallers: [{ _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1`, _sIconUrl: `${SITE}/pictures/hedge.png` }] }) });
+  await open(page, '/?bgbui=game/1/about');
+  await expect(view(page).getByRole('link', { name: 'HedgeModManager' }).locator('img')).toHaveAttribute('src', `${SITE}/pictures/hedge.png`);
+});

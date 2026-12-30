@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { apiGet } from '../../api/client';
 import { gb } from '../../origin';
 import Icon from '../Icon.vue';
-import { goTo, useView } from '../views/router';
+import { goTo, useAddress, useView } from '../views/router';
 
 const text = ref('');
 const words = ref<string[]>([]);
@@ -36,6 +36,19 @@ function close() {
 }
 
 const view = useView();
+
+/** On the results the field holds what they are for. */
+const searchedFor = (url: URL) => (url.pathname === '/search' ? url.searchParams.get('_sSearchString') ?? '' : null);
+watch(
+  useAddress(),
+  (now, before) => {
+    const words = searchedFor(now);
+    if (words !== null) text.value = words;
+    else if (before && searchedFor(before) !== null) text.value = '';
+  },
+  { immediate: true },
+);
+
 /** On our own pages the results come without loading a new page. */
 function onSubmit(event: Event) {
   const query = text.value.trim();
@@ -102,7 +115,7 @@ onBeforeUnmount(() => {
     <div v-if="words.length" class="panel left">
       <ul aria-label="Suggested searches">
         <li v-for="word in words" :key="word">
-          <a :href="resultsHref(word)">{{ word }}</a>
+          <a :href="resultsHref(word)" @click="close">{{ word }}</a>
         </li>
       </ul>
     </div>

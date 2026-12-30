@@ -21,6 +21,8 @@ const props = defineProps<{
   label?: string;
   /** The section the whole list is about, which need not be repeated. */
   model?: string;
+  /** Too small for every number. */
+  small?: boolean;
 }>();
 
 const covered = computed(() => props.entry.covered && !isShown(props.entry.key));
@@ -29,7 +31,7 @@ const label = computed(() => {
   if (props.label) return props.label;
   const { kind, state, progress, model } = props.entry;
   const said = [model === 'Mod' || model === props.model ? '' : kind, state].filter(Boolean).join(': ');
-  return said + (progress ? `${said && ', '}${progress}%` : '');
+  return said + (progress && !props.small ? `${said && ', '}${progress}%` : '');
 });
 const place = computed(() => {
   const { game, category, items, kind } = props.entry;

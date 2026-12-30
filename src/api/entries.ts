@@ -1,4 +1,4 @@
-import { plainText } from '../nav/html';
+import { plainName, plainText } from '../nav/html';
 import { sectionOf } from '../nav/sections';
 import { ORIGIN } from '../origin';
 import { type Look, toLook } from './look';
@@ -62,6 +62,8 @@ export const text = (value: unknown): string => {
   if (typeof value !== 'string') return '';
   return /[<&]/.test(value) ? plainText(value) : value.trim();
 };
+/** A name, which is not always meant as HTML. */
+export const nameFrom = (value: unknown): string => (typeof value === 'string' ? plainName(value) : '');
 export const count = (value: unknown): number => {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? number : 0;
@@ -75,7 +77,7 @@ const lastNumber = (url: string): number => Number(/\/(\d+)$/.exec(url)?.[1] ?? 
 export function toEntryGame(game: any): EntryGame | null {
   const url = link(game?._sProfileUrl);
   const id = Number(game?._idRow) || lastNumber(url);
-  return id ? { id, name: text(game._sName), icon: picture(game._sIconUrl), url: url || `${ORIGIN}/games/${id}` } : null;
+  return id ? { id, name: nameFrom(game._sName), icon: picture(game._sIconUrl), url: url || `${ORIGIN}/games/${id}` } : null;
 }
 
 /** Reads one record of any of GameBanana's lists, or gives null when it is not something we can link to. */
@@ -95,15 +97,15 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     id,
     model,
     kind: record._sSingularTitle || sectionOf(model).one,
-    name: text(record._sName) || `Untitled ${sectionOf(model).one}`,
+    name: nameFrom(record._sName) || `Untitled ${sectionOf(model).one}`,
     // The one who added a game did not name it.
     look: model === 'Game' ? null : toLook(record._aSubmitter?._aSubjectShaper),
     url,
-    by: text(record._aSubmitter?._sName),
+    by: nameFrom(record._aSubmitter?._sName),
     byUrl: link(record._aSubmitter?._sProfileUrl),
     avatar: picture(record._aSubmitter?._sAvatarUrl),
     game: toEntryGame(record._aGame),
-    category: text(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
+    category: nameFrom(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
     // The spotlight leaves the mark out for jams, studios and clubs. GameBanana shows what has none.
     covered: mark != null && mark !== 'show',
     picture: file('_sFile530', '_sFile220', '_sFile'),
@@ -134,7 +136,7 @@ export function toReply(record: any): Reply | null {
   return {
     key: post._idRow,
     entry,
-    who: text(post._aPoster?._sName),
+    who: nameFrom(post._aPoster?._sName),
     avatar: picture(post._aPoster?._sAvatarUrl),
     at: count(post._tsDateAdded),
     said: text(String(post._sText ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')),

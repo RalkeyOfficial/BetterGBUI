@@ -28,7 +28,7 @@ const empty = computed(
       <section v-if="guides.failed.value || guides.data.value?.length">
         <h2>Start here</h2>
         <PartFailed v-if="guides.failed.value" what="The guides" @retry="guides.retry" />
-        <ul v-else class="stories one guides"><EntryStory v-for="guide in guides.data.value" :key="guide.key" :entry="guide" long /></ul>
+        <ul v-else class="stories one guides"><EntryStory v-for="guide in guides.data.value" :key="guide.key" :entry="guide" long here /></ul>
       </section>
       <section v-if="game.installers.length">
         <h2>{{ game.installers.length > 1 ? 'Mod managers' : 'Mod manager' }}</h2>

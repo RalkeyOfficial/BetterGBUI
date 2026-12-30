@@ -267,3 +267,92 @@ test('the whole bar fits at 360 pixels', async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   expect(box.y).toBeLessThan(20);
 });
+
+const manyNotifications = (server: { set: Function }, pages = 2) =>
+  server.set('Member/PersonalNotifications', (query: URLSearchParams) => {
+    const nr = Number(query.get('_nPage') ?? 1);
+    const [record] = fixture('Member/PersonalNotifications')._aRecords;
+    return {
+      body: {
+        _aMetadata: { _nPerpage: 15, _bIsComplete: nr >= pages },
+        _aRecords: Array.from({ length: 15 }, (_, i) => ({
+          ...record,
+          _bIsSeen: true,
+          _aRowIds: [nr * 100 + i],
+          _aFocus: { ...record._aFocus, _sName: `Post ${nr}-${i}` },
+        })),
+      },
+    };
+  });
+
+test('older notifications can be reached', async ({ page, server }) => {
+  manyNotifications(server);
+  await page.goto('/apps/123');
+  await button(page, 'Notifications, new').click();
+  const list = bar(page).getByRole('list', { name: 'Latest notifications' }).locator('> li');
+  await expect(list).toHaveCount(15);
+  await button(page, 'Show older').focus();
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(30);
+  await expect(link(page, /^Post 2-0/)).toBeFocused();
+  await expect(button(page, 'Show older')).toHaveCount(0);
+});
+
+test('older notifications that fail to load can be asked for again', async ({ page, server }) => {
+  manyNotifications(server);
+  await page.goto('/apps/123');
+  await button(page, 'Notifications, new').click();
+  await expect(link(page, /^Post 1-0/)).toBeVisible();
+  server.set('Member/PersonalNotifications', { status: 500 });
+  await button(page, 'Show older').click();
+  await expect(bar(page).getByText('Older notifications could not be loaded.')).toBeVisible();
+  await expect(link(page, /^Post 1-0/)).toBeVisible();
+  manyNotifications(server);
+  await button(page, 'Show older').click();
+  await expect(link(page, /^Post 2-14/)).toBeAttached();
+});
+
+test('a notification says when it was, and what came with it', async ({ page, server }) => {
+  const body = fixture('Member/PersonalNotifications');
+  body._aRecords[0]._aFocus._sInitialVisibility = 'warn';
+  Object.assign(body._aRecords[0]._aNotifications[0], {
+    _tsDate: Date.now() / 1000 - 2 * 86400 - 60,
+    _iPoints: 3,
+    _aLinks: { 'https://gamebanana.com/posts/77': 'View comment', 'javascript:alert(1)': 'Bad' },
+  });
+  server.set('Member/PersonalNotifications', { body });
+  await page.goto('/apps/123');
+  await button(page, 'Notifications, new').click();
+  const first = bar(page).getByRole('list', { name: 'Latest notifications' }).locator('> li').first();
+  await expect(first).toContainText('2 days ago');
+  await expect(first).toContainText('+3 points');
+  await expect(first).toContainText('Sensitive');
+  await expect(first.getByRole('link', { name: 'View comment' })).toHaveAttribute('href', 'https://gamebanana.com/posts/77');
+  await expect(first.getByText('Bad')).toHaveCount(0);
+});
+
+for (const name of ['Mark "Chao Garden Pack" as seen', 'Mark all as seen']) {
+  test(`Escape still closes the bell after "${name}"`, async ({ page }) => {
+    await page.goto('/apps/123');
+    await button(page, 'Notifications, new').click();
+    await button(page, name).click();
+    await expect(button(page, name)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(link(page, 'Reminders')).toHaveCount(0);
+    await expect(button(page, /^Notifications/)).toBeFocused();
+  });
+}
+
+test('menus say what they list', async ({ page, server }) => {
+  server.set('DirectMessages', { body: { _aRecords: [] } });
+  await page.goto('/apps/123');
+  await button(page, 'My games').click();
+  await expect(bar(page).getByText('Games you follow', { exact: true })).toBeVisible();
+  await button(page, 'Notifications, new').click();
+  await expect(bar(page).getByText('Notifications', { exact: true })).toBeVisible();
+  await expect(link(page, 'Reminders')).toHaveText('Reminders1');
+  await expect(link(page, 'Reminders').locator('svg')).toBeVisible();
+  await button(page, 'Messages, new').click();
+  await expect(bar(page).getByText('Messages', { exact: true })).toBeVisible();
+  await expect(bar(page).getByText('No messages.')).toBeVisible();
+});

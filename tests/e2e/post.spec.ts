@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { record } from '../fixtures/lists.ts';
 import { bare, file, FULL, fullMod, installer } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
@@ -380,4 +380,29 @@ test('the author is followed, thanked and befriended from one row', async ({ pag
   await expect(author.getByRole('button', { name: 'Thank' })).toBeVisible();
   const tops = await author.getByRole('button').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
+});
+
+test('small things look like the mockup', async ({ page }) => {
+  await open(page);
+  await view(page).locator('.near-mark').evaluate((el) => el.scrollIntoView());
+  const near = view(page).locator('.near').first();
+  await expect(near).toBeVisible();
+  const gap = await near.evaluate((el) => {
+    const before = [...el.parentElement!.children].filter((e) => e.getBoundingClientRect().height && e.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)!;
+    return el.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBe(32);
+  const text = (await part(page, 'How to install').locator('.prose').boundingBox())!;
+  const works = (await part(page, 'How to install').locator('p.muted').boundingBox())!;
+  expect(works.y - text.y - text.height).toBeGreaterThanOrEqual(10);
+  const color = (button: Locator) => button.locator('.n').evaluate((e) => getComputedStyle(e).color);
+  expect(await color(part(page, 'Author').getByRole('button', { name: /^Thank/ }))).toBe(await color(view(page).locator('.post-head').getByRole('button', { name: /^Subscribe/ })));
+  await expect(gallery(page).locator('.film-mark svg').first()).toHaveCSS('fill', 'rgb(237, 237, 237)');
+});
+
+test('small tiles leave out how far a project is', async ({ page, server }) => {
+  server.set('Mod/Index', { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [record('Project', 9, { _sDevelopmentState: 'In Development', _iCompletionPercentage: 70 })] } });
+  await open(page);
+  await view(page).locator('.near-mark').evaluate((el) => el.scrollIntoView());
+  await expect(view(page).locator('.near .kind').first()).toHaveText('Project: In Development');
 });

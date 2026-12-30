@@ -131,3 +131,9 @@ test('a member between other results has their picture', async ({ page, server }
   await open(page, '/search?_sSearchString=ann');
   await expect(view(page).getByRole('article').locator('img')).toHaveAttribute('src', `${SITE}/pictures/ann.png`);
 });
+
+test('every section GameBanana can search is a choice', async ({ page }) => {
+  await page.goto('/search', { waitUntil: 'commit' });
+  const section = page.locator('bgbui-view').getByRole('combobox', { name: 'Section' });
+  for (const name of ['Apps', 'Articles', 'Initiatives']) await expect(section.getByRole('option', { name, exact: true })).toHaveCount(1);
+});

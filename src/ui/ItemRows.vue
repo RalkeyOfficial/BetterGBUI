@@ -9,6 +9,8 @@ export interface Row {
   alert?: number | null;
   /** A number that is just information. */
   amount?: number | null;
+  /** Something that cannot be undone. */
+  danger?: boolean;
 }
 </script>
 
@@ -19,7 +21,7 @@ defineProps<{ rows: Row[] }>();
 <template>
   <ul class="rows">
     <li v-for="row in rows" :key="row.key">
-      <a :href="row.href">
+      <a :href="row.href" :class="{ danger: row.danger }">
         <span class="name">
           {{ row.name }}
           <span v-if="row.alert" class="count">{{ row.alert }}</span>
@@ -58,6 +60,10 @@ defineProps<{ rows: Row[] }>();
   align-items: center;
   gap: 10px;
   font-weight: 600;
+}
+
+.rows .danger .name {
+  color: var(--danger);
 }
 
 .rows .count {

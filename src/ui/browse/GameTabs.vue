@@ -17,7 +17,7 @@ const EXTRA = ['replies', 'Collection', 'featured'];
 
 const href = (tab: string) => viewHref({ name: 'game', id: props.game.id, tab });
 const count = (model: string) =>
-  model === 'Mod' ? props.game.categories.reduce((sum, c) => sum + c.count, 0) : (props.game.sections.find((s) => s.model === model)?.count ?? 0);
+  model === 'Mod' ? props.game.mods : (props.game.sections.find((s) => s.model === model)?.count ?? 0);
 const first = computed(() => FIRST.filter((model) => count(model) || model === props.tab));
 const rest = computed(() =>
   props.game.sections

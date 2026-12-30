@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { gb } from '../../origin';
 import { account, refreshAccount } from '../account';
 import Icon from '../Icon.vue';
@@ -14,11 +14,26 @@ import SearchBox from './SearchBox.vue';
 const topGames = computed(() => (account.value?.loggedIn ? account.value.games : account.value?.trending ?? []).slice(0, 5));
 
 // Without an answer the bar keeps what the tab knew, or only the parts that need no account.
-refreshAccount().catch(() => {});
+const failed = ref(false);
+const load = () => {
+  failed.value = false;
+  refreshAccount().catch(() => (failed.value = true));
+};
+load();
+
+/** To our own page, or to GameBanana's when that is what the visitor sees. */
+function skip() {
+  const target = document.querySelector('bgbui-view')?.shadowRoot?.querySelector('main') ?? document.querySelector<HTMLElement>('#MainContent');
+  if (!target) return;
+  target.tabIndex = -1;
+  target.style.outline = 'none';
+  target.focus();
+}
 </script>
 
 <template>
   <header class="bar" @click="followViewLinks">
+    <a class="skip" href="#" @click.prevent.stop="skip">Skip to content</a>
     <a class="logo" :href="gb('/')" aria-label="GameBanana, home"><span class="long">GameBanana</span><span class="short">GB</span></a>
     <BrowseMenu />
     <SearchBox />
@@ -43,6 +58,10 @@ refreshAccount().catch(() => {});
           <a class="text-link" :href="gb('/members/account/signup')">Sign up</a>
         </template>
       </template>
+      <template v-else-if="failed">
+        <span class="unknown" role="status">Your account did not load.</span>
+        <button type="button" class="text-link" @click="load">Try again</button>
+      </template>
     </div>
   </header>
 </template>
@@ -59,6 +78,31 @@ refreshAccount().catch(() => {});
   padding: 0 24px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
+}
+
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.skip:focus {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+  z-index: 2;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.unknown {
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .logo {
@@ -137,6 +181,7 @@ refreshAccount().catch(() => {});
 
 @media (max-width: 759px) {
   .bar {
+    position: absolute;
     flex-wrap: wrap;
     gap: 0 4px;
     height: 104px;
@@ -144,7 +189,7 @@ refreshAccount().catch(() => {});
     align-content: flex-start;
   }
 
-  .bar > :not(.search) {
+  .bar > :not(.search, .skip) {
     margin-block: 8px 0;
   }
 

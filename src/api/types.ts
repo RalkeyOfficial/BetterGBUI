@@ -34,10 +34,11 @@ export interface SettingsPortal {
 }
 
 export interface Notification {
-  _aFocus: { _sName: string; _sProfileUrl: string };
+  _aFocus: { _sName: string; _sProfileUrl: string; _sInitialVisibility?: string };
   _bIsSeen?: boolean;
   _aRowIds?: number[];
-  _aNotifications?: { _sSentence?: string }[];
+  /** The links are names by address, or an empty list. */
+  _aNotifications?: { _sSentence?: string; _tsDate?: number; _iPoints?: number; _aLinks?: Record<string, string> | [] }[];
 }
 
 export interface Conversation {
@@ -48,6 +49,7 @@ export interface Conversation {
 }
 
 export interface Records<T> {
+  _aMetadata?: { _bIsComplete?: boolean };
   _aRecords: T[];
 }
 

@@ -1,5 +1,5 @@
 import { apiGet, apiSend } from './client';
-import { count, text } from './entries';
+import { count, nameFrom, text } from './entries';
 import { appLink } from './post';
 
 // Everything here changes something on the account, or something that others can see.
@@ -47,7 +47,7 @@ export async function loadCollections(model: string, id: number): Promise<OwnCol
   const answer = await apiGet<any>(`${model}/${id}/AccessorCollections`);
   const all: any[] = Array.isArray(answer?._aAllCollections) ? answer._aAllCollections : [];
   const inside: number[] = Array.isArray(answer?._aCollectionInclusions) ? answer._aCollectionInclusions : [];
-  return all.map((c) => ({ id: count(c._idRow), name: text(c._sName), isPrivate: c._bIsPrivate === true, has: inside.includes(c._idRow) }));
+  return all.map((c) => ({ id: count(c._idRow), name: nameFrom(c._sName), isPrivate: c._bIsPrivate === true, has: inside.includes(c._idRow) }));
 }
 
 export async function collect(model: string, id: number, collection: number, on: boolean): Promise<void> {

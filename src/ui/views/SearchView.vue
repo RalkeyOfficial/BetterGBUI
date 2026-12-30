@@ -20,7 +20,7 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
 // The sections GameBanana searches, which it only names for a term that was found in them.
 const MODELS = [
-  ...['Blog', 'Bug', 'Club', 'Concept', 'Contest', 'Event', 'Game', 'Idea', 'Jam', 'Member', 'Mod', 'Model', 'News', 'Poll'],
+  ...['App', 'Article', 'Blog', 'Bug', 'Club', 'Concept', 'Contest', 'Event', 'Game', 'Idea', 'Initiative', 'Jam', 'Member', 'Mod', 'Model', 'News', 'Poll'],
   ...['Project', 'Question', 'Request', 'Review', 'Script', 'Sound', 'Spray', 'Studio', 'Thread', 'Tool', 'Tutorial', 'Wiki', 'Wip'],
 ].sort((a, b) => sectionOf(a).name.localeCompare(sectionOf(b).name));
 const ORDERS = [

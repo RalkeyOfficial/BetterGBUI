@@ -1,6 +1,6 @@
 import { apiGet, apiSend } from './client';
 import { type Comment, type Stamp, type StampCategory, stampsOf, toComment } from './comments';
-import { count, picture, text } from './entries';
+import { count, nameFrom, picture, text } from './entries';
 
 // Everything here that sends something is seen by others.
 
@@ -83,5 +83,5 @@ export async function uploadPicture(file: File): Promise<Picture> {
 export async function findMembers(name: string): Promise<{ id: number; name: string }[]> {
   const answer = await apiGet<any>(`DirectMessage/RecipientSearch?${new URLSearchParams({ _sUsername: name, _bMinimalResponse: 'true' })}`);
   const all: any[] = Array.isArray(answer?._aRecords) ? answer._aRecords : [];
-  return all.map((m) => ({ id: count(m?._idRow), name: text(m?._sName) })).filter((m) => m.id && m.name);
+  return all.map((m) => ({ id: count(m?._idRow), name: nameFrom(m?._sName) })).filter((m) => m.id && m.name);
 }

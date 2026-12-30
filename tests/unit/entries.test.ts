@@ -127,3 +127,14 @@ test('so does the one of a whole section', () => {
   const screenshot = { _sBaseUrl: 'https://images.gamebanana.com/static/img/DefaultEmbeddables', _sFile: 'Poll.jpg', _sFile220: 'Poll_220.jpg' };
   expect(toEntry(record({ _aPreviewContent: { screenshot } }))!).toMatchObject({ picture: null, large: null });
 });
+
+test.each([
+  ['<K.Samuels', '<K.Samuels'],
+  ['<K.Samuels>', '<K.Samuels>'],
+  ['I <3 mods & maps', 'I <3 mods & maps'],
+  ['a < b &amp; c', 'a < b & c'],
+  ['<Sam &amp; Max', '<Sam & Max'],
+  ['Tom &amp; <b>Jerry</b>', 'Tom & Jerry'],
+])('the name %s is shown whole', (given, shown) => {
+  expect(toEntry(record({ _sName: given }))!.name).toBe(shown);
+});

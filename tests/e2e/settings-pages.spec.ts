@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { asGuest, expect, SITE, test } from './extension';
+import { asGuest, expect, fixture, SITE, test } from './extension';
 
 const side = (page: Page) => page.locator('bgbui-side');
 const sections = (page: Page) => side(page).getByRole('navigation', { name: 'Settings sections' });
@@ -58,7 +58,7 @@ test('NavOptions explains what it still changes', async ({ page }) => {
   await expect(note).toHaveCount(0);
 });
 
-for (const path of ['/members/1000001', '/members/1000002', '/members/lists/likes/1000002', '/members/reminders/1000001', '/apps/123']) {
+for (const path of ['/members/1000001', '/members/1000002', '/members/lists/likes/1000002', '/members/reminders/1000001', '/members/submissions/posts/1000001', '/apps/123']) {
   test(`${path} gets nothing extra`, async ({ page }) => {
     await page.goto(path);
     await expect(bar(page).getByRole('button', { name: 'My games' })).toBeVisible();
@@ -91,4 +91,57 @@ test('the sections are there right after logging in', async ({ page, server }) =
   server.reset();
   await page.goto('/members/settings/identity/1000001');
   await expect(page.locator('bgbui-side').getByRole('link', { name: 'Privacy and content' })).toBeVisible();
+});
+
+test('a form carries our name for it and the one of GameBanana', async ({ page }) => {
+  await page.goto('/members/settings/identity/1000001');
+  await expect(side(page).getByRole('heading', { name: 'Name, email and avatar' })).toBeVisible();
+  await expect(side(page).getByText('Your username, email address, avatar and signature image. GameBanana calls this Identity.')).toBeVisible();
+  const under = (await back(page, 'Account and security').boundingBox())!;
+  const name = (await side(page).getByRole('heading', { name: 'Name, email and avatar' }).boundingBox())!;
+  expect(name.x).toBe(under.x);
+  expect(name.y - under.y - under.height).toBeLessThan(12);
+  await page.goto('/members/lists/likes/1000001');
+  await expect(side(page).getByRole('heading', { name: 'Liked' })).toBeVisible();
+  await expect(side(page).getByText('Submissions you liked')).toBeVisible();
+});
+
+test('another setting can be found from a form', async ({ page }) => {
+  await page.goto('/members/settings/identity/1000001');
+  const find = side(page).getByRole('searchbox', { name: 'Find a setting' });
+  await find.fill('gsa');
+  await expect(side(page).getByRole('status')).toHaveText('1 result');
+  await expect(sections(page)).toHaveCount(0);
+  await find.fill('zzz');
+  await expect(side(page).getByText('Try another word, or the name GameBanana uses for it.')).toBeVisible();
+  await find.fill('');
+  await expect(sections(page)).toBeVisible();
+  await find.fill('gsa');
+  await side(page).getByRole('link', { name: /^Announcement on all your submissions/ }).click();
+  await expect(page).toHaveURL(`${SITE}/members/settings/gsa/1000001`);
+});
+
+test('a form still works when the list of settings does not load', async ({ page, server }) => {
+  server.set('Member/1000001/SettingsPortal', { status: 500 });
+  await page.goto('/members/settings/identity/1000001');
+  await expect(side(page).getByRole('heading', { name: 'Name, email and avatar' })).toBeVisible();
+  await side(page).getByRole('searchbox', { name: 'Find a setting' }).fill('gsa');
+  await expect(side(page).getByText('The settings could not be loaded.')).toBeVisible();
+});
+
+for (const path of ['mods', 'collections', 'contributions', 'bitpit', 'stamps', 'sublog']) {
+  test(`${path} leads back to My uploads`, async ({ page }) => {
+    await page.goto(`/members/submissions/${path}/1000001`);
+    await expect(back(page, 'My uploads')).toHaveAttribute('href', `${SITE}/?bgbui=uploads`);
+  });
+}
+
+test('a setting we do not know has our sections too', async ({ page, server }) => {
+  const body = fixture('Member/1000001/SettingsPortal');
+  body._aCategories.New = [{ _sTitle: 'Pets', _sDescription: 'Your pets', _sUrl: '/members/settings/pets/1000001' }];
+  server.set('Member/1000001/SettingsPortal', { body });
+  await page.goto('/members/settings/pets/1000001');
+  await expect(back(page, 'Other')).toHaveAttribute('href', `${SITE}/?bgbui=settings/other`);
+  await expect(sections(page).locator('[aria-current="page"]')).toHaveText('Other');
+  await expect(side(page).getByRole('heading', { name: 'Pets' })).toBeVisible();
 });

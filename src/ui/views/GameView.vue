@@ -100,7 +100,7 @@ const onListFailed = (error: unknown) => !settled && emit('failed', error);
 const last = computed(() => shown.value?.path.at(-1));
 const total = computed(() => {
   const { game, tab, roots } = shown.value!;
-  return (tab !== 'Mod' && game?.sections.find((s) => s.model === tab)?.count) || roots.reduce((sum, c) => sum + c.count, 0);
+  return (tab === 'Mod' ? game?.mods : game?.sections.find((s) => s.model === tab)?.count) || roots.reduce((sum, c) => sum + c.count, 0);
 });
 const crumbs = computed(() => {
   const { game, tab, path } = shown.value!;

@@ -228,8 +228,12 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 759px) {
+  /* The bar's panels are as wide as the bar. */
+  .menu:not(.in-page) {
+    position: static;
+  }
+
   .menu > .panel {
-    position: fixed;
     top: 56px;
     right: 8px;
     left: 8px;

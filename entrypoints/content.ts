@@ -69,7 +69,7 @@ async function settingsSide(ctx: ContentScriptContext) {
   const item = placeOfPage(new URL(location.href), id);
   if (!item || item.place === 'bell' || item.place === 'menu') return;
   if (SECTIONS.some((key) => key === item.place)) makeRoomForSections();
-  await mountUi(ctx, 'bgbui-side', SettingsSide, { item });
+  await mountUi(ctx, 'bgbui-side', SettingsSide, { item, memberId: id });
 }
 
 async function original(ctx: ContentScriptContext, failed: boolean) {

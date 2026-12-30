@@ -1,4 +1,4 @@
-import { type EntryGame, count, link, picture, text, toEntryGame } from './entries';
+import { count, type EntryGame, link, nameFrom, picture, text, toEntryGame } from './entries';
 import { type Look, toLook } from './look';
 import { type Member, toMember } from './people';
 import { sectionOf } from '../nav/sections';
@@ -170,7 +170,7 @@ const pairs = (value: unknown): [string, any][] => (value && typeof value === 'o
 const html = (value: unknown): string => (typeof value === 'string' ? value : '');
 const lines = (value: unknown): string[] => list(value).map(text).filter(Boolean);
 const named = (record: any): Named | null => {
-  const name = text(record?._sName);
+  const name = nameFrom(record?._sName);
   return name ? { id: Number(record._idRow) || 0, name, url: link(record._sProfileUrl) } : null;
 };
 const some = <T>(items: (T | null | undefined | false)[]): T[] => items.filter((item): item is T => !!item);
@@ -250,7 +250,7 @@ function toVote(post: any, model: string): Vote | null {
   if (model === 'Poll') {
     const mine = post._bAccessorHasVoted === true ? post._aAccessorVote : null;
     return {
-      choices: list(post._aResults).map((r) => ({ value: count(r?._iChoice), name: text(r?._sChoice) || text(r?._aGbSubmission?._sName), votes: count(r?._nVotes) })),
+      choices: list(post._aResults).map((r) => ({ value: count(r?._iChoice), name: text(r?._sChoice) || nameFrom(r?._aGbSubmission?._sName), votes: count(r?._nVotes) })),
       ended: post._bVotingPeriodHasEnded === true,
       mine: mine ? { choice: count(mine._iChoice), anonymous: mine._bIsAnonymous === true } : null,
     };
@@ -289,7 +289,7 @@ const LOCKS = ['locked', 'hidden'] as const;
 
 export function toPost(post: any, model: string): Post {
   const id = Number(post?._idRow);
-  if (!id || !text(post._sName)) throw new ApiError('shape');
+  if (!id || !nameFrom(post._sName)) throw new ApiError('shape');
   const { _aSubmitter: by, _aWithholdNotice: hold, _aStudio: studio, _aContest: contest } = post;
   const own = post._bAccessorIsSubmitter === true;
   const seen = visibility(post._sInitialVisibility);
@@ -303,7 +303,7 @@ export function toPost(post: any, model: string): Post {
     key: model + id,
     id,
     model,
-    name: text(post._sName),
+    name: nameFrom(post._sName),
     url: link(post._sProfileUrl) || gb(`/${sectionOf(model).slug}/${id}`),
     look: toLook(by?._aSubjectShaper),
     game: toEntryGame(post._aGame),
@@ -342,7 +342,7 @@ export function toPost(post: any, model: string): Post {
         ? {
             at: count(hold?._tsDateWithheld),
             hard: hold?._sType === 'hardhold',
-            rules: list(hold?._aRulesViolated).map((r) => ({ name: text(r?._sCode) || text(r?._sName), text: html(r?._sText), fix: html(r?._sFixInstructions) })),
+            rules: list(hold?._aRulesViolated).map((r) => ({ name: text(r?._sCode) || nameFrom(r?._sName), text: html(r?._sText), fix: html(r?._sFixInstructions) })),
           }
         : null,
     visibility: seen,
@@ -350,7 +350,7 @@ export function toPost(post: any, model: string): Post {
     moderators: html(post._sModeratorNotice),
     obsolete: post._bIsObsolete === true ? html(post._sObsolescenceNotice) : null,
     paid: ['freemium', 'paid'].includes(post._sPayType),
-    contest: contest?._aResult ? { name: text(contest._sName), url: link(contest._sProfileUrl), place: text(contest._aResult._sPlace), said: text(contest._aResult._sCritique) } : null,
+    contest: contest?._aResult ? { name: nameFrom(contest._sName), url: link(contest._sProfileUrl), place: text(contest._aResult._sPlace), said: text(contest._aResult._sCritique) } : null,
     announcement: author ? html(by._sGlobalSubmissionAnnouncement) : '',
 
     by: author && {

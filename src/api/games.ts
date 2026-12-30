@@ -1,7 +1,7 @@
 import { ApiError, apiGet } from './client';
 import { type Entry, type EntryGame, link, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
-import { plainText } from '../nav/html';
+import { plainName, plainText } from '../nav/html';
 
 export interface Category {
   id: number;
@@ -25,6 +25,7 @@ export interface Installer {
 }
 export interface GamePage {
   id: number;
+  mods: number;
   name: string;
   short: string;
   banner: string;
@@ -68,7 +69,7 @@ const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
 
 const toCategory = (c: any): Category => ({
   id: c._idRow,
-  name: plainText(c._sName),
+  name: plainName(c._sName),
   count: c._nItemCount ?? 0,
   inside: c._nCategoryCount ?? 0,
   icon: picture(c._sIconUrl),
@@ -82,12 +83,14 @@ const toPerson = (m: any): Person => ({
   role: m._sLevel ?? '',
 });
 
-function toGame(game: any): GamePage {
+function toGame(game: any, mods?: number | null): GamePage {
   if (!game?._idRow || !game._sName) throw new ApiError('shape');
   const identity = game._aPreviewContent?.identity ?? {};
+  const categories = list(game._aModRootCategories).map(toCategory);
   return {
+    mods: mods || categories.reduce((sum, category) => sum + category.count, 0),
     id: Number(game._idRow),
-    name: plainText(game._sName),
+    name: plainName(game._sName),
     short: game._sAbbreviation ?? '',
     banner: picture(identity._sBannerUrl),
     icon: picture(identity._sIconUrl),
@@ -96,7 +99,7 @@ function toGame(game: any): GamePage {
     subscribers: game._nSubscriberCount ?? 0,
     subscription: (game._bAccessorIsSubscribed && game._idAccessorSubscriptionRow) || null,
     sections: list(game._aSections).map((s) => ({ model: s._sModelName, name: s._sPluralTitle, count: s._nItemCount ?? 0 })),
-    categories: list(game._aModRootCategories).map(toCategory),
+    categories,
     managers: list(game._aManagers).filter((m) => m._aMember).map(toPerson),
     installers: list(game._aModInstallers)
       .map((i) => ({ name: i._sInstallerName, url: link(i._sInstallerUrl), icon: picture(i._sIconUrl) }))
@@ -105,7 +108,11 @@ function toGame(game: any): GamePage {
   };
 }
 
-const games = once(async (id) => toGame(await apiGet(`Game/${id}/ProfilePage`)));
+// The game's own answer leaves the number of mods out. The list of popular games has it, and it is the number shown everywhere else.
+const games = once(async (id) => {
+  const [game, top] = await Promise.all([apiGet(`Game/${id}/ProfilePage`), loadTopGames().catch(() => null)]);
+  return toGame(game, top && Object.values(top).flat().find((one) => one.id === Number(id))?.mods);
+});
 export const loadGame = (id: number): Promise<GamePage> => games(String(id));
 
 export const loadConfig = once(async (model): Promise<ListConfig> => {
@@ -150,7 +157,7 @@ export interface CategoryPage {
 export const loadCategory = once(async (path): Promise<CategoryPage> => {
   const category = await apiGet<any>(`${path}/ProfilePage`);
   if (!category?._sName) throw new ApiError('shape');
-  return { name: plainText(category._sName), about: plainText(category._sText), game: toEntryGame(category._aGame) };
+  return { name: plainName(category._sName), about: plainText(category._sText), game: toEntryGame(category._aGame) };
 });
 
 const ways = new Map<string, Category[]>();
@@ -205,7 +212,7 @@ export const loadArtwork = (id: number): Promise<string> => art(String(id)).catc
 
 export type GameSet = 'Trending' | 'Classics' | 'New';
 
-export async function loadTopGames(): Promise<Record<GameSet, GameWithCount[]>> {
+const topGames = once(async (): Promise<Record<GameSet, GameWithCount[]>> => {
   const answer = await apiGet<any>('Util/Homepage/TopGames');
   if (!answer?.Trending) throw new ApiError('shape');
   const read = (set: unknown) =>
@@ -214,7 +221,8 @@ export async function loadTopGames(): Promise<Record<GameSet, GameWithCount[]>> 
       return game ? [{ ...game, banner: picture(g._sBannerUrl), mods: g._aModCounts?.Mod ?? 0 }] : [];
     });
   return { Trending: read(answer.Trending), Classics: read(answer.Classics), New: read(answer.New) };
-}
+});
+export const loadTopGames = (): Promise<Record<GameSet, GameWithCount[]>> => topGames('');
 
 export async function findGames(name: string): Promise<EntryGame[]> {
   const answer = await apiGet<any>(`Util/Game/NameMatch?_sName=${encodeURIComponent(name)}`);
@@ -264,4 +272,4 @@ export interface Rule {
 }
 export const loadGuides = async (game: number): Promise<Entry[]> => toEntries((await apiGet<any>(`Game/${game}/GetStartedPage`))?._aEssentialSubmissions);
 export const loadRules = async (game: number): Promise<Rule[]> =>
-  list(await apiGet(`Game/${game}/Rules`)).map((r) => ({ id: r._idRow, name: plainText(r._sName), text: r._sText ?? '' }));
+  list(await apiGet(`Game/${game}/Rules`)).map((r) => ({ id: r._idRow, name: plainName(r._sName), text: r._sText ?? '' }));

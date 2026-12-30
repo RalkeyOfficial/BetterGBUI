@@ -35,7 +35,11 @@ Lists answer with `_aRecords` and `_aMetadata` (`_nRecordCount`, `_nPerpage`, `_
 | `Util/Game/NameMatch?_sName=` | Up to five games per page for a name or an abbreviation |
 | `Util/Homepage/Features`, `Util/Homepage/CommunitySpotlight` | The twelve picks, and the spotlight with studios and clubs |
 
-The counts do not always agree. For Super Smash Bros. Ultimate `TopGames` counts 33,285 mods, while the list holds 17,101. We show what the feed gives.
+The counts do not always agree. For Super Smash Bros. Ultimate `TopGames` counts 33,285 mods, while the list holds 17,101. The number of mods shown for a game is the one of `TopGames`. A game that is not in there gets the sum of its categories.
+
+GameBanana does not rank collections: `Game/{id}/Subfeed` for `Collection` is empty, so that list starts with the newest.
+
+Names are not always HTML, some have a `<` of their own.
 
 ## Following a game
 

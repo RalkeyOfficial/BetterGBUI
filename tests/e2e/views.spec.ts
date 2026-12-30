@@ -226,3 +226,29 @@ for (const width of [360, 900, 1440]) {
     }
   });
 }
+
+test('deleting the account stands out', async ({ page }) => {
+  await open(page, 'settings/account');
+  const color = (name: RegExp) => link(page, name).locator('.name').evaluate((e) => getComputedStyle(e).color);
+  await expect(link(page, /^Delete account/)).toBeVisible();
+  expect(await color(/^Delete account/)).toBe('rgb(255, 143, 128)');
+  expect(await color(/^Password/)).toBe('rgb(237, 237, 237)');
+});
+
+test('account pages stand in the middle of a wide window', async ({ page }) => {
+  for (const path of ['activity', 'people', 'status', 'uploads']) {
+    await open(page, path);
+    await expect(view(page).getByRole('list').first()).toBeVisible();
+    const box = (await view(page).locator('.narrow').boundingBox())!;
+    expect(Math.abs(box.x - (await page.evaluate(() => document.documentElement.clientWidth) - box.x - box.width))).toBeLessThanOrEqual(1);
+  }
+});
+
+test('uploads say that the types are loading', async ({ page, server }) => {
+  server.set('Member/Navigator/Submissions', { body: fixture('Member/Navigator/Submissions'), delayMs: 1500 });
+  await open(page, 'uploads');
+  await expect(heading(page, 'By type')).toBeVisible();
+  await expect(view(page).getByText('Loading...')).toBeVisible();
+  await expect(link(page, /^Mods/)).toBeVisible();
+  await expect(view(page).getByText('Loading...')).toHaveCount(0);
+});

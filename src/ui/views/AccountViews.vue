@@ -97,6 +97,7 @@ prepare();
 
 .narrow {
   max-width: 820px;
+  margin: 0 auto;
 }
 
 .narrow h1 {

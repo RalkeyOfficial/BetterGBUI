@@ -191,3 +191,52 @@ test('in a narrow window nothing in the bar covers something else', async ({ pag
   const first = (await link(page, 'sonic').boundingBox())!;
   expect(first.y).toBeGreaterThanOrEqual(field.y + field.height);
 });
+
+test('the search field says what is searched for', async ({ page }) => {
+  await page.goto('/search?_sSearchString=celeste', { waitUntil: 'commit' });
+  const search = bar(page).getByRole('searchbox');
+  await expect(search).toHaveValue('celeste');
+  await search.fill('son');
+  await link(page, 'sonic frontiers').click();
+  await expect(page).toHaveURL(/_sSearchString=sonic%20frontiers/);
+  await expect(search).toHaveValue('sonic frontiers');
+  await link(page, 'GameBanana, home').click();
+  await expect(search).toHaveValue('');
+});
+
+test('the first stop for the keyboard skips the bar', async ({ page }) => {
+  for (const [path, target] of [['/games', 'bgbui-view main'], ['/apps/123', '#MainContent']]) {
+    await page.goto(path!, { waitUntil: 'commit' });
+    await expect(button(page, 'My games')).toBeVisible();
+    await expect(page.locator(target!)).toBeAttached();
+    await page.keyboard.press('Tab');
+    await expect(link(page, 'Skip to content')).toBeFocused();
+    await expect(link(page, 'Skip to content')).toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(target!)).toBeFocused();
+    await expect(page).toHaveURL(SITE + path);
+  }
+});
+
+test('on a phone the bar scrolls away with the page', async ({ page }) => {
+  for (const [width, stays] of [[390, false], [1000, true]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/games', { waitUntil: 'commit' });
+    await expect(page.locator('bgbui-view').getByRole('link').nth(5)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+    if (stays) await expect(button(page, 'My games')).toBeInViewport();
+    else await expect(button(page, 'My games')).not.toBeInViewport();
+    expect((await bar(page).getByRole('banner').boundingBox())!.y).toBe(stays ? 0 : -400);
+  }
+});
+
+test('when nobody knows who is visiting, the bar can ask again', async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await page.goto('/apps/123');
+  await expect(bar(page).getByText('Your account did not load.')).toBeVisible();
+  server.reset();
+  await button(page, 'Try again').click();
+  await expect(button(page, 'My games')).toBeVisible();
+  await expect(button(page, 'Try again')).toHaveCount(0);
+});
