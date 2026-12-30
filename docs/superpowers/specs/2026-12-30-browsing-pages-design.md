@@ -124,6 +124,14 @@ Only "Subscribe" and its reverse on a game, with the requests of GameBanana's ow
 | Games: name starts with, ends with, equals | Left out, typing finds the game |
 | Admin tab of a game | On the original page, for now |
 
+## Where the pages differ from the mockup
+
+The user chose these, so they are not mistakes:
+
+- Spotlight posts, on home and Community, have no first lines, votes, comments or age. GameBanana's list does not include them, and each post would need its own request.
+- The tabs of Community and Best of GameBanana, and Latest replies, Collections and Featured under "More" of a game, have no numbers. Each number would need its own request.
+- Get started has no Discord button. The link is in the welcome text, as the game's managers wrote it.
+
 ## Data
 
 `docs/gamebanana-data.md` lists the requests and what is known about them.
