@@ -55,11 +55,11 @@ export interface Reply {
   said: string;
 }
 
-const text = (value: unknown): string => {
+export const text = (value: unknown): string => {
   if (typeof value !== 'string') return '';
   return /[<&]/.test(value) ? plainText(value) : value.trim();
 };
-const count = (value: unknown): number => {
+export const count = (value: unknown): number => {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? number : 0;
 };

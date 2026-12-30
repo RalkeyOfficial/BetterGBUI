@@ -41,7 +41,26 @@ test('missing optional fields become empty', async () => {
     trending: [],
     version: null,
     unseen: { notifications: false, activity: false, messages: false },
+    prefs: { namePictures: true, titleLooks: true, language: '', translate: ['Translate', 'Show Original'], unlocks: [] },
   });
+});
+
+test('the member\'s preferences', async () => {
+  stubFetch({
+    'Member/UiConfig': json({
+      ...member,
+      _aNavOptions: { _bEnableUpics: false, _bEnableSubjectShaper: false },
+      _sLangPref: 'nl',
+      _aTranslationLabels: ['Vertaal', 'Origineel'],
+      _aEnabledUnlocks: ['post_images', 5],
+    }),
+  });
+  expect((await loadAccount('/')).prefs).toEqual({ namePictures: false, titleLooks: false, language: 'nl', translate: ['Vertaal', 'Origineel'], unlocks: ['post_images'] });
+});
+
+test('an account kept by an older version counts as none', () => {
+  sessionStorage.setItem('bgbui:account', JSON.stringify({ loggedIn: true, id: 5 }));
+  expect(cachedAccount()).toBeNull();
 });
 
 test('an answer without a login state is not trusted', async () => {

@@ -7,6 +7,17 @@ export interface Game {
   icon: string;
   url: string;
 }
+/** What a visitor wants to see, and what a member unlocked. */
+export interface Preferences {
+  /** The pictures some members have instead of their name. */
+  namePictures: boolean;
+  /** The font and colours some members chose for the titles of their posts. */
+  titleLooks: boolean;
+  language: string;
+  /** The words on the button that translates a comment, and on the one that undoes it. */
+  translate: [string, string];
+  unlocks: string[];
+}
 export interface Account {
   loggedIn: boolean;
   id: number | null;
@@ -16,6 +27,7 @@ export interface Account {
   trending: Game[];
   version: { name: string; url: string } | null;
   unseen: { notifications: boolean; activity: boolean; messages: boolean };
+  prefs: Preferences;
 }
 
 const ACCOUNT = 'bgbui:account';
@@ -64,11 +76,22 @@ function toAccount(config: UiConfig): Account {
       activity: config._aNavigator?._bHasUnseenActivities ?? false,
       messages: config._aNavigator?._bHasUnseenDms ?? false,
     },
+    prefs: {
+      namePictures: config._aNavOptions?._bEnableUpics !== false,
+      titleLooks: config._aNavOptions?._bEnableSubjectShaper !== false,
+      language: config._sLangPref ?? '',
+      translate: [config._aTranslationLabels?.[0] ?? 'Translate', config._aTranslationLabels?.[1] ?? 'Show Original'],
+      unlocks: (config._aEnabledUnlocks ?? []).filter((name) => typeof name === 'string'),
+    },
   };
 }
 
 /** What the tab last knew, to draw the bar before GameBanana answers. */
-export const cachedAccount = (): Account | null => read<Account>(ACCOUNT);
+export function cachedAccount(): Account | null {
+  const account = read<Account>(ACCOUNT);
+  // An older version of the extension may have kept less.
+  return account?.prefs ? account : null;
+}
 
 export async function loadAccount(path: string): Promise<Account> {
   const account = toAccount(await apiGet<UiConfig>(`Member/UiConfig?_sUrl=${encodeURIComponent(path)}`));

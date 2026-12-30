@@ -13,7 +13,10 @@ export interface UiConfig {
   _sAvatarUrl?: string;
   _aSubscribedGames?: ApiGame[];
   _aTrendingGames?: ApiGame[];
-  _aNavOptions?: { _aSubscribedGameRowIdsOrdering?: number[] };
+  _aNavOptions?: { _aSubscribedGameRowIdsOrdering?: number[]; _bEnableUpics?: boolean; _bEnableSubjectShaper?: boolean };
+  _sLangPref?: string;
+  _aTranslationLabels?: string[];
+  _aEnabledUnlocks?: unknown[];
   _aPointDetails?: { _nPoints?: number };
   _aLatestSystemUpdate?: { _sVersion?: string; _sProfileUrl?: string };
   _aNavigator?: { _bHasUnseenNotifications?: boolean; _bHasUnseenActivities?: boolean; _bHasUnseenDms?: boolean };

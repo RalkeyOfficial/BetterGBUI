@@ -38,7 +38,7 @@ export const hasFilters = (query: Query): boolean => Object.keys(query.filters).
 
 type Params = Record<string, string | number | boolean | undefined>;
 
-async function page<T extends { key: string | number }>(path: string, params: Params, read: (record: unknown) => T | null): Promise<Page<T>> {
+export async function loadPage<T extends { key: string | number }>(path: string, params: Params, read: (record: unknown) => T | null): Promise<Page<T>> {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key, String(value));
   const answer = await apiGet<any>(`${path}?${search}`);
@@ -68,7 +68,7 @@ export function sectionList(model: string, query: Query, fixed: Record<string, s
     name === 'Generic_Name' ? nameFilter(String(value)) : value,
   ]);
   return (number) =>
-    page(
+    loadPage(
       `${model}/Index`,
       { _nPerpage: 15, _nPage: number, _sSort: query.sort, ...Object.fromEntries(filters) },
       // Studios and clubs do not say what they are everywhere.
@@ -82,12 +82,12 @@ export type FeedSort = 'default' | 'new' | 'updated';
 export const gameFeed =
   (game: number, sort: FeedSort, model?: string, name?: string): ListSource<Entry> =>
   (number) =>
-    page(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model, _sName: name }, entry);
+    loadPage(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model, _sName: name }, entry);
 
 export const homeFeed =
   (sort: FeedSort, { followed, hidden }: { followed: boolean; hidden: number[] }): ListSource<Entry> =>
   (number) =>
-    page(
+    loadPage(
       'Util/Homepage/Submissions',
       {
         _nPage: number,
@@ -103,12 +103,12 @@ export const homeFeed =
 export const featuredList = ({ model, game, liked }: { model?: string; game?: number; liked?: boolean }): ListSource<Entry> =>
   liked && model
     ? sectionList(model, { sort: 'Generic_MostLiked', filters: { Generic_WasFeatured: 'true' } })
-    : (number) => page('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game }, entry);
+    : (number) => loadPage('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game }, entry);
 
 export const replyList =
   ({ model, game }: { model?: string; game?: number }): ListSource<Reply> =>
   (number) =>
-    page('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game }, toReply);
+    loadPage('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game }, toReply);
 
 export const SEARCH_FIELDS = ['name', 'description', 'article', 'attribs', 'studio', 'owner', 'credits'] as const;
 
@@ -123,7 +123,7 @@ export interface Search {
 export const searchList =
   ({ term, model, game, order = 'best_match', fields = [...SEARCH_FIELDS] }: Search): ListSource<Entry> =>
   (number) =>
-    page(
+    loadPage(
       'Util/Search/Results',
       { _sSearchString: term, _sOrder: order, _csvFields: fields.join(), _nPage: number, _sModelName: model, _idGameRow: game },
       entry,

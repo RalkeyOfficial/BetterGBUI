@@ -1,0 +1,113 @@
+// Made-up posts, in the shape of GameBanana's `ProfilePage`.
+
+const SITE = 'http://localhost:47200';
+const NOW = Math.floor(Date.now() / 1000);
+const DAY = 86_400;
+const picture = (name: string) => `${SITE}/pictures/${name}.png`;
+
+export const ME = 1000001;
+export const maker = (id: number, more: object = {}): any => ({
+  _idRow: id,
+  _sName: `Maker ${id}`,
+  _sProfileUrl: `${SITE}/members/${id}`,
+  _sAvatarUrl: picture(`avatar-${id}`),
+  _sUserTitle: 'Bananite',
+  _sHonoraryTitle: '',
+  _sSigUrl: '',
+  ...more,
+});
+
+export const file = (id: number, more: object = {}): any => ({
+  _idRow: id,
+  _sFile: `file_${id}.zip`,
+  _nFilesize: 1_500_000 * id,
+  _tsDateAdded: NOW - id * DAY,
+  _nDownloadCount: 1000 + id,
+  _sDownloadUrl: `${SITE}/dl/${id}`,
+  _sMd5Checksum: `0123456789abcdef0123456789abcd${String(id).padStart(2, '0')}`,
+  _sAnalysisResult: 'ok',
+  _sAnalysisResultVerbose: 'File passed preliminary analysis',
+  _sAvResult: 'clean',
+  _bHasContents: true,
+  ...more,
+});
+export const installer = (name: string, id: number, more: object = {}): any => ({
+  _sModManagerAlias: name,
+  _sInstallerName: `${name} Mod Manager`,
+  _sIconUrl: picture(`manager-${name}`),
+  _sDownloadUrl: `${name.toLowerCase()}:${SITE}/mmdl/${id}`,
+  ...more,
+});
+const shot = (n: number) => ({ _sBaseUrl: `${SITE}/pictures`, _sFile: `shot-${n}.jpg`, _sFile220: `shot-${n}-220.webp`, _sFile530: `shot-${n}-530.webp`, _sCaption: n === 1 ? 'The first level' : '' });
+
+/** The least GameBanana gives of a post that can be opened. */
+export const bare = (id: number, more: object = {}): any => ({ _idRow: id, _sName: `Bare ${id}`, _bIsPrivate: false, _tsDateAdded: NOW - DAY, ...more });
+
+/** A mod with everything a mod can have. */
+export const fullMod = (id: number, more: object = {}): any => ({
+  _idRow: id,
+  _sName: 'Green Hill &amp; Friends',
+  _sProfileUrl: `${SITE}/mods/${id}`,
+  _bIsPrivate: false,
+  _bIsTrashed: false,
+  _bIsWithheld: false,
+  _bAccessorIsSubmitter: false,
+  _sInitialVisibility: 'show',
+  _sCommentsMode: 'open',
+  _tsDateAdded: NOW - 40 * DAY,
+  _tsDateUpdated: NOW - 5 * DAY,
+  _tsDateModified: NOW - 2 * DAY,
+  _sVersion: '1.2',
+  _nDownloadCount: 12_345,
+  _nViewCount: 67_890,
+  _nPostCount: 23,
+  _nLikeCount: 440,
+  _nSubscriberCount: 34,
+  _nThanksCount: 5,
+  _nUpdatesCount: 7,
+  _bHasUpdates: true,
+  _nAllTodosCount: 3,
+  _bHasTodos: true,
+  _aFeaturings: { today: { _sTitle: "Today's Pick", _tsDate: NOW - 30 * DAY }, yesterday: { _sTitle: 'Best of Yesterday', _tsDate: NOW - 29 * DAY } },
+  _aEmbeddedMedia: ['https://www.youtube.com/watch?v=abcdefghijk'],
+  _aPreviewContent: { screenshots: [shot(1), shot(2), shot(3)] },
+  _aFiles: [
+    file(1, {
+      _sVersion: '1.2',
+      _sDescription: 'The main file',
+      _aAnalysisWarnings: { contains_exe: ['a/setup.exe', 'a/tool.dll'] },
+      _aModManagerIntegrations: [installer('Hedge', 1), installer('Tails', 1, { _bSupportsRemoteInstall: true })],
+    }),
+    file(2, { _aModManagerIntegrations: [installer('Hedge', 2)] }),
+    file(3),
+    file(4),
+    file(5),
+  ],
+  _aArchivedFiles: [file(9)],
+  _aAlternateFileSources: [{ url: 'https://github.com/someone/something', description: 'Mirror' }],
+  _aRequirements: [['Hedge', `${SITE}/tools/1`, 'Installed'], ['Other thing', 'https://example.com/x']],
+  _aGame: { _idRow: 1, _sName: 'Sonic Frontiers', _sProfileUrl: `${SITE}/games/1`, _sIconUrl: picture('icon-1') },
+  _aSuperCategory: { _idRow: 10, _sName: 'Skins', _sProfileUrl: `${SITE}/mods/cats/10` },
+  _aCategory: { _idRow: 20, _sName: 'Sonic', _sProfileUrl: `${SITE}/mods/cats/20` },
+  _aSubmitter: maker(7, {
+    _sHonoraryTitle: 'Speedster',
+    _nSubscriberCount: 192,
+    _aDonationMethods: [{ _sTitle: 'Ko-fi', _sValue: 'https://ko-fi.com/someone', _bIsUrl: true }, { _sTitle: 'Paypal', _sValue: 'maker', _bIsUrl: false }],
+  }),
+  _aStudio: { _idRow: 3, _sName: 'Hill Studio', _sProfileUrl: `${SITE}/studios/3`, _sBannerUrl: picture('banner-studio') },
+  _aCredits: [
+    { _sGroupName: 'Key Authors', _aAuthors: [maker(7, { _sRole: 'Maker' }), maker(8)] },
+    { _sGroupName: 'Helpers', _aAuthors: Array.from({ length: 6 }, (_, i) => ({ _sName: `Helper ${i + 1}`, _sRole: 'Tester', ...(i === 0 && { _sUrl: 'https://example.com/helper' }) })) },
+  ],
+  _aTags: [{ _sTitle: 'Software Used', _sValue: 'Blender' }, { _sValue: 'fast' }],
+  _aMetadata: { _aConfig: { _aAiUsage: { _aAreas: { art: 'Art/Visuals', code: 'Code/Logic' }, _aLevels: { na: 'N/A', no: 'None', mi: 'Minor' } } } },
+  _aAiUsage: { art: 'no', code: 'mi' },
+  _sLicense: '<a rel="license" href="http://creativecommons.org/licenses/by-nc-nd/4.0/"><img src="https://i.creativecommons.org/l/88x31.png"></a>',
+  _aLicenseChecklist: { yes: ['Download this mod'], ask: ['Share it elsewhere'], no: ['Sell it'] },
+  _sDescription: 'Run through the hill',
+  _bGenerateTableOfContents: true,
+  _sText: `<h1>Overview</h1><p>First part.</p><h1>Install</h1><p>Second part.</p>${'<p>A line of text that goes on for a while.</p>'.repeat(60)}<h1>Questions</h1><p id="end">The last part.</p>`,
+  _sLang: 'en',
+  _aEmbeddables: { _sEmbeddableImageBaseUrl: `${SITE}/mods/embeddables/${id}` },
+  ...more,
+});
