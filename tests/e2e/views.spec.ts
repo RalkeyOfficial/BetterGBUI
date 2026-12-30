@@ -37,7 +37,8 @@ test('all 66 items can be reached', async ({ page }) => {
   expect(portalItems).toHaveLength(66);
   const found = new Set<string>();
   const collect = async (area: ReturnType<typeof view>) => {
-    for (const a of await area.getByRole('link').all()) found.add((await a.getAttribute('href'))!);
+    // All at once, because a row can move when the number of withheld submissions arrives.
+    for (const href of await area.getByRole('link').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))) found.add(href);
   };
   for (const path of ['account', 'privacy', 'appearance', 'profile', 'creating'].map((s) => `settings/${s}`)) {
     await open(page, path);
@@ -49,7 +50,7 @@ test('all 66 items can be reached', async ({ page }) => {
     await expect(view(page).getByRole('list').last()).toBeVisible();
     await collect(view(page));
   }
-  for (const name of [/^Notifications/, /^Your account, \d/]) {
+  for (const name of [/^Notifications/, /^Your account/]) {
     await bar(page).getByRole('button', { name }).click();
     await expect(bar(page).getByText('Loading')).toHaveCount(0);
     await collect(bar(page));
