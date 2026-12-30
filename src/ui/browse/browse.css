@@ -206,12 +206,14 @@
   border: 0;
 }
 
-/* Choices, fields and filters */
+/* Choices, fields and filters. What scrolls has 4px around it, or it cuts off the focus border. */
 .choices {
   display: flex;
   gap: 4px;
   min-width: 0;
-  padding: 2px;
+  margin: -4px;
+  padding: 4px;
+  scroll-padding: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1216,6 +1218,11 @@ button.thumb .icon {
   white-space: nowrap;
 }
 
+.tabs > a:focus-visible,
+.tabs .trigger:focus-visible {
+  outline-offset: -2px;
+}
+
 .tabs > .menu {
   flex: none;
 }
@@ -1254,8 +1261,10 @@ button.thumb .icon {
 .cats {
   position: sticky;
   top: 76px;
-  max-height: calc(100vh - 92px);
-  padding: 2px;
+  max-height: calc(100vh - 88px);
+  margin: -4px;
+  padding: 4px;
+  scroll-padding: 4px;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -1737,8 +1746,9 @@ button.thumb .icon {
     grid-auto-flow: column;
     grid-template-columns: none;
     gap: 12px;
-    margin-right: -16px;
-    padding-right: 16px;
+    margin: -4px -16px -4px -4px;
+    padding: 4px 16px 4px 4px;
+    scroll-padding: 4px;
     overflow-x: auto;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
@@ -1825,8 +1835,9 @@ button.thumb .icon {
 
   .chips {
     flex-wrap: nowrap;
-    margin-right: -16px;
-    padding-right: 16px;
+    margin: -4px -16px 20px -4px;
+    padding: 4px 16px 4px 4px;
+    scroll-padding: 4px;
     overflow-x: auto;
     scrollbar-width: none;
   }

@@ -46,6 +46,14 @@ function onFailed(error: unknown) {
   else emit('failed', error);
 }
 
+/** Browsers leave a half visible tab or tile where it is when it gets the focus. */
+function showWhole({ target }: FocusEvent) {
+  const element = target as HTMLElement;
+  const row = element.matches(':focus-visible') && element.closest('.tabs, .choices, .chips, .picks');
+  // Tiles snap to the start, and would jump back from anywhere else.
+  if (row) element.scrollIntoView({ block: 'nearest', inline: row.matches('.picks') ? 'start' : 'nearest' });
+}
+
 function retry() {
   failed.value = false;
   attempt.value++;
@@ -61,7 +69,7 @@ watch(view, async (next) => {
 </script>
 
 <template>
-  <div ref="root" :class="page === AccountViews ? 'view' : 'browse'" @click="followViewLinks">
+  <div ref="root" :class="page === AccountViews ? 'view' : 'browse'" @click="followViewLinks" @focusin="showWhole">
     <main>
       <div v-if="failed" role="alert" class="failed">
         <p>This page could not be loaded.</p>

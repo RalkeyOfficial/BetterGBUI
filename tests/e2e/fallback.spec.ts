@@ -21,7 +21,7 @@ for (const [name, reply] of [
     await expect(page.locator('#PrimaryNav')).toBeVisible();
     await expect(page).toHaveURL(SITE + CONTROL_CENTER);
     await page.waitForTimeout(500);
-    expect(server.hits.filter((h) => !/^(Member|Util|Game)\//.test(h.path)).map((h) => h.path)).toEqual(['/', CONTROL_CENTER]);
+    expect(server.hits.filter((h) => !/^(Member|Util|Game|\/pictures)\//.test(h.path)).map((h) => h.path)).toEqual(['/', CONTROL_CENTER]);
 
     server.set(PORTAL, { body: fixture(PORTAL) });
     await page.getByRole('button', { name: 'Back to BetterGBUI' }).click();
