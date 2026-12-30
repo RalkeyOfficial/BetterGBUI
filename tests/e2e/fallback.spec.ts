@@ -1,0 +1,100 @@
+import type { Page } from '@playwright/test';
+import { asGuest, expect, fixture, SITE, test } from './extension';
+
+const PORTAL = 'Member/1000001/SettingsPortal';
+const CONTROL_CENTER = '/members/settings/1000001';
+const notice = (page: Page) => page.locator('bgbui-original').getByText('BetterGBUI could not show this page');
+const view = (page: Page) => page.locator('bgbui-view');
+const bar = (page: Page) => page.locator('bgbui-bar');
+
+const badItem = { _aCategories: { Personal: [{ _sTitle: 'Identity', _sUrl: null }] } };
+for (const [name, reply] of [
+  ['an error', { status: 500 }],
+  ['a Cloudflare page', { status: 403, body: '<html>Just a moment</html>' }],
+  ['an unexpected answer', { body: { nope: 1 } }],
+  ['an item we cannot read', { body: badItem }],
+] as const) {
+  test(`${name} opens the original, once`, async ({ page, server }) => {
+    server.set(PORTAL, reply);
+    await page.goto('/?bgbui=settings/privacy', { waitUntil: 'commit' });
+    await expect(notice(page)).toBeVisible();
+    await expect(page.locator('#PrimaryNav')).toBeVisible();
+    await expect(page).toHaveURL(SITE + CONTROL_CENTER);
+    await page.waitForTimeout(500);
+    expect(server.hits.filter((h) => !/^(Member|Util|Game)\//.test(h.path)).map((h) => h.path)).toEqual(['/', CONTROL_CENTER]);
+
+    server.set(PORTAL, { body: fixture(PORTAL) });
+    await page.getByRole('button', { name: 'Back to BetterGBUI' }).click();
+    await expect(view(page).getByRole('heading', { name: 'Account and security' })).toBeVisible();
+  });
+}
+
+test("a failure on GameBanana's own settings address does not loop", async ({ page, server }) => {
+  server.set(PORTAL, { status: 500 });
+  await page.goto(CONTROL_CENTER, { waitUntil: 'commit' });
+  await expect(notice(page)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(server.count(CONTROL_CENTER)).toBe(2);
+});
+
+test('no answer within ten seconds opens the original', async ({ page, server }) => {
+  test.setTimeout(25_000);
+  // Each answer is within its own limit. Together they are not.
+  server.set('Member/UiConfig', { body: fixture('Member/UiConfig'), delayMs: 6000 });
+  server.set(PORTAL, { body: fixture(PORTAL), delayMs: 6000 });
+  await page.goto('/?bgbui=settings', { waitUntil: 'commit' });
+  await page.waitForTimeout(8000);
+  await expect(notice(page)).toHaveCount(0);
+  await expect(notice(page)).toBeVisible({ timeout: 3500 });
+});
+
+test('Back skips the page that failed', async ({ page, server }) => {
+  server.set(PORTAL, { status: 500 });
+  await page.goto('/mods/123');
+  await bar(page).getByRole('button', { name: /^Your account/ }).click();
+  await bar(page).getByRole('link', { name: 'Settings' }).click();
+  await expect(notice(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${SITE}/mods/123`);
+  await expect(bar(page).getByRole('button', { name: 'My games' })).toBeVisible();
+});
+
+for (const path of ['/?bgbui=people', '/?bgbui=settings', CONTROL_CENTER]) {
+  test(`guests on ${path} get the login page`, async ({ page, server }) => {
+    asGuest(server);
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page).toHaveURL(`${SITE}/members/account/login`);
+    await expect(page.locator('#MainContent')).toBeVisible();
+    await expect(bar(page).getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
+
+test('All pages works without the feed', async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await page.goto('/?bgbui=all', { waitUntil: 'commit' });
+  await expect(view(page).getByRole('link', { name: 'Site rules' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(`${SITE}/?bgbui=all`);
+});
+
+test('a later failure is told in place', async ({ page, server }) => {
+  server.set(PORTAL, { status: 500 });
+  await page.goto('/?bgbui=all', { waitUntil: 'commit' });
+  await bar(page).getByRole('button', { name: /^Your account/ }).click();
+  await bar(page).getByRole('link', { name: 'Settings' }).click();
+  await expect(view(page).getByText('This page could not be loaded.')).toBeVisible();
+  server.set(PORTAL, { body: fixture(PORTAL) });
+  await view(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(view(page).getByRole('link', { name: /^Password/ })).toBeVisible();
+  await expect(view(page).getByText('This page could not be loaded.')).toHaveCount(0);
+});
+
+test('a bar without the feed still browses, and offers the original', async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await page.goto('/mods/123');
+  await bar(page).getByRole('button', { name: 'Browse' }).click();
+  await expect(bar(page).getByRole('link', { name: 'Discussions' })).toBeVisible();
+  await bar(page).getByRole('button', { name: 'View original page' }).click();
+  await expect(page.locator('#PrimaryNav')).toBeVisible();
+});

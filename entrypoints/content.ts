@@ -1,11 +1,12 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
+import { openOriginalAfterFailure, watchBar } from '../src/fallback';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
 import { replacePage } from '../src/replace';
 import { cachedAccount } from '../src/session';
-import { refreshAccount } from '../src/ui/account';
+import { account, refreshAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
 import OriginalButton from '../src/ui/OriginalButton.vue';
@@ -31,13 +32,30 @@ export default defineContentScript({
 async function replaced(ctx: ContentScriptContext, view: View) {
   replacePage(titleOf(view));
   startRouter(view);
-  await mountUi(ctx, 'bgbui-view', ViewsApp);
-  await mountUi(ctx, 'bgbui-bar', TopBar);
+  let settled = false;
+  const onReady = () => {
+    settled = true;
+    clearTimeout(timer);
+  };
+  const onFailed = (error: unknown) => {
+    console.error('BetterGBUI:', error);
+    if (settled) return;
+    onReady();
+    openOriginalAfterFailure(account.value?.id ?? null);
+  };
+  const timer = setTimeout(() => onFailed(new Error('no data in time')), 10_000);
+  try {
+    await mountUi(ctx, 'bgbui-view', ViewsApp, { onReady, onFailed }, onFailed);
+    await mountUi(ctx, 'bgbui-bar', TopBar, {}, onFailed);
+  } catch (error) {
+    onFailed(error);
+  }
 }
 
 async function framed(ctx: ContentScriptContext) {
   const undo = hideOriginalBars();
   if (!(await waitForGameBananaPage())) return undo();
+  watchBar(() => document.querySelector('bgbui-bar')!.shadowRoot!.querySelector('.bar') !== null, undo);
   await mountUi(ctx, 'bgbui-bar', TopBar);
   await settingsSide(ctx);
 }

@@ -2,8 +2,9 @@
 import { nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { apiGet } from '../../api/client';
 import type { SettingsPortal } from '../../api/types';
+import { openLogin } from '../../fallback';
 import { type Item, resolveItems } from '../../nav/places';
-import { refreshAccount } from '../account';
+import { openOriginal, refreshAccount } from '../account';
 import AllPagesView from './AllPagesView.vue';
 import PlaceView from './PlaceView.vue';
 import { followViewLinks, titleOf, useView } from './router';
@@ -15,24 +16,32 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 const view = useView();
 const items = shallowRef<Item[] | null>(null);
 const memberId = shallowRef<number | null>(null);
+const failed = shallowRef(false);
 const root = useTemplateRef('root');
 
 let loading: Promise<void> | undefined;
+let shown = false;
 
 async function loadItems() {
   const { id } = await refreshAccount();
+  if (!id) return openLogin();
   memberId.value = id;
   items.value = resolveItems(await apiGet<SettingsPortal>(`Member/${id}/SettingsPortal`));
 }
 
 /** All pages needs no data. Everything else shares one list, fetched once. */
 async function prepare() {
+  failed.value = false;
   try {
     if (view.value.name !== 'all') await (loading ??= loadItems());
     await nextTick();
+    shown = true;
     emit('ready');
   } catch (error) {
-    emit('failed', error);
+    loading = undefined;
+    // The first view gives way to the original page. Later ones are not worth losing this page for.
+    if (shown) failed.value = true;
+    else emit('failed', error);
   }
 }
 
@@ -48,7 +57,12 @@ prepare();
 <template>
   <div ref="root" class="view" @click="followViewLinks">
     <main>
-      <AllPagesView v-if="view.name === 'all'" />
+      <div v-if="failed" role="alert">
+        <p>This page could not be loaded.</p>
+        <button type="button" class="action" @click="prepare">Try again</button>
+        <button type="button" class="action" @click="openOriginal">Open GameBanana's own page</button>
+      </div>
+      <AllPagesView v-else-if="view.name === 'all'" />
       <SettingsView v-else-if="view.name === 'settings'" :section="view.section ?? 'account'" :items="items" />
       <UploadsView v-else-if="view.name === 'uploads' && memberId" :items="items" :member-id="memberId" />
       <PlaceView v-else-if="view.name !== 'uploads'" :key="view.name" :place="view.name" :items="items" />
@@ -88,6 +102,13 @@ prepare();
 
 .view .muted {
   color: var(--muted);
+}
+
+.view .action {
+  margin: 12px 20px 0 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .view .spaced {

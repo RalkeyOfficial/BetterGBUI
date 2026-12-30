@@ -19,6 +19,7 @@ export async function mountUi(
   name: string,
   component: Component,
   props: Record<string, unknown> = {},
+  onError?: (error: unknown) => void,
 ): Promise<HTMLElement> {
   loadFont();
   const ui = await createShadowRootUi(ctx, {
@@ -31,6 +32,7 @@ export async function mountUi(
     onMount(container) {
       container.classList.add('bgbui-root');
       const app = createApp(component, props);
+      if (onError) app.config.errorHandler = onError;
       app.mount(container);
       return app;
     },

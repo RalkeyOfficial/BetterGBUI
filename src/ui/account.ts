@@ -8,9 +8,10 @@ export const account = shallowRef<Account | null>(cachedAccount());
 
 let loading: Promise<Account> | undefined;
 
-/** Asks the feed once per page. */
+/** Asks the feed once per page, or again after it failed. */
 export function refreshAccount(): Promise<Account> {
   loading ??= loadAccount(location.pathname).then((fresh) => (account.value = fresh));
+  loading.catch(() => (loading = undefined));
   return loading;
 }
 

@@ -1,3 +1,4 @@
+import { ApiError } from '../api/client';
 import type { SettingsPortal } from '../api/types';
 import type { SectionKey } from '../mode';
 import { gb } from '../origin';
@@ -169,8 +170,9 @@ export function itemKey(url: string): string {
 }
 
 export function resolveItems(portal: SettingsPortal): Item[] {
-  const items = Object.values(portal._aCategories)
-    .flat()
+  const entries = Object.values(portal._aCategories ?? {}).flat();
+  if (!entries.length || entries.some((entry) => typeof entry?._sUrl !== 'string')) throw new ApiError('shape');
+  const items = entries
     .map((entry): Item => {
       const key = itemKey(entry._sUrl);
       const known = ITEMS.find((item) => item.key === key);
