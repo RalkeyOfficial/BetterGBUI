@@ -5,6 +5,7 @@ import { sectionOf } from '../../nav/sections';
 import { amount } from '../format';
 import Icon from '../Icon.vue';
 import EntryNumbers from './EntryNumbers.vue';
+import MadeTitle from './MadeTitle.vue';
 import PlayButton from './PlayButton.vue';
 import { player } from './player';
 import { isShown, showAnyway } from './shown';
@@ -64,7 +65,7 @@ const place = computed(() => {
       <span v-if="label" class="kind">{{ label }}</span>
     </component>
     <a class="info" :href="entry.url">
-      <strong>{{ entry.name }}</strong><span v-if="label && !covered" class="sr">, {{ label }}, </span>
+      <MadeTitle :name="entry.name" :look="entry.look" /><span v-if="label && !covered" class="sr">, {{ label }}, </span>
       <span class="by"><span>{{ place }}</span><span v-if="entry.by">, by {{ entry.by }}</span></span>
     </a>
     <EntryNumbers :entry="entry" :added="added" />

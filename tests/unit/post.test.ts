@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { bare, file, fullMod, installer, maker } from '../fixtures/posts';
-import { toLook, toMember } from '../../src/api/people';
+import { toLook } from '../../src/api/look';
+import { toMember } from '../../src/api/people';
 import { gateOf, loadContents, loadInstall, loadPost, loadRights, toPost } from '../../src/api/post';
 import { json, stubFetch } from './fetch';
 

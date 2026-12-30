@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { Entry } from '../../api/entries';
 import { ago, full, isRecent, short } from '../format';
 import Icon from '../Icon.vue';
+import MadeTitle from './MadeTitle.vue';
 import PlayButton from './PlayButton.vue';
 import { player } from './player';
 import SoundControls from './SoundControls.vue';
@@ -21,7 +22,7 @@ const time = computed(() => (!props.added && props.entry.updated) || props.entry
     <PlayButton v-if="entry.audio" :entry="entry" />
     <span v-else-if="entry.model === 'Sound'" class="play none" aria-hidden="true"><Icon name="music" /></span>
     <a :href="entry.url">
-      <strong>{{ entry.name }}</strong>
+      <MadeTitle :name="entry.name" :look="entry.look" />
       <small>{{ about }}</small>
     </a>
     <span class="facts">

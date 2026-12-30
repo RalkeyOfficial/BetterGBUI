@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { FakeSite } from '../fixtures/server.ts';
-import { expect, SITE, test } from './extension';
+import { expect, fixture, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const tiles = (page: Page) => view(page).getByRole('article');
@@ -221,4 +221,21 @@ test('a sound between other things can be played on its tile', async ({ page }) 
   await other.getByRole('button', { name: 'Play Sound 9' }).click();
   await expect(tile.getByRole('button', { name: 'Play Sound 6' })).toBeVisible();
   await expect(view(page).getByRole('slider', { name: 'Position' })).toHaveCount(1);
+});
+
+test('titles have the font and colours their makers chose, unless the visitor turned those off', async ({ page, server }) => {
+  const title = (n: number) => page.locator('bgbui-view').getByText(`Mod ${n}`, { exact: true }).first();
+  await page.goto('/mods', { waitUntil: 'commit' });
+  await expect(title(2)).toHaveCSS('color', 'rgb(255, 136, 0)');
+  await expect(title(2)).toHaveCSS('font-family', /^"Courier New", Geist/);
+  await expect(title(2)).toHaveCSS('text-shadow', /-1px -1px 0px/);
+  await title(2).hover();
+  await expect(title(2)).toHaveCSS('color', 'rgb(0, 255, 136)');
+  await expect(title(1)).toHaveCSS('color', 'rgb(237, 237, 237)');
+
+  const config = fixture('Member/UiConfig');
+  server.set('Member/UiConfig', { body: { ...config, _aNavOptions: { ...config._aNavOptions, _bEnableSubjectShaper: false } } });
+  await page.reload({ waitUntil: 'commit' });
+  await page.mouse.move(0, 0);
+  await expect(title(2)).toHaveCSS('color', 'rgb(237, 237, 237)');
 });

@@ -1,6 +1,7 @@
 import { plainText } from '../nav/html';
 import { sectionOf } from '../nav/sections';
 import { ORIGIN } from '../origin';
+import { type Look, toLook } from './look';
 
 export interface EntryGame {
   id: number;
@@ -17,6 +18,8 @@ export interface Entry {
   /** What GameBanana calls it, such as "WiP". */
   kind: string;
   name: string;
+  /** What the maker's titles look like. */
+  look: Look | null;
   url: string;
   by: string;
   byUrl: string;
@@ -93,6 +96,8 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     model,
     kind: record._sSingularTitle || sectionOf(model).one,
     name: text(record._sName) || `Untitled ${sectionOf(model).one}`,
+    // The one who added a game did not name it.
+    look: model === 'Game' ? null : toLook(record._aSubmitter?._aSubjectShaper),
     url,
     by: text(record._aSubmitter?._sName),
     byUrl: link(record._aSubmitter?._sProfileUrl),

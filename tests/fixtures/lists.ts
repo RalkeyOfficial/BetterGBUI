@@ -21,6 +21,8 @@ const member = (id: number) => ({
   _sName: `Maker ${id}`,
   _sProfileUrl: `${SITE}/members/${id}`,
   _sAvatarUrl: picture(`avatar-${id}`),
+  // Number 2 bought a look for the titles of their posts.
+  ...(id === 2 && { _aSubjectShaper: { _sFont: 'Courier New', _sTextColor: '#ff8800', _sTextHoverColor: '#00ff88', _sBorderStyle: 'Stroke', _sBorderColor: '#000000' } }),
 });
 
 /** One entry of a list. Number 3 of every section is sensitive, 5 has no picture. */

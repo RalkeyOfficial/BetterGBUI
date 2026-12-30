@@ -584,6 +584,22 @@
   text-underline-offset: 3px;
 }
 
+.made {
+  color: var(--title, inherit);
+  text-shadow: var(--edge, none);
+}
+
+.info .made {
+  /* Room for a glow, which the box would cut off. */
+  margin: 0 -3px;
+  padding: 0 3px;
+}
+
+:is(.tile:has(a:hover), .line > a:hover, .story > a:hover) .made {
+  color: var(--title-hover, var(--accent));
+  text-shadow: var(--edge-hover, none);
+}
+
 .by {
   display: flex;
   color: var(--muted);

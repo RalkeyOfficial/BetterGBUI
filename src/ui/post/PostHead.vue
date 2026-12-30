@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import Crumbs from '../browse/Crumbs.vue';
+import MadeTitle from '../browse/MadeTitle.vue';
 import { amount, full, longAgo, short } from '../format';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
@@ -33,7 +34,7 @@ const comments = computed(() => post.commentsMode !== 'hidden');
   <Crumbs :steps="crumbs" />
   <header class="post-head">
     <div>
-      <h1 data-focus tabindex="-1">{{ post.name }}</h1>
+      <MadeTitle as="h1" :name="post.name" :look="post.look" data-focus tabindex="-1" />
       <p class="post-line">
         <span v-if="post.by" class="by-line">by <component :is="post.by.url ? 'a' : 'span'" :href="post.by.url || undefined"><MemberName :who="post.by" /></component></span>
         <span v-if="post.version">Version {{ post.version }}</span>

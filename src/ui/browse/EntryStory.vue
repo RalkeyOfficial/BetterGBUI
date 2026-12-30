@@ -4,6 +4,7 @@ import type { Entry } from '../../api/entries';
 import { sectionOf } from '../../nav/sections';
 import { ago, amount } from '../format';
 import Icon from '../Icon.vue';
+import MadeTitle from './MadeTitle.vue';
 import { isShown, showAnyway } from './shown';
 
 const props = defineProps<{ entry: Entry; long?: boolean }>();
@@ -30,7 +31,7 @@ const facts = computed(() => {
     </button>
     <span v-else class="thumb"><img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon v-else :name="sectionOf(entry.model).icon" /></span>
     <a :href="entry.url">
-      <strong>{{ entry.name }}</strong>
+      <MadeTitle :name="entry.name" :look="entry.look" />
       <small>{{ place }}</small>
       <small v-if="facts">{{ facts }}</small>
     </a>

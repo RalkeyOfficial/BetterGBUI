@@ -1,5 +1,6 @@
 import { type EntryGame, count, link, picture, text, toEntryGame } from './entries';
-import { type Look, type Member, toLook, toMember } from './people';
+import { type Look, toLook } from './look';
+import { type Member, toMember } from './people';
 import { sectionOf } from '../nav/sections';
 import { gb } from '../origin';
 import { ApiError, apiGet } from './client';
