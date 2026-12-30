@@ -46,4 +46,4 @@ GameBanana's own button sends `POST Game/{id}/Subscription/Add`, or `DELETE Subs
 - `_aPreviewContent.screenshot` has `_sBaseUrl` and the file names `_sFile220`, `_sFile530` and `_sFile`, not always all of them. Text sections often have only `_sFile220`.
 - `_sFile220Sfw` is a pixelated copy, for sensitive entries.
 - `_aPreviewContent.audio._sUrl` is the sample of a sound. `_aPreviewContent.identity` has the banner and icon of games, studios and clubs.
-- `_sInitialVisibility` is `show`, `warn` or `hide`, and is sometimes missing. Everything but `show` has to be covered.
+- `_sInitialVisibility` is `show`, `warn` or `hide`. GameBanana covers `warn` and `hide`. The spotlight leaves it out for jams, studios and clubs, and GameBanana shows those.

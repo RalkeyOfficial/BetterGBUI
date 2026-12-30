@@ -65,7 +65,8 @@ test.each([
   ['show', false],
   ['warn', true],
   ['hide', true],
-  [undefined, true],
+  // GameBanana leaves it out for some, and shows those.
+  [undefined, false],
 ])('visibility %s', (_sInitialVisibility, covered) => {
   const entry = toEntry(record({ _sInitialVisibility, _aPreviewContent: { screenshot: { ...screenshot, _sFile220Sfw: 'sfw.webp' } } }))!;
   expect(entry.covered).toBe(covered);

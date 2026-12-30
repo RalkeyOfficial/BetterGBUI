@@ -522,6 +522,13 @@
   color: var(--muted);
 }
 
+.no-picture img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
 .cover {
   position: absolute;
   inset: 0;
@@ -754,6 +761,52 @@
 
 .playing label input {
   width: 90px;
+}
+
+.heard > .play {
+  position: absolute;
+  inset: 0;
+  width: 52px;
+  height: 52px;
+  margin: auto;
+  background: rgb(0 0 0 / 0.72);
+}
+
+.heard > .play:hover {
+  background: #000;
+}
+
+.heard > .play .icon,
+.heard > .play .icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.heard .playing {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgb(0 0 0 / 0.72);
+}
+
+.heard .playing small {
+  white-space: nowrap;
+}
+
+.heard .playing > input {
+  flex: 1 1 40px;
+}
+
+.heard .playing label span {
+  display: none;
+}
+
+.heard .playing label input {
+  width: 48px;
 }
 
 /* Community */
@@ -1763,6 +1816,20 @@ button.thumb .icon {
   }
 
   .nums .posts {
+    display: none;
+  }
+
+  .heard > .play {
+    bottom: 22px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .heard .playing {
+    padding: 1px 8px;
+  }
+
+  .heard .playing label {
     display: none;
   }
 

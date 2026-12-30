@@ -87,8 +87,6 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
   };
   const identity = record._aPreviewContent?.identity;
   const mark = record._sInitialVisibility;
-  // The spotlight leaves the mark out for all studios and clubs. Their own lists do have it.
-  const unmarked = mark == null && (model === 'Studio' || model === 'Club');
   return {
     key: model + id,
     id,
@@ -101,7 +99,8 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     avatar: picture(record._aSubmitter?._sAvatarUrl),
     game: toEntryGame(record._aGame),
     category: text(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
-    covered: mark !== 'show' && !unmarked,
+    // The spotlight leaves the mark out for jams, studios and clubs. GameBanana shows what has none.
+    covered: mark != null && mark !== 'show',
     picture: file('_sFile530', '_sFile220', '_sFile'),
     large: file('_sFile', '_sFile530', '_sFile220'),
     blurred: file('_sFile220Sfw'),

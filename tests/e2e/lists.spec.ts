@@ -208,3 +208,17 @@ test('what is written on a picture is also said', async ({ page }) => {
   await open(page, '/');
   await expect(view(page).getByRole('link', { name: /Mod 201.*Today/ })).toBeVisible();
 });
+
+test('a sound between other things can be played on its tile', async ({ page }) => {
+  await open(page, '/');
+  const tile = tiles(page).filter({ hasText: 'Sound 6' }).first();
+  await tile.getByRole('button', { name: 'Play Sound 6' }).click();
+  await expect(tile.getByRole('button', { name: 'Pause Sound 6' })).toBeVisible();
+  await expect(tile.getByRole('slider', { name: 'Position' })).toBeVisible();
+  await expect(tile.getByText('/ 0:10')).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/`);
+  const other = tiles(page).filter({ hasText: 'Sound 9' }).first();
+  await other.getByRole('button', { name: 'Play Sound 9' }).click();
+  await expect(tile.getByRole('button', { name: 'Play Sound 6' })).toBeVisible();
+  await expect(view(page).getByRole('slider', { name: 'Position' })).toHaveCount(1);
+});

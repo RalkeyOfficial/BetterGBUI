@@ -141,7 +141,7 @@ const picks = ['today', 'yesterday', '3day', 'week', 'month', 'alltime'].flatMap
   [1, 2].map((n) => record('Mod', 200 + p * 2 + n, { _sPeriod: period, _aGame: game(n === 1 ? 11 : 12) })),
 );
 const spotlight = {
-  _aContent: ['Question', 'Blog', 'Idea', 'Thread', 'Question', 'Blog', 'Idea', 'Thread', 'News', 'Poll'].map((model, i) => record(model, 300 + i)),
+  _aContent: ['Question', 'Blog', 'Idea', 'Thread', 'Question', 'Blog', 'Idea', 'Thread', 'News', 'Poll'].map((model, i) => record(model, 300 + i)).concat(record('Jam', 310, { _sInitialVisibility: undefined })),
   _aStudios: [record('Studio', 50, { _sInitialVisibility: undefined, _sModelName: undefined, _sSingularTitle: undefined, _sType: 'New' })],
   _aClubs: [record('Club', 60, { _sInitialVisibility: undefined, _sModelName: undefined, _sSingularTitle: undefined, _sType: 'Active' })],
 };

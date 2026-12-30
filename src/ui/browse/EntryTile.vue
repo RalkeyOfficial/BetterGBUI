@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Entry } from '../../api/entries';
-import { amount } from '../format';
 import { sectionOf } from '../../nav/sections';
+import { amount } from '../format';
 import Icon from '../Icon.vue';
 import EntryNumbers from './EntryNumbers.vue';
+import PlayButton from './PlayButton.vue';
+import { player } from './player';
 import { isShown, showAnyway } from './shown';
+import SoundControls from './SoundControls.vue';
 
 const props = defineProps<{
   entry: Entry;
@@ -36,7 +39,15 @@ const place = computed(() => {
 
 <template>
   <article class="tile">
+    <div v-if="entry.audio && !covered" class="shot heard">
+      <img v-if="picture" :src="picture" alt="" loading="lazy" />
+      <PlayButton :entry="entry" />
+      <img v-if="withGame && entry.game?.icon" class="game-icon" :src="entry.game.icon" alt="" :title="entry.game.name" loading="lazy" />
+      <SoundControls v-if="player.key === entry.key" :sound="entry.key" />
+      <span v-else-if="label" class="kind">{{ label }}</span>
+    </div>
     <component
+      v-else
       :is="covered ? 'button' : 'a'"
       class="shot"
       :type="covered ? 'button' : undefined"
@@ -47,7 +58,7 @@ const place = computed(() => {
       @click="covered && showAnyway(entry.key)"
     >
       <img v-if="picture" :src="picture" alt="" loading="lazy" />
-      <span v-else-if="!covered" class="no-picture"><Icon :name="sectionOf(entry.model).icon" /></span>
+      <span v-else-if="!covered" class="no-picture"><img v-if="entry.icon" :src="entry.icon" alt="" loading="lazy" /><Icon v-else :name="sectionOf(entry.model).icon" /></span>
       <span v-if="covered" class="cover"><Icon name="eye-off" />Sensitive content<br />Click to show</span>
       <img v-if="withGame && entry.game?.icon" class="game-icon" :src="entry.game.icon" alt="" :title="entry.game.name" loading="lazy" />
       <span v-if="label" class="kind">{{ label }}</span>

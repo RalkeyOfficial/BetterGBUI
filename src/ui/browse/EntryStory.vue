@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Entry } from '../../api/entries';
+import { sectionOf } from '../../nav/sections';
 import { ago, amount } from '../format';
 import Icon from '../Icon.vue';
 import { isShown, showAnyway } from './shown';
@@ -27,7 +28,7 @@ const facts = computed(() => {
     <button v-if="covered" type="button" class="thumb" :aria-label="`Sensitive content, show the picture of ${entry.name}`" @click="showAnyway(entry.key)">
       <img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon name="eye-off" />
     </button>
-    <span v-else class="thumb"><img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon v-else name="message-square" /></span>
+    <span v-else class="thumb"><img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon v-else :name="sectionOf(entry.model).icon" /></span>
     <a :href="entry.url">
       <strong>{{ entry.name }}</strong>
       <small>{{ place }}</small>

@@ -4,6 +4,7 @@ import bell from 'lucide-static/icons/bell.svg?raw';
 import bookOpen from 'lucide-static/icons/book-open.svg?raw';
 import box from 'lucide-static/icons/box.svg?raw';
 import briefcase from 'lucide-static/icons/briefcase.svg?raw';
+import bug from 'lucide-static/icons/bug.svg?raw';
 import calendar from 'lucide-static/icons/calendar.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
@@ -11,6 +12,7 @@ import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
 import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
 import clipboardCheck from 'lucide-static/icons/clipboard-check.svg?raw';
+import cog from 'lucide-static/icons/cog.svg?raw';
 import compass from 'lucide-static/icons/compass.svg?raw';
 import ellipsis from 'lucide-static/icons/ellipsis.svg?raw';
 import externalLink from 'lucide-static/icons/external-link.svg?raw';
@@ -22,15 +24,18 @@ import folder from 'lucide-static/icons/folder.svg?raw';
 import folderUp from 'lucide-static/icons/folder-up.svg?raw';
 import gamepad from 'lucide-static/icons/gamepad-2.svg?raw';
 import gift from 'lucide-static/icons/gift.svg?raw';
+import layoutGrid from 'lucide-static/icons/layout-grid.svg?raw';
 import library from 'lucide-static/icons/library.svg?raw';
 import lightbulb from 'lucide-static/icons/lightbulb.svg?raw';
 import lock from 'lucide-static/icons/lock.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import mail from 'lucide-static/icons/mail.svg?raw';
+import megaphone from 'lucide-static/icons/megaphone.svg?raw';
 import messageSquare from 'lucide-static/icons/message-square.svg?raw';
 import messagesSquare from 'lucide-static/icons/messages-square.svg?raw';
 import music from 'lucide-static/icons/music.svg?raw';
 import newspaper from 'lucide-static/icons/newspaper.svg?raw';
+import packageBox from 'lucide-static/icons/package.svg?raw';
 import palette from 'lucide-static/icons/palette.svg?raw';
 import pause from 'lucide-static/icons/pause.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
@@ -64,6 +69,7 @@ export const icons = {
   'book-open': bookOpen,
   box,
   briefcase,
+  bug,
   calendar,
   check,
   'chevron-down': chevronDown,
@@ -71,6 +77,7 @@ export const icons = {
   'chevron-right': chevronRight,
   'circle-help': circleHelp,
   'clipboard-check': clipboardCheck,
+  cog,
   compass,
   ellipsis,
   'external-link': externalLink,
@@ -82,15 +89,18 @@ export const icons = {
   'folder-up': folderUp,
   'gamepad-2': gamepad,
   gift,
+  'layout-grid': layoutGrid,
   library,
   lightbulb,
   lock,
   'log-out': logOut,
   mail,
+  megaphone,
   'message-square': messageSquare,
   'messages-square': messagesSquare,
   music,
   newspaper,
+  package: packageBox,
   palette,
   pause,
   pencil,

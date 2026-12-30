@@ -11,7 +11,7 @@ const asked = (server: FakeSite, path: string) => server.hits.filter((h) => h.pa
 test('the spotlight has everything, with studios and clubs', async ({ page }) => {
   await open(page, '/?bgbui=community');
   await expect(page).toHaveTitle('Community - GameBanana');
-  await expect(items(page)).toHaveCount(10);
+  await expect(items(page)).toHaveCount(11);
   await expect(items(page).first()).toContainText('Question 300');
   const groups = view(page).getByRole('region', { name: 'Studios and clubs' });
   await expect(groups.getByRole('link', { name: 'Studio 50 New studio' })).toHaveAttribute('href', `${SITE}/studios/50`);
@@ -118,4 +118,12 @@ test('a reply without a date says nothing about it', async ({ page, server }) =>
   await open(page, '/discussions');
   await expect(items(page).first()).toContainText('Old');
   await expect(items(page).first()).not.toContainText('ago');
+});
+
+test('a jam in the spotlight, which GameBanana does not mark, is not covered', async ({ page, server }) => {
+  await open(page, '/?bgbui=community');
+  await expect(view(page).getByRole('link', { name: /Jam 310/ })).toBeVisible();
+  await expect(view(page).getByRole('button', { name: /Jam 310/ })).toHaveCount(0);
+  await view(page).getByRole('link', { name: /Jam 310/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => server.hits.some((h) => h.path.startsWith('/pictures/Jam-310-'))).toBe(true);
 });

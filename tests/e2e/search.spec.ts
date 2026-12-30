@@ -123,3 +123,11 @@ test('options keep what was typed but not searched for yet', async ({ page }) =>
   await expect(term).toHaveValue('sonic');
   await expect(view(page).getByLabel('Section', { exact: true })).toHaveValue('Sound');
 });
+
+test('a member between other results has their picture', async ({ page, server }) => {
+  server.set('Util/Search/Results', {
+    body: { _aRecords: [{ _idRow: 7, _sModelName: 'Member', _sName: 'Ann', _sProfileUrl: `${SITE}/members/7`, _sInitialVisibility: 'show', _aPreviewContent: { identity: { _sBannerUrl: '', _sIconUrl: `${SITE}/pictures/ann.png` } } }] },
+  });
+  await open(page, '/search?_sSearchString=ann');
+  await expect(view(page).getByRole('article').locator('img')).toHaveAttribute('src', `${SITE}/pictures/ann.png`);
+});

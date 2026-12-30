@@ -48,7 +48,7 @@ const LIST: Section[] = [
   section('Event', 'events', 'Events', 'Event', 'calendar'),
   section('Jam', 'jams', 'Jams', 'Jam', 'zap', community),
   section('Poll', 'polls', 'Polls', 'Poll', 'vote', { ...lines, ...community }),
-  section('Ware', 'wares', 'Wares', 'Ware', 'folder'),
+  section('Ware', 'wares', 'Wares', 'Ware', 'package'),
   section('Wiki', 'wikis', 'Wikis', 'Wiki', 'book-open', { ...lines, ...community }),
   section('Idea', 'ideas', 'Ideas', 'Idea', 'lightbulb', { ...lines, ...community }),
   section('Initiative', 'initiatives', 'Initiatives', 'Initiative', 'target', { ...lines, ...community }),
@@ -59,7 +59,17 @@ const LIST: Section[] = [
   section('Collection', 'collections', 'Collections', 'Collection', 'library'),
 ];
 
-const byModel = new Map(LIST.map((s) => [s.model, s]));
+// Not lists of ours, but their entries turn up in search and in the feed.
+const ELSEWHERE: Section[] = [
+  section('Game', 'games', 'Games', 'Game', 'gamepad-2'),
+  section('Member', 'members', 'Members', 'Member', 'user'),
+  section('Bug', 'bugs', 'Bugs', 'Bug', 'bug'),
+  section('App', 'apps', 'Apps', 'App', 'layout-grid'),
+  section('Generator', 'generators', 'Generators', 'Generator', 'cog'),
+  section('StatusUpdate', 'statusupdates', 'Status updates', 'Status update', 'megaphone'),
+];
+
+const byModel = new Map([...LIST, ...ELSEWHERE].map((s) => [s.model, s]));
 const fromSlug = new Map(LIST.map((s) => [s.slug, s]));
 
 export const bySlug = (slug: string): Section | undefined => fromSlug.get(slug);
