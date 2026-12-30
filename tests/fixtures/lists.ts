@@ -116,7 +116,8 @@ const within = (ids: number[], query: URLSearchParams) =>
     .filter((c) => c._nItemCount || query.get('_bShowEmpty') === 'true')
     .sort((a, b) => (query.get('_sSort') === 'count' ? b._nItemCount - a._nItemCount : a._sName.localeCompare(b._sName)));
 
-const SECTIONS = ['Collection', 'Mod', 'Question', 'Request', 'Sound', 'Tutorial', 'Wip', 'Thread', 'Blog'];
+// As on GameBanana, mods and collections are not in here.
+const SECTIONS = ['Question', 'Request', 'Sound', 'Tutorial', 'Wip', 'Thread', 'Blog'];
 
 export const gamePage = (id: number, more: object = {}): any => ({
   ...game(id),
@@ -129,8 +130,8 @@ export const gamePage = (id: number, more: object = {}): any => ({
   _sWelcomeMessage: 'Welcome to the hedgehog!<script>document.title="broken"</script>',
   _aModInstallers: [{ _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1`, _sIconUrl: '' }],
   _aManagers: [{ _sLevel: 'senior', _aMember: member(7) }],
-  _aSections: SECTIONS.map((model, i) => ({ _sModelName: model, _sPluralTitle: `${model}s`, _nItemCount: (i + 1) * 100, _nCategoryCount: model === 'Mod' ? 2 : 0 })),
-  _aModRootCategories: [category(11), category(10)],
+  _aSections: SECTIONS.map((model, i) => ({ _sModelName: model, _sPluralTitle: `${model}s`, _nItemCount: (i + 1) * 100, _nCategoryCount: 0 })),
+  _aModRootCategories: [category(10), category(11)],
   ...more,
 });
 

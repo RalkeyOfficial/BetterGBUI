@@ -1,7 +1,131 @@
 <script setup lang="ts">
-import type { View } from "../../mode";
-defineProps<{ view: View }>();
+import { computed, ref, shallowRef, watch } from 'vue';
+import { type Category, categoryPath, type GamePage, loadArtwork, loadCategories, loadCategory, loadGame } from '../../api/games';
+import { type View, viewHref } from '../../mode';
+import { sectionOf } from '../../nav/sections';
+import AboutGame from '../browse/AboutGame.vue';
+import Artwork from '../browse/Artwork.vue';
+import Carousel from '../browse/Carousel.vue';
+import CategoryColumn from '../browse/CategoryColumn.vue';
+import Crumbs from '../browse/Crumbs.vue';
+import FeaturedOfGame from '../browse/FeaturedOfGame.vue';
+import GameHead from '../browse/GameHead.vue';
+import GameTabs from '../browse/GameTabs.vue';
+import { gameTabName, isSectionTab } from '../browse/gameTabs';
+import GetStarted from '../browse/GetStarted.vue';
+import Listing from '../browse/Listing.vue';
+import { REPLY_MODELS } from '../browse/replyModels';
+import ReplyList from '../browse/ReplyList.vue';
+import { hasFilters, readQuery } from '../../api/lists';
+import { useAddress } from './router';
+
+type GameViewName = Extract<View, { name: 'game' | 'category' }>;
+const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
-emit("ready");
+
+interface Shown {
+  /** A few categories belong to no game. */
+  game: GamePage | null;
+  tab: string;
+  path: Category[];
+  roots: Category[];
+}
+
+const address = useAddress();
+const shown = shallowRef<Shown | null>(null);
+const artwork = ref('');
+let turn = 0;
+
+async function find(view: GameViewName): Promise<Shown> {
+  const rootsOf = async (game: GamePage, model: string) =>
+    model === 'Mod' ? game.categories : loadCategories(model, { game: game.id }, 'a_to_z', true).catch(() => []);
+  if (view.name === 'game') {
+    const game = await loadGame(view.id);
+    return { game, tab: view.tab, path: [], roots: isSectionTab(view.tab) ? await rootsOf(game, view.tab) : [] };
+  }
+  const { model, id } = view;
+  const category = await loadCategory(`${model}Category/${id}`);
+  const alone = [{ id, name: category.name, count: 0, inside: 0, icon: '' }];
+  if (!category.game) return { game: null, tab: model, path: alone, roots: [] };
+  const game = await loadGame(category.game.id);
+  const roots = await rootsOf(game, model);
+  return { game, tab: model, roots, path: (await categoryPath(model, id, roots).catch(() => null)) ?? alone };
+}
+
+watch(
+  () => props.view as GameViewName,
+  async (view) => {
+    if (view.name !== 'game' && view.name !== 'category') return;
+    const mine = ++turn;
+    try {
+      const found = await find(view);
+      if (mine !== turn) return;
+      if (found.game?.id !== shown.value?.game?.id) {
+        artwork.value = '';
+        if (found.game) loadArtwork(found.game.id).then((src) => mine === turn && (artwork.value = src));
+      }
+      shown.value = found;
+      document.title = [found.path.at(-1)?.name ?? (found.tab === 'Mod' ? '' : gameTabName(found.tab)), found.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
+      if (!isSectionTab(found.tab) && ['start', 'about'].includes(found.tab)) settle();
+    } catch (error) {
+      if (mine === turn) emit('failed', error);
+    }
+  },
+  { immediate: true },
+);
+
+let settled = false;
+function settle() {
+  settled = true;
+  emit('ready');
+}
+// Once there is a game on screen, a list that fails says so in its own place.
+const onListFailed = (error: unknown) => !settled && emit('failed', error);
+
+const last = computed(() => shown.value?.path.at(-1));
+const total = computed(() => {
+  const { game, tab, roots } = shown.value!;
+  return (tab !== 'Mod' && game?.sections.find((s) => s.model === tab)?.count) || roots.reduce((sum, c) => sum + c.count, 0);
+});
+const crumbs = computed(() => {
+  const { game, tab, path } = shown.value!;
+  return [
+    { name: 'Games', href: viewHref({ name: 'games' }) },
+    ...(game ? [{ name: game.name, href: viewHref({ name: 'game', id: game.id, tab: 'Mod' }) }, { name: gameTabName(tab), href: viewHref({ name: 'game', id: game.id, tab }) }] : []),
+    ...path.map((c) => ({ name: c.name, href: viewHref({ name: 'category', model: tab, id: c.id }) })),
+  ];
+});
+const replyModels = computed(() => REPLY_MODELS.filter((m) => m === 'Mod' || shown.value?.game?.sections.some((s) => s.model === m && s.count)));
 </script>
-<template><h1 data-focus tabindex="-1">GameView</h1></template>
+
+<template>
+  <div v-if="shown">
+    <Artwork v-if="artwork" :key="artwork" :src="artwork" tall />
+    <Crumbs :steps="crumbs" />
+    <template v-if="shown.game">
+      <GameHead :key="shown.game.id" :game="shown.game" />
+      <GameTabs :game="shown.game" :tab="shown.tab" />
+    </template>
+    <div v-else class="head"><h1 data-focus tabindex="-1">{{ last?.name }}</h1></div>
+
+    <GetStarted v-if="shown.game && shown.tab === 'start'" :game="shown.game" />
+    <AboutGame v-else-if="shown.game && shown.tab === 'about'" :game="shown.game" />
+    <ReplyList v-else-if="shown.game && shown.tab === 'replies'" :game="shown.game.id" :models="replyModels" @ready="settle" @failed="onListFailed" />
+    <FeaturedOfGame v-else-if="shown.game && shown.tab === 'featured'" :game="shown.game.id" @ready="settle" @failed="onListFailed" />
+    <div v-else :class="{ split: shown.game && shown.roots.length }">
+      <CategoryColumn v-if="shown.game && shown.roots.length" :game="shown.game.id" :model="shown.tab" :path="shown.path" :total="total" />
+      <div class="listed">
+        <Carousel v-if="shown.game && shown.tab === 'Mod' && !last && !hasFilters(readQuery(address))" :game="shown.game.id" :name="shown.game.name" />
+        <Listing
+          :key="`${shown.game?.id} ${shown.tab}`"
+          :model="shown.tab"
+          :game="shown.game?.id"
+          :category="last?.id"
+          :what="last?.name ?? sectionOf(shown.tab).name.toLowerCase()"
+          @ready="settle"
+          @failed="onListFailed"
+        />
+      </div>
+    </div>
+  </div>
+</template>

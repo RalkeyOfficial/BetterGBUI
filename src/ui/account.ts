@@ -15,11 +15,15 @@ export function refreshAccount(): Promise<Account> {
   return loading;
 }
 
-// Back can restore a page from before the visitor logged in or out.
-window.addEventListener('pageshow', (event) => {
-  if (!event.persisted) return;
+/** Asks again, after something changed on the account. */
+export function reloadAccount(): void {
   loading = undefined;
   refreshAccount().catch(() => {});
+}
+
+// Back can restore a page from before the visitor logged in or out.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) reloadAccount();
 });
 
 export function forgetDot(kind: keyof Account['unseen']): void {

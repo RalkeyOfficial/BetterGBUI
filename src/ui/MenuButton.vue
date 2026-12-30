@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
 
@@ -10,17 +10,35 @@ const props = defineProps<{
   dot?: 'new' | 'warning';
   dotLabel?: string;
   align?: 'left' | 'right';
+  /** For a menu inside a page: the panel stays at the button on phones too, and is not cut off by a row that scrolls. */
+  fixed?: boolean;
 }>();
 const emit = defineEmits<{ open: [] }>();
 
 const open = ref(false);
 const root = useTemplateRef('root');
 const button = useTemplateRef('button');
+const panel = useTemplateRef('panel');
 const panelId = useId();
 
 function toggle() {
   open.value = !open.value;
-  if (open.value) emit('open');
+  if (!open.value) return;
+  emit('open');
+  if (props.fixed) nextTick(place);
+}
+
+function place() {
+  if (!panel.value || !button.value) return;
+  const at = button.value.getBoundingClientRect();
+  const width = document.documentElement.clientWidth;
+  panel.value.style.cssText = `position: fixed; right: auto; top: ${at.bottom + 4}px; max-width: ${width - 16}px; max-height: ${window.innerHeight - at.bottom - 16}px`;
+  const wanted = props.align === 'left' ? at.left : at.right - panel.value.offsetWidth;
+  panel.value.style.left = `${Math.max(8, Math.min(wanted, width - panel.value.offsetWidth - 8))}px`;
+}
+
+function onScroll() {
+  if (props.fixed) close();
 }
 
 function close() {
@@ -47,8 +65,14 @@ function onPointerDown(event: PointerEvent) {
   if (root.value && !event.composedPath().includes(root.value)) close();
 }
 
-onMounted(() => document.addEventListener('pointerdown', onPointerDown, true));
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown, true));
+onMounted(() => {
+  document.addEventListener('pointerdown', onPointerDown, true);
+  window.addEventListener('scroll', onScroll, { passive: true });
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onPointerDown, true);
+  window.removeEventListener('scroll', onScroll);
+});
 </script>
 
 <template>
@@ -72,7 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
       <span v-if="dot" class="dot" :class="dot" />
     </button>
     <!-- Focusable, so Escape still works after a click on plain text in the panel. -->
-    <div v-if="open" :id="panelId" class="panel" :class="align" role="group" :aria-label="label" tabindex="-1" @click="onPanelClick">
+    <div v-if="open" :id="panelId" ref="panel" class="panel" :class="align" role="group" :aria-label="label" tabindex="-1" @click="onPanelClick">
       <slot />
     </div>
   </div>

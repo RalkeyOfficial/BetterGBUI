@@ -75,14 +75,14 @@ const list = useList(
   },
 );
 
-watch(
-  list.state,
-  (state) => {
-    if (state === 'loading') return;
-    if (state === 'failed' && !list.items.value.length) emit('failed', list.error.value);
-    else emit('ready');
-  },
-);
+// Only the first answer decides whether there is a page at all. Later the list itself says that it failed.
+let settled = false;
+watch(list.state, (state) => {
+  if (state === 'loading' || settled) return;
+  settled = true;
+  if (state === 'failed') emit('failed', list.error.value);
+  else emit('ready');
+});
 
 watch(
   () => props.model,
