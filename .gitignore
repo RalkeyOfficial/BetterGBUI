@@ -5,3 +5,6 @@ node_modules/
 .output/
 .wxt/
 test-results/
+
+# Your own browser choice for `npm run dev`
+web-ext.config.ts

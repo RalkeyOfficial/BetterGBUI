@@ -38,6 +38,18 @@ After a new build, reload the extension on the same page and then reload GameBan
 
 ## Development
 
+`npm run dev` opens your default browser on GameBanana with the extension loaded, and updates it when you change the code. `npm run dev:firefox` does the same in Firefox. If your default browser does not fit, WXT looks for one that does.
+
+This browser has its own profile, so you have to log in on GameBanana once. The login stays in `.wxt/`, which git ignores. To choose another browser, make a `web-ext.config.ts`:
+
+```ts
+import { defineWebExtConfig } from 'wxt';
+
+export default defineWebExtConfig({ binaries: { chrome: '/usr/bin/brave' } });
+```
+
+The checks:
+
 ```bash
 npm run check         # types
 npm test              # unit tests
