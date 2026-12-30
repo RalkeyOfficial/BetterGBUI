@@ -49,6 +49,13 @@ async function inspect(browser, path) {
     await page.waitForTimeout(5000);
     await page.evaluate(tidy);
 
+    // Comments and other lists only load once they are scrolled into view.
+    for (let y = 0; y < MAX_SCREENS * viewport.height; y += viewport.height) {
+      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+      await page.waitForTimeout(150);
+    }
+    await page.waitForTimeout(2500);
+
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     const screens = Math.min(MAX_SCREENS, Math.ceil(height / viewport.height));
     for (let i = 0; i < screens; i++) {
