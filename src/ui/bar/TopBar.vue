@@ -3,8 +3,11 @@ import { computed } from 'vue';
 import { gb } from '../../origin';
 import { account, refreshAccount } from '../account';
 import Icon from '../Icon.vue';
+import AvatarMenu from './AvatarMenu.vue';
+import BellMenu from './BellMenu.vue';
 import BrowseMenu from './BrowseMenu.vue';
 import GamesMenu from './GamesMenu.vue';
+import MessagesMenu from './MessagesMenu.vue';
 import SearchBox from './SearchBox.vue';
 
 const topGames = computed(() => (account.value?.loggedIn ? account.value.games : account.value?.trending ?? []).slice(0, 5));
@@ -26,9 +29,14 @@ refreshAccount().catch(() => {});
           </a>
         </nav>
         <GamesMenu :account="account" />
-        <a v-if="account.loggedIn" class="upload" :href="gb('/add')" aria-label="Upload">
-          <Icon name="upload" /><span class="label">Upload</span>
-        </a>
+        <template v-if="account.loggedIn">
+          <a class="upload" :href="gb('/add')" aria-label="Upload">
+            <Icon name="upload" /><span class="label">Upload</span>
+          </a>
+          <BellMenu :account="account" />
+          <MessagesMenu :account="account" />
+          <AvatarMenu :account="account" />
+        </template>
         <template v-else>
           <a class="text-link" :href="gb('/members/account/login')">Log in</a>
           <a class="text-link" :href="gb('/members/account/signup')">Sign up</a>

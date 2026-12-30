@@ -38,5 +38,6 @@ export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {
   const headers = { 'content-type': 'application/json' };
-  await request(path, { method: 'PATCH', headers, body: JSON.stringify(body) }, 10_000);
+  // Keepalive, because the click that causes it may also leave the page.
+  await request(path, { method: 'PATCH', headers, body: JSON.stringify(body), keepalive: true }, 10_000);
 }

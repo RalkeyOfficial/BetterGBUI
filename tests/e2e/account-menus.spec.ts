@@ -1,0 +1,213 @@
+import type { Page } from '@playwright/test';
+import { asGuest, expect, fixture, SITE, test } from './extension';
+
+const bar = (page: Page) => page.locator('bgbui-bar');
+const button = (page: Page, name: string | RegExp) => bar(page).getByRole('button', { name });
+const link = (page: Page, name: string | RegExp) => bar(page).getByRole('link', { name });
+const own = (path: string) => `${SITE}${path}/1000001`;
+
+test('the bell lists notifications', async ({ page }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  const list = bar(page).getByRole('list', { name: 'Latest notifications' }).getByRole('listitem');
+  await expect(list).toHaveCount(2);
+  await expect(list.first()).toContainText('Chao Garden Pack');
+  await expect(list.first()).toContainText('Robin commented');
+  await expect(list.first()).toContainText('New');
+  await expect(list.last()).not.toContainText('New');
+  await expect(list.first().getByRole('link')).toHaveAttribute('href', 'https://gamebanana.com/mods/501');
+  await expect(link(page, 'Reminders')).toHaveAttribute('href', own('/members/reminders'));
+  await expect(link(page, 'Activity feed')).toHaveAttribute('href', `${SITE}/activity`);
+});
+
+test('notifications are marked as seen only when asked', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await expect(button(page, 'Mark all as seen')).toBeVisible();
+  expect(server.hits.filter((h) => h.method !== 'GET')).toEqual([]);
+  await button(page, 'Mark "Chao Garden Pack" as seen').click();
+  await expect(button(page, 'Mark all as seen')).toHaveCount(0);
+  const [hit] = server.hits.filter((h) => h.method !== 'GET');
+  expect(hit).toMatchObject({ method: 'PATCH', path: 'Member/PersonalNotifications/MarkAsSeen' });
+  expect(JSON.parse(hit!.body)).toEqual({ _aRowIds: [9001, 9002] });
+});
+
+test('all notifications can be marked as seen', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await button(page, 'Mark all as seen').click();
+  await expect.poll(() => server.count('Member/PersonalNotifications/MarkAllAsSeen', 'PATCH')).toBe(1);
+  await expect(button(page, /^Mark/)).toHaveCount(0);
+});
+
+test('names are shown as text', async ({ page, server }) => {
+  const evil = '<img src=x onerror="document.documentElement.dataset.hacked=1">';
+  const body = fixture('Member/PersonalNotifications');
+  body._aRecords[0]._aFocus._sName = evil;
+  body._aRecords[0]._aNotifications[0]._sSentence = `${evil}Robin commented`;
+  server.set('Member/PersonalNotifications', { body });
+  const config = fixture('Member/UiConfig');
+  config._aSubscribedGames[2]._sName = evil;
+  server.set('Member/UiConfig', { body: config });
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await expect(bar(page).getByText(evil)).toBeVisible();
+  await expect(bar(page).getByText('Robin commented')).toBeVisible();
+  await button(page, 'My games').click();
+  await expect(bar(page).getByText(evil)).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page.locator('html')).not.toHaveAttribute('data-hacked');
+});
+
+test('using the activity feed marks it as seen', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  expect(server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(0);
+  await link(page, 'Activity feed').click();
+  await expect(page).toHaveURL(`${SITE}/activity`);
+  expect(server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(1);
+});
+
+test('nothing new means nothing to mark', async ({ page, server }) => {
+  server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aNavigator: {} } });
+  await page.goto('/mods/123');
+  await button(page, 'Messages').click();
+  await expect(link(page, 'Legacy PMs')).toBeVisible();
+  await button(page, 'Notifications').click();
+  await link(page, 'Activity feed').click();
+  await expect(page).toHaveURL(`${SITE}/activity`);
+  expect(server.hits.filter((h) => h.method !== 'GET')).toEqual([]);
+});
+
+test('opening messages marks them as seen', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Messages, new').click();
+  await expect.poll(() => server.count('Member/Navigator/MarkAsSeen', 'PATCH')).toBe(1);
+  expect(JSON.parse(server.hits.find((h) => h.method === 'PATCH')!.body)).toEqual({ _sPane: 'Messages' });
+  await expect(button(page, 'Messages, new')).toHaveCount(0);
+  await expect(link(page, 'Profile messages')).toHaveAttribute('href', own('/members/messages'));
+  await expect(link(page, 'Posts')).toHaveAttribute('href', own('/members/submissions/posts'));
+  await expect(link(page, 'Legacy PMs')).toHaveAttribute('href', `${SITE}/pms`);
+});
+
+test('a conversation opens where it can be read and answered', async ({ page }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Messages, new').click();
+  await button(page, /About your mod/).click();
+  await expect(page.locator('#SecondaryNav')).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/mods/123`);
+});
+
+test('conversations of an unknown shape do not break the menu', async ({ page, server }) => {
+  server.set('DirectMessages', { body: { _aRecords: [{ odd: true }] } });
+  await page.goto('/mods/123');
+  await button(page, 'Messages, new').click();
+  await expect(link(page, 'Legacy PMs')).toBeVisible();
+  await expect(button(page, 'New message')).toBeVisible();
+});
+
+test('the avatar menu has everything in order', async ({ page }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Your account, 1 withheld submission').click();
+  const panel = bar(page).getByRole('group', { name: 'Your account' });
+  await expect(link(page, /^Sam/)).toHaveAttribute('href', own('/members/stats/points'));
+  await expect(link(page, /^Sam/)).toContainText('1,234 points');
+  await expect(panel.locator('a, button')).toHaveText([
+    'Sam1,234 points',
+    'Your profile',
+    'My uploads',
+    'My activity',
+    'People',
+    'Account status1',
+    'Settings',
+    'View original page',
+    'Log out',
+  ]);
+  await expect(link(page, 'Your profile')).toHaveAttribute('href', own('/members'));
+  await expect(link(page, 'My uploads')).toHaveAttribute('href', `${SITE}/?bgbui=uploads`);
+  await expect(link(page, 'Settings')).toHaveAttribute('href', `${SITE}/?bgbui=settings`);
+  await expect(link(page, 'Log out')).toHaveAttribute('href', `${SITE}/members/account/logout`);
+});
+
+test('nothing withheld means no warning', async ({ page, server }) => {
+  server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 0 } });
+  await page.goto('/mods/123');
+  await button(page, /^Your account$/).click();
+  await expect(link(page, 'Account status')).toHaveText('Account status');
+});
+
+test('staff tools are only for staff', async ({ page, server }) => {
+  server.set('Member/Navigator/Manage', { body: { _aGames: [] } });
+  await page.goto('/mods/123');
+  await button(page, /^Your account/).click();
+  await button(page, 'Staff tools').click();
+  await expect(page.locator('#SecondaryNav')).toBeVisible();
+});
+
+test('a member\'s own shortcuts are links', async ({ page, server }) => {
+  const body = { ...fixture('Member/Navigator/Personal'), _sShortcuts: '<a href="/mods/9">My best mod</a><script>1</script>' };
+  server.set('Member/Navigator/Personal', { body });
+  await page.goto('/mods/123');
+  await button(page, /^Your account/).click();
+  const shortcuts = bar(page).getByRole('list', { name: 'Your shortcuts' });
+  await expect(shortcuts.getByRole('link', { name: 'My best mod' })).toHaveAttribute('href', `${SITE}/mods/9`);
+});
+
+test('view original page shows the same page', async ({ page }) => {
+  await page.goto('/mods/123');
+  await button(page, /^Your account/).click();
+  await button(page, 'View original page').click();
+  await expect(page.locator('#PrimaryNav')).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/mods/123`);
+});
+
+test('view original page on our Settings shows Control Center', async ({ page }) => {
+  await page.goto('/?bgbui=settings', { waitUntil: 'commit' });
+  await button(page, /^Your account/).click();
+  await button(page, 'View original page').click();
+  await expect(page.locator('#PrimaryNav')).toBeVisible();
+  await expect(page).toHaveURL(own('/members/settings'));
+});
+
+test('guests can view the original page too', async ({ page, server }) => {
+  asGuest(server);
+  await page.goto('/mods/123');
+  await expect(link(page, 'Log in')).toBeVisible();
+  await expect(button(page, /^(Notifications|Messages|Your account)/)).toHaveCount(0);
+  await button(page, 'Browse').click();
+  await button(page, 'View original page').click();
+  await expect(page.locator('#PrimaryNav')).toBeVisible();
+});
+
+test('logging out forgets the account', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, /^Your account/).click();
+  asGuest(server);
+  await link(page, 'Log out').click();
+  await expect(page).toHaveURL(`${SITE}/members/account/logout`);
+  await expect(link(page, 'Log in')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('bgbui:account'))).not.toContain('1000001');
+  expect(await page.evaluate(() => sessionStorage.getItem('bgbui:withheld'))).toBeNull();
+});
+
+test('one failing menu does not break the bar', async ({ page, server }) => {
+  server.set('Member/PersonalNotifications', { status: 500 });
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await expect(bar(page).getByText('Notifications could not be loaded.')).toBeVisible();
+  await expect(link(page, 'Reminders')).toBeVisible();
+  await button(page, /^Your account/).click();
+  await expect(link(page, 'Settings')).toBeVisible();
+  await button(page, 'Notifications, new').click();
+  await button(page, "Open GameBanana's own page").click();
+  await expect(page.locator('#SecondaryNav')).toBeVisible();
+});
+
+test('the whole bar fits at 360 pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto('/mods/123');
+  const last = button(page, /^Your account/);
+  const box = (await last.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  expect(box.y).toBeLessThan(20);
+});

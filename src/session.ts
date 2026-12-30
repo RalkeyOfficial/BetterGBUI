@@ -20,6 +20,7 @@ export interface Account {
 
 const ACCOUNT = 'bgbui:account';
 const WITHHELD = 'bgbui:withheld';
+const STAFF = 'bgbui:staff';
 const FIVE_MINUTES = 300_000;
 
 function read<T>(key: string): T | null {
@@ -72,9 +73,11 @@ export const cachedAccount = (): Account | null => read<Account>(ACCOUNT);
 export async function loadAccount(path: string): Promise<Account> {
   const account = toAccount(await apiGet<UiConfig>(`Member/UiConfig?_sUrl=${encodeURIComponent(path)}`));
   if (!account.loggedIn) clearAccount();
-  write(ACCOUNT, account);
+  rememberAccount(account);
   return account;
 }
+
+export const rememberAccount = (account: Account): void => write(ACCOUNT, account);
 
 export async function withheldCount(): Promise<number> {
   const cached = read<{ count: number; at: number }>(WITHHELD);
@@ -85,10 +88,22 @@ export async function withheldCount(): Promise<number> {
   return count;
 }
 
+/** GameBanana refuses these two menus to everyone who is not staff. Asked once per tab. */
+export async function isStaff(): Promise<boolean> {
+  const cached = read<boolean>(STAFF);
+  if (cached !== null) return cached;
+  const allowed = (menu: string) => apiGet(`Member/Navigator/${menu}`).then(
+    () => true,
+    () => false,
+  );
+  const staff = (await Promise.all([allowed('Manage'), allowed('Admin')])).includes(true);
+  write(STAFF, staff);
+  return staff;
+}
+
 export function clearAccount(): void {
   try {
-    sessionStorage.removeItem(ACCOUNT);
-    sessionStorage.removeItem(WITHHELD);
+    for (const key of [ACCOUNT, WITHHELD, STAFF]) sessionStorage.removeItem(key);
   } catch {
     // Nothing was stored then.
   }
