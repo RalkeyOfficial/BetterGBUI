@@ -1,0 +1,49 @@
+{
+  "_aMetadata": {
+    "_nRecordCount": 2,
+    "_nPerpage": 15,
+    "_bIsComplete": true
+  },
+  "_aRecords": [
+    {
+      "_aFocus": {
+        "_sName": "Chao Garden Pack",
+        "_sProfileUrl": "https://gamebanana.com/mods/501",
+        "_sModelName": "Mod",
+        "_sInitialVisibility": "show"
+      },
+      "_bIsSeen": false,
+      "_aRowIds": [
+        9001,
+        9002
+      ],
+      "_aNotifications": [
+        {
+          "_sType": "Comment",
+          "_sSentence": "<a href=\"/members/1000002\">Robin</a> commented",
+          "_tsDate": 1798600000
+        }
+      ]
+    },
+    {
+      "_aFocus": {
+        "_sName": "Robin",
+        "_sProfileUrl": "https://gamebanana.com/members/1000002",
+        "_sModelName": "Member",
+        "_sInitialVisibility": "show",
+        "_sAvatarUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"gray\"/></svg>"
+      },
+      "_bIsSeen": true,
+      "_aRowIds": [
+        9003
+      ],
+      "_aNotifications": [
+        {
+          "_sType": "Subscription",
+          "_sSentence": "subscribed to you",
+          "_tsDate": 1798500000
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "_aTrendingGames": [
+    {
+      "_idRow": 11,
+      "_sName": "Genshin Impact",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"seagreen\"/></svg>",
+      "_sAbbreviation": "GI",
+      "_sProfileUrl": "https://gamebanana.com/games/11"
+    },
+    {
+      "_idRow": 12,
+      "_sName": "Minecraft",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"purple\"/></svg>",
+      "_sAbbreviation": "MC",
+      "_sProfileUrl": "https://gamebanana.com/games/12"
+    }
+  ],
+  "_aLatestSystemUpdate": {
+    "_idRow": 22392,
+    "_sVersion": "2.2392",
+    "_sName": "A better version history",
+    "_sProfileUrl": "https://gamebanana.com/blogs/22392",
+    "_tsDateAdded": 1793155135
+  },
+  "_bIsLoggedIn": true,
+  "_idMemberRow": 1000001,
+  "_sAvatarUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"steelblue\"/></svg>",
+  "_aSubscribedGames": [
+    {
+      "_idRow": 1,
+      "_sName": "Sonic Frontiers",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"orange\"/></svg>",
+      "_sAbbreviation": "SF",
+      "_sProfileUrl": "https://gamebanana.com/games/1"
+    },
+    {
+      "_idRow": 2,
+      "_sName": "Half-Life 2",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"crimson\"/></svg>",
+      "_sAbbreviation": "HL2",
+      "_sProfileUrl": "https://gamebanana.com/games/2"
+    },
+    {
+      "_idRow": 3,
+      "_sName": "Celeste",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"slateblue\"/></svg>",
+      "_sAbbreviation": "CEL",
+      "_sProfileUrl": "https://gamebanana.com/games/3"
+    },
+    {
+      "_idRow": 4,
+      "_sName": "Portal 2",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"seagreen\"/></svg>",
+      "_sAbbreviation": "P2",
+      "_sProfileUrl": "https://gamebanana.com/games/4"
+    },
+    {
+      "_idRow": 5,
+      "_sName": "Super Smash Bros. Ultimate",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"purple\"/></svg>",
+      "_sAbbreviation": "SSBU",
+      "_sProfileUrl": "https://gamebanana.com/games/5"
+    },
+    {
+      "_idRow": 6,
+      "_sName": "Friday Night Funkin'",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"olive\"/></svg>",
+      "_sAbbreviation": "FNF",
+      "_sProfileUrl": "https://gamebanana.com/games/6"
+    },
+    {
+      "_idRow": 7,
+      "_sName": "Left 4 Dead 2",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"teal\"/></svg>",
+      "_sAbbreviation": "L4D2",
+      "_sProfileUrl": "https://gamebanana.com/games/7"
+    }
+  ],
+  "_aNavOptions": {
+    "_aSubscribedGameRowIdsOrdering": [
+      3,
+      1,
+      2
+    ]
+  },
+  "_aPointDetails": {
+    "_nPoints": 1234
+  },
+  "_aNavigator": {
+    "_bHasUnseenNotifications": true,
+    "_bHasUnseenActivities": true,
+    "_bHasUnseenDms": true
+  },
+  "_aEnabledUnlocks": []
+}

@@ -1,0 +1,29 @@
+{
+  "_aTrendingGames": [
+    {
+      "_idRow": 11,
+      "_sName": "Genshin Impact",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"seagreen\"/></svg>",
+      "_sAbbreviation": "GI",
+      "_sProfileUrl": "https://gamebanana.com/games/11"
+    },
+    {
+      "_idRow": 12,
+      "_sName": "Minecraft",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"purple\"/></svg>",
+      "_sAbbreviation": "MC",
+      "_sProfileUrl": "https://gamebanana.com/games/12"
+    }
+  ],
+  "_aLatestSystemUpdate": {
+    "_idRow": 22392,
+    "_sVersion": "2.2392",
+    "_sName": "A better version history",
+    "_sProfileUrl": "https://gamebanana.com/blogs/22392",
+    "_tsDateAdded": 1793155135
+  },
+  "_bIsLoggedIn": false,
+  "_aNavOptions": {
+    "_aSubscribedGameRowIdsOrdering": []
+  }
+}

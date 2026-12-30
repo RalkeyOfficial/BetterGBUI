@@ -7,8 +7,8 @@ Everything in GameBanana's top bar, account icons, hamburger menu and footer, re
 | GameBanana | Path | New place |
 | --- | --- | --- |
 | Logo | `/` | Logo |
-| Followed games, each with a list of its sections | `/games/{game}` and the section links from `Game/{game}/NonEmptySections` | Game icons, and My games where each game can be opened to show its sections |
-| Order of subscribed games | `/members/settings/subbedgameorder/{id}` | My games |
+| Followed games, each with its own links | `/games/{game}`, `/add?gameid={game}`, `/games/cattree/{game}`, and one `/{section}/games/{game}` for each entry of `Game/{game}/NonEmptySections` | Game icons, and My games where each game can be opened to show its sections |
+| Order of subscribed games, Manage subscriptions, All games | `/members/settings/subbedgameorder/{id}`, `/members/network/subscriptions/{id}?selectedTab=3`, `/games` | My games |
 | Search | `/search?_sSearchString=` | Search |
 | Version | `/blogs/{latest}` | All pages, "What's new" |
 | Points | `/members/logs/pointslog/{id}` | Avatar menu header |
@@ -18,15 +18,15 @@ Everything in GameBanana's top bar, account icons, hamburger menu and footer, re
 
 | GameBanana | Links | New place |
 | --- | --- | --- |
-| Notifications | Each notification | Bell |
+| Notifications | Each notification, and marking one or all of them as seen | Bell |
 | Personal | Profile, Identity, Unlocks, Apps, Control Center, Subscriptions, Subscribers, Logout | Avatar menu, Settings, My activity, People |
 | Personal: own shortcuts | Links the member made themselves, an unlockable extra | Avatar menu, "Your shortcuts" |
 | Buddies | `/members/network/buddies/{id}`, and open requests at `?selectedTab=1` | People, with the number of open requests |
-| Submissions | One link per type with a count, Sublog, Collections, Contributions, Bitpit, Stamps, GM Apps | My uploads. GM Apps is under Account status |
+| Submissions | One link per type with a count, Sublog, Collections, Contributions, Bitpit, Stamps (each at `/members/submissions/{name}/{id}`), GM Apps | My uploads. GM Apps is under Account status |
 | Activity | `/activity` | Bell, "Activity feed" |
 | Reminders | `/members/reminders/{id}` | Bell |
 | Medals | `/members/stats/medals/{id}`, `/members/stats/medalprogress/{id}`, medal library wiki | My activity. The library is in All pages |
-| Messages | Conversations, `/members/messages/{id}`, `/members/submissions/posts/{id}`, `/pms` | Messages |
+| Messages | Conversations, `/members/messages/{id}`, `/members/submissions/posts/{id}`, `/pms` | Messages. Conversations can only be read, answered and started inside this menu, so ours opens the original page for them |
 | Stats | `/members/stats/overview/{id}`, `/members/logs/pointslog/{id}`, `/members/public/logs/points` | My activity. The public log is in All pages |
 | Installers | About 70 mod managers, and the Installers Wiki | All pages, "Mod managers" |
 | NavOptions | `/members/settings/navoptions/{id}` | Settings, Site appearance |
@@ -66,20 +66,21 @@ All paths are under `https://gamebanana.com/apiv13/` and use the visitor's own l
 | Request | What we use from it |
 | --- | --- |
 | `Member/UiConfig?_sUrl={path}` | `_bIsLoggedIn`, `_idMemberRow`, `_sAvatarUrl`, `_aSubscribedGames`, `_aTrendingGames`, `_aNavOptions._aSubscribedGameRowIdsOrdering`, `_aPointDetails._nPoints`, `_aLatestSystemUpdate`, `_aNavigator` (`_bHasUnseenNotifications`, `_bHasUnseenActivities`, and `_bHasUnseenDms` when there are new messages) |
-| `Member/PersonalNotifications` | `_aRecords[]` with `_aFocus` (name, link, picture), `_bIsSeen` and `_aNotifications[]` |
-| `DirectMessages` | `_aRecords[]`. The test account had none, so the shape of a conversation is unknown |
+| `Member/PersonalNotifications` | `_aRecords[]` with `_aFocus` (name, link, picture), `_bIsSeen`, `_aRowIds` and `_aNotifications[]` with `_sSentence` (HTML) and `_tsDate` |
+| `DirectMessages` | `_aRecords[]` with `_idRow`, `_sSubject`, `_bIsSeen`, `_tsLastReply` and `_aParticipants[]` (`_sName`, `_sAvatarUrl`). Read from GameBanana's script, because the test account had none |
 | `Member/Reminders/Summary` | `_nWithheldSubmissions` |
-| `Member/BuddyOverview` | Buddies and open requests |
-| `Member/Navigator/Personal` | Username, profile link and avatar |
-| `Member/Navigator/Submissions` | `_aSubmissionLinks` by type with `_sPluralTitle`, `_sUrl`, `_nSubmissionCount`, and `_nCollectionsCount` |
+| `Member/BuddyOverview` | `_aMetadata._nTotalBuddyCount` and `_aMetadata._nPendingRequestsCount` |
+| `Member/Navigator/Personal` | `_sUsername`, `_sProfileUrl`, and `_sShortcuts` (HTML) for members who have that extra |
+| `Member/Navigator/Submissions` | `_aSubmissionLinks` by type with `_sPluralTitle`, `_sUrl`, `_nSubmissionCount`, the same fields in `_aSubcontentSubmissionLinks` and `_aCategorySubmissionLinks`, and `_nCollectionsCount` |
 | `Member/Navigator/Installers` | `_aModManagers` with `_sInstallerName`, `_sInstallerUrl`, `_sIconUrl`, `_aGameRowIds` |
 | `Member/Navigator/Manage`, `Member/Navigator/Admin` | `_sErrorCode` for normal members |
 | `Member/{id}/SettingsPortal` | `_aCategories` by group name, each a list with `_sTitle`, `_sDescription`, `_sUrl`, and sometimes `_nCount` |
-| `Game/{game}/NonEmptySections` | A game's sections |
+| `Game/{game}/NonEmptySections` | A list of model names, such as `Mod` and `Tutorial`. Their titles and paths are in GameBanana's `common.js` |
 | `Util/Search/Suggestions?_sSearchString=` | Up to ten words or phrases |
 
-Marking as seen, sent by GameBanana's own script the first time the mouse enters the icon:
+Marking as seen. The first two are sent by GameBanana's own script the first time the mouse enters the icon, the last two when their button is clicked:
 
 - Messages: `PATCH Member/Navigator/MarkAsSeen` with `_sPane: "Messages"`.
 - Activity: `PATCH Member/Activity/MarkAsSeen`.
-- Notifications: no such request was found in the main script, and reading the list did not clear the marker.
+- One notification: `PATCH Member/PersonalNotifications/MarkAsSeen` with its `_aRowIds`.
+- All notifications: `PATCH Member/PersonalNotifications/MarkAllAsSeen`.

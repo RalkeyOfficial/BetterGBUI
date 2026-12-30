@@ -1,0 +1,24 @@
+{
+  "_aMetadata": {
+    "_nRecordCount": 1,
+    "_nPerpage": 15,
+    "_bIsComplete": true
+  },
+  "_aRecords": [
+    {
+      "_idRow": 71,
+      "_sSubject": "About your mod",
+      "_bIsSeen": false,
+      "_bIsPinned": false,
+      "_nReplyCount": 2,
+      "_tsLastReply": 1798600000,
+      "_aParticipants": [
+        {
+          "_idRow": 1000002,
+          "_sName": "Robin",
+          "_sAvatarUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"gray\"/></svg>"
+        }
+      ]
+    }
+  ]
+}

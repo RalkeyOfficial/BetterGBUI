@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import guest from '../fixtures/api/Member/UiConfig.guest.json';
+import member from '../fixtures/api/Member/UiConfig.json';
+import { cachedAccount, clearAccount, loadAccount, withheldCount } from '../../src/session';
+import { json, stubFetch } from './fetch';
+
+beforeEach(() => sessionStorage.clear());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test('a member\'s account is read and kept in the tab', async () => {
+  const fetch = stubFetch({ 'Member/UiConfig': json(member) });
+  expect(cachedAccount()).toBeNull();
+  const account = await loadAccount('/mods/1?a=b');
+  expect(fetch.mock.calls[0]![0]).toMatch(/_sUrl=%2Fmods%2F1%3Fa%3Db$/);
+  expect(account).toMatchObject({
+    loggedIn: true,
+    id: 1000001,
+    points: 1234,
+    version: { name: '2.2392', url: 'https://gamebanana.com/blogs/22392' },
+    unseen: { notifications: true, activity: true, messages: true },
+  });
+  expect(cachedAccount()).toEqual(account);
+});
+
+test('games follow the member\'s own order, new ones last', async () => {
+  stubFetch({ 'Member/UiConfig': json(member) });
+  expect((await loadAccount('/')).games.map((g) => g.id)).toEqual([3, 1, 2, 4, 5, 6, 7]);
+});
+
+test('missing optional fields become empty', async () => {
+  stubFetch({ 'Member/UiConfig': json({ _bIsLoggedIn: true, _idMemberRow: 5 }) });
+  expect(await loadAccount('/')).toEqual({
+    loggedIn: true,
+    id: 5,
+    avatar: null,
+    points: 0,
+    games: [],
+    trending: [],
+    version: null,
+    unseen: { notifications: false, activity: false, messages: false },
+  });
+});
+
+test('an answer without a login state is not trusted', async () => {
+  stubFetch({ 'Member/UiConfig': json({ something: 'else' }) });
+  await expect(loadAccount('/')).rejects.toMatchObject({ kind: 'shape' });
+});
+
+test('a guest answer replaces a cached member', async () => {
+  stubFetch({ 'Member/UiConfig': json(member) });
+  await loadAccount('/');
+  stubFetch({ 'Member/UiConfig': json(guest) });
+  await loadAccount('/');
+  expect(cachedAccount()).toMatchObject({ loggedIn: false, id: null, games: [] });
+  expect(cachedAccount()!.trending).toHaveLength(2);
+});
+
+test('the withheld count is fetched once in five minutes', async () => {
+  vi.useFakeTimers();
+  const fetch = stubFetch({ 'Member/Reminders/Summary': json({ _nWithheldSubmissions: 1 }) });
+  expect(await withheldCount()).toBe(1);
+  expect(await withheldCount()).toBe(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(300_001);
+  await withheldCount();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('logging out clears the account but not the choice for the original', async () => {
+  stubFetch({ 'Member/UiConfig': json(member), 'Member/Reminders/Summary': json({ _nWithheldSubmissions: 1 }) });
+  await loadAccount('/');
+  await withheldCount();
+  sessionStorage.setItem('bgbui:original', '1');
+  clearAccount();
+  expect(Object.keys(sessionStorage)).toEqual(['bgbui:original']);
+});
+
+test('damaged cache is ignored', () => {
+  sessionStorage.setItem('bgbui:account', '{broken');
+  expect(cachedAccount()).toBeNull();
+});

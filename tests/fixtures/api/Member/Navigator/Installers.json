@@ -1,0 +1,21 @@
+{
+  "_aModManagers": {
+    "HedgeModManager": {
+      "_idToolRow": 6641,
+      "_sInstallerName": "HedgeModManager",
+      "_sInstallerUrl": "https://gamebanana.com/tools/6641",
+      "_sIconUrl": "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"navy\"/></svg>",
+      "_aGameRowIds": [
+        1
+      ]
+    },
+    "Modboy": {
+      "_idToolRow": 6321,
+      "_sInstallerName": "Modboy",
+      "_sInstallerUrl": "https://gamebanana.com/tools/6321",
+      "_aGameRowIds": [
+        2
+      ]
+    }
+  }
+}

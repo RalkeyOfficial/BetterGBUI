@@ -1,0 +1,42 @@
+import { gb } from '../origin';
+
+export class ApiError extends Error {
+  constructor(
+    readonly kind: 'http' | 'timeout' | 'shape' | 'network',
+    readonly status?: number,
+  ) {
+    super(`GameBanana's data feed failed: ${kind}${status ? ` ${status}` : ''}`);
+  }
+}
+
+async function request(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(gb(`/apiv13/${path}`), {
+      ...init,
+      credentials: 'include',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
+  }
+  if (!response.ok) throw new ApiError('http', response.status);
+  return response;
+}
+
+export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
+  const response = await request(path, {}, timeoutMs);
+  let body: any;
+  try {
+    body = await response.json();
+  } catch (error) {
+    throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'shape');
+  }
+  if (body?._sErrorCode) throw new ApiError('http', response.status);
+  return body;
+}
+
+export async function apiPatch(path: string, body: object = {}): Promise<void> {
+  const headers = { 'content-type': 'application/json' };
+  await request(path, { method: 'PATCH', headers, body: JSON.stringify(body) }, 10_000);
+}

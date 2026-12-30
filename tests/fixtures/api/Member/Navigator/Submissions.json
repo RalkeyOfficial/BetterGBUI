@@ -1,0 +1,19 @@
+{
+  "_nCollectionsCount": 3,
+  "_aSubmissionLinks": {
+    "Mod": {
+      "_sPluralTitle": "Mods",
+      "_sUrl": "https://gamebanana.com/members/submissions/mods/1000001",
+      "_sIconClasses": "SubmissionTypeSmall Mod",
+      "_nSubmissionCount": 12
+    },
+    "Tool": {
+      "_sPluralTitle": "Tools",
+      "_sUrl": "https://gamebanana.com/members/submissions/tools/1000001",
+      "_sIconClasses": "SubmissionTypeSmall Tool",
+      "_nSubmissionCount": 1
+    }
+  },
+  "_aSubcontentSubmissionLinks": [],
+  "_aCategorySubmissionLinks": []
+}

@@ -1,0 +1,358 @@
+{
+  "_aCategories": {
+    "Personal": [
+      {
+        "_sTitle": "Identity",
+        "_sDescription": "Name, avatar, email & more",
+        "_sUrl": "/members/settings/identity/1000001"
+      },
+      {
+        "_sTitle": "Ripe",
+        "_sDescription": "Personal & gift subscriptions",
+        "_sUrl": "/members/settings/ripe/1000001"
+      },
+      {
+        "_sTitle": "Content Filtering",
+        "_sDescription": "Sensitive content behaviors",
+        "_sUrl": "/members/settings/contentfiltering/1000001"
+      },
+      {
+        "_sTitle": "Translation",
+        "_sDescription": "Language submissions are translated into",
+        "_sUrl": "/members/cc/translation/1000001"
+      },
+      {
+        "_sTitle": "Reminders",
+        "_sDescription": "Things requiring attention",
+        "_sUrl": "/members/reminders/1000001"
+      },
+      {
+        "_sTitle": "Subscriptions",
+        "_sDescription": "Subscriptions held",
+        "_sUrl": "/members/network/subscriptions/1000001"
+      },
+      {
+        "_sTitle": "Exchange",
+        "_sDescription": "Purchased, for sale & sold game keys",
+        "_sUrl": "/members/cc/exchange/1000001"
+      },
+      {
+        "_sTitle": "Apps",
+        "_sDescription": "Installed apps",
+        "_sUrl": "/members/apps/1000001"
+      }
+    ],
+    "Security & Privacy": [
+      {
+        "_sTitle": "Login",
+        "_sDescription": "Login security measures",
+        "_sUrl": "/members/settings/loginsec/1000001"
+      },
+      {
+        "_sTitle": "Change Password",
+        "_sDescription": "Do it regularly!",
+        "_sUrl": "/members/settings/password/1000001"
+      },
+      {
+        "_sTitle": "Trusted Devices",
+        "_sDescription": "Devices signed in to your account",
+        "_sUrl": "/members/cc/devices/1000001"
+      },
+      {
+        "_sTitle": "Email Log",
+        "_sDescription": "System emails log",
+        "_sUrl": "/members/cc/emaillog/1000001"
+      },
+      {
+        "_sTitle": "2FA",
+        "_sDescription": "Toggle Two-Factor Authentication",
+        "_sUrl": "/members/settings/twofa/1000001"
+      },
+      {
+        "_sTitle": "Blocker",
+        "_sDescription": "Block member communications",
+        "_sUrl": "/members/settings/memberblocks/1000001"
+      },
+      {
+        "_sTitle": "Scrubber",
+        "_sDescription": "Delete membership & erase personal data",
+        "_sUrl": "/members/settings/scrubber/1000001"
+      },
+      {
+        "_sTitle": "Logout",
+        "_sDescription": "Say good-bye, for now",
+        "_sUrl": "/members/account/logout"
+      },
+      {
+        "_sTitle": "Visibility",
+        "_sDescription": "Configure location redaction and online status",
+        "_sUrl": "/members/cc/visibility/1000001"
+      }
+    ],
+    "Customization": [
+      {
+        "_sTitle": "NavOptions",
+        "_sDescription": "Interface options",
+        "_sUrl": "/members/settings/navoptions/1000001"
+      },
+      {
+        "_sTitle": "Subscribed Games Order",
+        "_sDescription": "Drag-n-drop game ordering",
+        "_sUrl": "/members/settings/subbedgameorder/1000001"
+      },
+      {
+        "_sTitle": "Profile WYSIWYG Editor",
+        "_sDescription": "Drag-n-drop profile modules",
+        "_sUrl": "/members/settings/profilewysiwygeditor/1000001"
+      },
+      {
+        "_sTitle": "Profile Template",
+        "_sDescription": "Customize profile HTML",
+        "_sUrl": "/members/settings/profiletemplate/1000001"
+      }
+    ],
+    "Network": [
+      {
+        "_sTitle": "Buddies",
+        "_sDescription": "Current & pending buddies",
+        "_sUrl": "/members/network/buddies/1000001"
+      },
+      {
+        "_sTitle": "Studios",
+        "_sDescription": "Studio memberships",
+        "_sUrl": "/members/network/studios/1000001"
+      },
+      {
+        "_sTitle": "Clubs",
+        "_sDescription": "Clubs memberships",
+        "_sUrl": "/members/network/clubs/1000001"
+      },
+      {
+        "_sTitle": "Subscribers",
+        "_sDescription": "Subscribers (aka followers)",
+        "_sUrl": "/members/network/subscribers/1000001"
+      }
+    ],
+    "Profile Modules": [
+      {
+        "_sTitle": "Bio",
+        "_sDescription": "Key characteristics",
+        "_sUrl": "/members/settings/bio/1000001"
+      },
+      {
+        "_sTitle": "Software Kit",
+        "_sDescription": "Programs used",
+        "_sUrl": "/members/settings/softwarekit/1000001"
+      },
+      {
+        "_sTitle": "PC Specs",
+        "_sDescription": "PC components & other devices",
+        "_sUrl": "/members/settings/pcspecs/1000001"
+      },
+      {
+        "_sTitle": "Contacts",
+        "_sDescription": "Available contact methods",
+        "_sUrl": "/members/settings/contactinfo/1000001"
+      },
+      {
+        "_sTitle": "Communities",
+        "_sDescription": "Off-site community memberships",
+        "_sUrl": "/members/settings/communities/1000001"
+      },
+      {
+        "_sTitle": "Gaming Devices",
+        "_sDescription": "Devices used for gaming",
+        "_sUrl": "/members/settings/gamingdevices/1000001"
+      },
+      {
+        "_sTitle": "Staff Profile",
+        "_sDescription": "Staff profile blurb",
+        "_sUrl": "/members/settings/staffprofile/1000001"
+      }
+    ],
+    "Submissions": [
+      {
+        "_sTitle": "Sublog",
+        "_sDescription": "Submissions",
+        "_sUrl": "/members/submissions/sublog/1000001"
+      },
+      {
+        "_sTitle": "Donation Methods",
+        "_sDescription": "Ways to donate",
+        "_sUrl": "/members/settings/donationmethods/1000001"
+      },
+      {
+        "_sTitle": "Default License",
+        "_sDescription": "Specify a global submission license & checklist",
+        "_sUrl": "/members/settings/defaultlicense/1000001"
+      },
+      {
+        "_sTitle": "GSA",
+        "_sDescription": "Global Submission Announcement",
+        "_sUrl": "/members/settings/gsa/1000001"
+      },
+      {
+        "_sTitle": "Remote Installs",
+        "_sDescription": "1-click remote install queue",
+        "_sUrl": "/members/cc/remoteinstalls/1000001"
+      }
+    ],
+    "Unlocks": [
+      {
+        "_sTitle": "Unlocks",
+        "_sDescription": "Enable additional features for points",
+        "_sUrl": "/members/settings/unlocks/1000001"
+      },
+      {
+        "_sTitle": "Online Status",
+        "_sDescription": "Online/offline label",
+        "_sUrl": "/members/settings/onlinestatus/1000001"
+      },
+      {
+        "_sTitle": "Uberstyle",
+        "_sDescription": "Profile CSS customizer",
+        "_sUrl": "/members/settings/uberstyle/1000001"
+      },
+      {
+        "_sTitle": "Browsing Uberstyle",
+        "_sDescription": "Browsing CSS customizer",
+        "_sUrl": "/members/settings/browsinguberstyle/1000001"
+      },
+      {
+        "_sTitle": "Shortcuts",
+        "_sDescription": "Personal tab shortcuts customizer",
+        "_sUrl": "/members/settings/shortcuts/1000001"
+      },
+      {
+        "_sTitle": "CubeAtar",
+        "_sDescription": "CubeAtar 3D customizer",
+        "_sUrl": "/members/settings/cubeatar/1000001"
+      },
+      {
+        "_sTitle": "SubjectShaper",
+        "_sDescription": "Submission link customizer",
+        "_sUrl": "/members/settings/subjectshaper/1000001"
+      },
+      {
+        "_sTitle": "Cooltip",
+        "_sDescription": "Avatar popup customizer",
+        "_sUrl": "/members/settings/cooltip/1000001"
+      }
+    ],
+    "Activity Logs": [
+      {
+        "_sTitle": "Points Log",
+        "_sDescription": "A log of points gained and lost",
+        "_sUrl": "/members/logs/pointslog/1000001"
+      },
+      {
+        "_sTitle": "Stamps Log",
+        "_sDescription": "A log of stamps sent and received",
+        "_sUrl": "/members/logs/stampslog/1000001"
+      },
+      {
+        "_sTitle": "Featured Submissions",
+        "_sDescription": "Submissions featured",
+        "_sUrl": "/members/featured/1000001"
+      },
+      {
+        "_sTitle": "Liked Submissions",
+        "_sDescription": "Submissions liked",
+        "_sUrl": "/members/lists/likes/1000001"
+      },
+      {
+        "_sTitle": "Thanked Submissions",
+        "_sDescription": "Submissions thanked",
+        "_sUrl": "/members/lists/thankedsubs/1000001"
+      },
+      {
+        "_sTitle": "Solved Questions",
+        "_sDescription": "Questions solved",
+        "_sUrl": "/members/lists/solvedquestions/1000001"
+      },
+      {
+        "_sTitle": "Voted Polls",
+        "_sDescription": "Polls voted on",
+        "_sUrl": "/members/lists/votedpolls/1000001"
+      },
+      {
+        "_sTitle": "Rated Ideas",
+        "_sDescription": "Ideas rated",
+        "_sUrl": "/members/lists/ratedideas/1000001"
+      },
+      {
+        "_sTitle": "Contributed Bounties",
+        "_sDescription": "Bounties contributed to",
+        "_sUrl": "/members/lists/contributedbounties/1000001"
+      },
+      {
+        "_sTitle": "Awarded Bounties",
+        "_sDescription": "Bounties received",
+        "_sUrl": "/members/lists/awardedbounties/1000001"
+      },
+      {
+        "_sTitle": "Participated Contests",
+        "_sDescription": "Contests entered",
+        "_sUrl": "/members/lists/participatedcontests/1000001"
+      }
+    ],
+    "Stats": [
+      {
+        "_sTitle": "Overview",
+        "_sDescription": "Comprehensive account stats",
+        "_sUrl": "/members/stats/overview/1000001"
+      },
+      {
+        "_sTitle": "Points",
+        "_sDescription": "Point stats",
+        "_sUrl": "/members/stats/points/1000001"
+      },
+      {
+        "_sTitle": "Medal Gallery",
+        "_sDescription": "Medals received",
+        "_sUrl": "/members/stats/medals/1000001"
+      },
+      {
+        "_sTitle": "Medal Progress",
+        "_sDescription": "Progress toward new medals",
+        "_sUrl": "/members/stats/medalprogress/1000001"
+      }
+    ],
+    "Moderation": [
+      {
+        "_sTitle": "Support Tickets",
+        "_sDescription": "Submitted support tickets",
+        "_sUrl": "/members/submissions/support/1000001"
+      },
+      {
+        "_sTitle": "Freezes",
+        "_sDescription": "Freezes received",
+        "_sUrl": "/members/cc/freezes/1000001",
+        "_nCount": 0
+      },
+      {
+        "_sTitle": "Gags",
+        "_sDescription": "Gags received",
+        "_sUrl": "/members/cc/gags/1000001",
+        "_nCount": 0
+      },
+      {
+        "_sTitle": "Withholds",
+        "_sDescription": "Withholds received",
+        "_sUrl": "/members/cc/withholds/1000001",
+        "_nCount": 1
+      },
+      {
+        "_sTitle": "Bleeps",
+        "_sDescription": "Bleeps received",
+        "_sUrl": "/members/cc/bleeps/1000001",
+        "_nCount": 0
+      },
+      {
+        "_sTitle": "GM Apps",
+        "_sDescription": "Game manager applications submitted",
+        "_sUrl": "/members/submissions/gmapps/1000001"
+      }
+    ]
+  }
+}
