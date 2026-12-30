@@ -2,3 +2,6 @@
 .browser/
 
 node_modules/
+.output/
+.wxt/
+test-results/

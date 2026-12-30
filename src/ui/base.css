@@ -1,0 +1,51 @@
+:host {
+  --bg: #1a1a1a;
+  --raised: #252525;
+  --line: #353535;
+  --text: #ededed;
+  --muted: #a6a6a6;
+  --accent: #f7ce3e;
+  --radius: 6px;
+}
+
+.bgbui-root {
+  color: var(--text);
+  font: 15px/1.5 Geist, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

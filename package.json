@@ -1,0 +1,36 @@
+{
+  "name": "bettergbui",
+  "version": "0.1.0",
+  "description": "GameBanana, if it were modern",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build -b chrome && wxt build -b firefox",
+    "check": "wxt prepare && vue-tsc --noEmit",
+    "test": "vitest run",
+    "build:test": "WXT_ORIGIN=http://localhost:47200 wxt build -b chrome --mode test && WXT_ORIGIN=http://localhost:47200 wxt build -b firefox --mode test",
+    "test:e2e": "playwright test",
+    "test:firefox": "node --test \"tests/firefox/*.test.mjs\"",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "@wxt-dev/module-vue": "^1.0.3",
+    "happy-dom": "^21.0.4",
+    "lucide-static": "^1.96.0",
+    "selenium-webdriver": "^4.55.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4",
+    "wxt": "^0.21.5"
+  }
+}
