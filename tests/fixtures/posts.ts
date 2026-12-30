@@ -172,6 +172,12 @@ export const commentsOf = (total: number) => (query: URLSearchParams) =>
 /** Every reply to comment 1 has one more below it. */
 const repliesTo = (id: number) => pageOf(id === 1 ? 22 : 1, (n) => commentOf(id * 100 + n, { _sText: `<p>Reply ${id * 100 + n}</p>`, _nReplyCount: id === 1 && n === 1 ? 1 : 0 }), 20);
 
+const STAMPS = [
+  { _idRow: 1, _sTitle: 'Agree', _sCategory: 'positive' },
+  { _idRow: 2, _sTitle: 'Rude', _sCategory: 'negative' },
+  { _idRow: 3, _sTitle: 'Cookie', _sCategory: 'positive', _sUnlockName: 'cookie_stamp' },
+];
+
 const LISTS: Record<string, (query: URLSearchParams) => { body: unknown }> = {
   Updates: updatesOf(7), Todos: todosOf(2, 1), Issues: issuesOf(12), Likes: peopleOf(20), Subscribers: peopleOf(3, '_aSubscriber'), Thanks: peopleOf(2), Collections: collectionsOf(5), Posts: commentsOf(23),
 };
@@ -185,7 +191,10 @@ export function answerPost(path: string, query: URLSearchParams, method: string)
   const [model, number, part] = path.split('/') as [string, string?, string?];
   const id = Number(number);
   if (model === 'Post' && part === 'Translation') return { _sText: '<p>Hello everyone</p>' };
+  if (path === 'Util/Config/Stamps') return STAMPS;
+  if (path === 'DirectMessage/RecipientSearch') return { _aRecords: [maker(5), maker(55)].filter((m) => m._sName.toLowerCase().includes(query.get('_sUsername')!.toLowerCase())) };
   if (method !== 'GET' || !id) return;
+  if (model === 'Post' && part === 'AccessorStamps') return ['1'];
   if (model === 'Post' && part === 'Posts') return repliesTo(id)(query).body;
   if (model === 'Post' && part === 'Stamps') return [{ _sTitle: 'Agree', _sCategory: 'positive', _nCount: 3, _aStampers: [2, 3, 4].map((n) => `<a href="${SITE}/members/${n}">Maker ${n}</a>`) }];
   if (id >= 1000) return;

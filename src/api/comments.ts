@@ -30,6 +30,8 @@ export interface Comment {
   gone: boolean;
   /** Who removed it and why, for those who may know. `why` is HTML. */
   notice: { by: Member | null; rule: { id: string; code: string } | null; why: string } | null;
+  /** As GameBanana gave it, which it wants back with a change. */
+  raw: object;
 }
 
 export type Order = 'popular' | 'newest';
@@ -42,7 +44,7 @@ const toStamp = (s: any): Stamp => ({
   category: s?._sCategory === 'positive' || s?._sCategory === 'negative' ? s._sCategory : 'neutral',
   count: count(s?._nCount),
 });
-const toStamps = (all: unknown): Stamp[] => list(all).map(toStamp).filter((s) => s.name);
+export const stampsOf = (all: unknown): Stamp[] => list(all).map(toStamp).filter((s) => s.name);
 
 export function toComment(record: any): Comment | null {
   if (!record?._idRow) return null;
@@ -64,12 +66,13 @@ export function toComment(record: any): Comment | null {
     }),
     mark: MARKS[Number(record._iPinLevel)] ?? '',
     labels: list(record._aLabels).map(text).filter(Boolean),
-    stamps: toStamps(record._aStamps),
+    stamps: stampsOf(record._aStamps),
     replies,
     language: text(record._sLang),
     can: record._aAccess && typeof record._aAccess === 'object' ? record._aAccess : {},
     gone,
     notice: gone && trash ? { by: toMember(trash._aTrasher), rule: rule && !trash._bIsTrashedByOwner ? { id: text(rule._sId), code: text(rule._sCode) } : null, why: typeof trash._sDetails === 'string' ? trash._sDetails : '' } : null,
+    raw: record,
   };
 }
 

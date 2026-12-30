@@ -1,5 +1,8 @@
 import activity from 'lucide-static/icons/activity.svg?raw';
 import alignCenter from 'lucide-static/icons/align-center.svg?raw';
+import alignJustify from 'lucide-static/icons/align-justify.svg?raw';
+import alignLeft from 'lucide-static/icons/align-left.svg?raw';
+import alignRight from 'lucide-static/icons/align-right.svg?raw';
 import archive from 'lucide-static/icons/archive.svg?raw';
 import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw';
 import atSign from 'lucide-static/icons/at-sign.svg?raw';
@@ -43,6 +46,7 @@ import heading1 from 'lucide-static/icons/heading-1.svg?raw';
 import heading2 from 'lucide-static/icons/heading-2.svg?raw';
 import heading3 from 'lucide-static/icons/heading-3.svg?raw';
 import heart from 'lucide-static/icons/heart.svg?raw';
+import highlighter from 'lucide-static/icons/highlighter.svg?raw';
 import imageIcon from 'lucide-static/icons/image.svg?raw';
 import infoIcon from 'lucide-static/icons/info.svg?raw';
 import italic from 'lucide-static/icons/italic.svg?raw';
@@ -113,6 +117,10 @@ import x from 'lucide-static/icons/x.svg?raw';
 import zap from 'lucide-static/icons/zap.svg?raw';
 
 export const icons = {
+  highlighter,
+  'align-right': alignRight,
+  'align-left': alignLeft,
+  'align-justify': alignJustify,
   activity,
   'align-center': alignCenter,
   archive,

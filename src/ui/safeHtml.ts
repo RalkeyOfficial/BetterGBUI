@@ -1,5 +1,5 @@
 import { ORIGIN } from '../origin';
-import { readable } from './readable';
+import { readable, textOn } from './readable';
 
 /** Gone with everything inside. */
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'MATH', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'TEXTAREA', 'SELECT']);
@@ -67,7 +67,7 @@ export function safeHtml(html: string): string {
 }
 
 const RICH = new Set([
-  ...['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'INS', 'SUB', 'SUP', 'SMALL', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'CODE', 'PRE', 'HR', 'DIV', 'SPAN'],
+  ...['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'INS', 'SUB', 'SUP', 'SMALL', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'CODE', 'PRE', 'HR', 'DIV', 'SPAN', 'MARK'],
   ...['DETAILS', 'SUMMARY', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD'],
 ]);
 export const COLORS = ['Red', 'Green', 'Blue', 'Orange', 'Purple', 'Grey'] as const;
@@ -84,6 +84,10 @@ function hex(value: string): string {
 /** The three styles members can choose. Everything else in a style is left out. */
 function styleOf(element: Element, forEditor: boolean): string | null {
   const given = Object.fromEntries((element.getAttribute('style') ?? '').split(';').map((part) => part.split(':').map((s) => s.trim())));
+  if (element.tagName === 'MARK') {
+    const highlight = hex(element.getAttribute('data-color') ?? '') || hex(given['background-color'] ?? '');
+    return highlight && `background-color: ${highlight}${forEditor ? '' : `; color: ${textOn(highlight)}`}`;
+  }
   const color = hex(given.color ?? '') || (element.tagName === 'FONT' ? hex(element.getAttribute('color') ?? '') : '');
   const behind = forEditor ? hex(given['background-color'] ?? '') : '';
   const align = /^(center|right|justify)$/.exec(given['text-align'] ?? '')?.[0];
@@ -98,20 +102,27 @@ function rich(element: Element, tag: string, forEditor: boolean): Element | null
   if (tag === 'FONT') return create('span', { style: styleOf(element, forEditor) });
   if (!RICH.has(tag)) return null;
   const made = create(tag, {
-    style: styleOf(element, forEditor),
+    style: styleOf(element, forEditor) || null,
     class: tag === 'SPAN' ? [...element.classList].filter((name) => CLASSES.has(name)).join(' ') || null : null,
     open: tag === 'DETAILS' && element.hasAttribute('open') ? '' : null,
   });
   if (tag === 'TD' || tag === 'TH')
     for (const name of ['colspan', 'rowspan']) if (/^([1-9]|[1-4]\d)$/.test(own(name) ?? '')) made.setAttribute(name, own(name)!);
+  if (forEditor && tag === 'MARK' && made.hasAttribute('style')) made.setAttribute('data-color', made.getAttribute('style')!.split(' ')[1]!);
+  if (forEditor && tag === 'DIV' && own('data-type') === 'detailsContent') made.setAttribute('data-type', 'detailsContent');
   return made;
+}
+
+function sized(from: Element, to: Element): Element {
+  for (const name of ['width', 'height']) if (/^[1-9]\d{0,3}$/.test(from.getAttribute(name) ?? '')) to.setAttribute(name, from.getAttribute(name)!);
+  return to;
 }
 
 function safePicture(element: Element): Element | null {
   const url = webAddress(element.getAttribute('src'));
   if (!url) return null;
   url.protocol = 'https:';
-  return create('img', { src: url.href, alt: element.getAttribute('alt') ?? '' });
+  return sized(element, create('img', { src: url.href, alt: element.getAttribute('alt') ?? '' }));
 }
 
 export interface PostHtml {
@@ -177,13 +188,13 @@ export const editHtml = (html: string): string =>
     if (tag === 'A') {
       const url = webAddress(own('href'));
       const mention = own('data-type') === 'mention' && /^\d+$/.test(own('data-id') ?? '');
-      return url && create('a', { href: url.href, 'data-type': mention ? 'mention' : null, 'data-id': mention ? own('data-id') : null });
+      return url && create('a', { href: url.href, ...(mention && { 'data-type': 'mention', 'data-id': own('data-id'), 'data-label': own('data-label') }) });
     }
     if (tag === 'IFRAME') {
       const video = youtubeId(webAddress(own('src')));
       if (!video) return null;
       const box = create('div', { 'data-youtube-video': '' });
-      box.appendChild(create('iframe', { src: `https://www.youtube.com/embed/${video}` }));
+      box.appendChild(sized(element, create('iframe', { src: `https://www.youtube.com/embed/${video}` })));
       return box;
     }
     const made = rich(element, tag, true);

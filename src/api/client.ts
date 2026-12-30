@@ -64,8 +64,9 @@ export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
   }
 }
 
-/** Changes something on the account and gives the answer. */
+/** Changes something on the account and gives the answer. A form can hold files. */
 export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
+  if (body instanceof FormData) return read(await request(path, { method, body }, 120_000));
   const json = body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
   return read(await request(path, { method, ...json }, 20_000));
 }

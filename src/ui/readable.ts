@@ -29,3 +29,6 @@ export function readable(color: string): string {
   }
   return '#ffffff';
 }
+
+/** The colour for text on a colour chosen by a member. */
+export const textOn = (color: string): string => (contrast(color, '#ffffff') > contrast(color, '#111111') ? '#ffffff' : '#111111');

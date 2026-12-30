@@ -928,6 +928,10 @@
     gap: 8px;
   }
 
+  .add-comment {
+    margin-left: auto;
+  }
+
   .thread.stale {
     opacity: 0.5;
   }
@@ -972,7 +976,7 @@
 
     .role {
       display: inline-flex;
-      align-items: center;
+      align-items: baseline;
       gap: 5px;
       color: var(--accent);
       font-size: 13.5px;
@@ -980,6 +984,7 @@
 
     .icon,
     .icon svg {
+      align-self: center;
       width: 14px;
       height: 14px;
     }
@@ -1047,6 +1052,40 @@
     height: 14px;
   }
 
+  .stamp-picker {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: #202020;
+
+    .stamps {
+      margin-top: 6px;
+    }
+
+    .stamps button {
+      min-height: 32px;
+      border: 1px solid transparent;
+    }
+
+    .stamps button:hover:enabled {
+      border-color: var(--muted);
+    }
+
+    .stamps [aria-pressed='true'] {
+      border-color: var(--accent);
+      background: #35301a;
+    }
+
+    .stamps .locked {
+      border-color: var(--line);
+      background: none;
+      color: var(--muted);
+      cursor: default;
+    }
+  }
+
   .stampers {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -1109,6 +1148,10 @@
     .icon svg {
       width: 15px;
       height: 15px;
+    }
+
+    > .bad {
+      flex-basis: 100%;
     }
   }
 

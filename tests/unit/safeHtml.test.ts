@@ -28,7 +28,7 @@ test.each([
   ['<details open="" ontoggle="x()"><summary>More</summary>Text</details>', '<details open=""><summary>More</summary>Text</details>'],
   ['<table><tbody><tr><td colspan="2" onclick="x">A</td></tr></tbody></table>', '<table><tbody><tr><td colspan="2">A</td></tr></tbody></table>'],
   ['<td colspan="99999">A</td>', 'A'],
-  ['<img src="//a.b/c.png" onerror="x()" width="9999" alt="Map">', '<img src="https://a.b/c.png" alt="Map" loading="lazy">'],
+  ['<img src="//a.b/c.png" onerror="x()" width="9999" alt="Map">', '<img src="https://a.b/c.png" alt="Map" width="9999" loading="lazy">'],
   ['<img src="http://a.b/c.png">', '<img src="https://a.b/c.png" alt="" loading="lazy">'],
   ['<img src="data:image/svg+xml,x"><img src="javascript:alert(1)"><img>', ''],
   ['<img src="https://a.b/s.gif" class="smilies" alt=":)">', '<img src="https://a.b/s.gif" alt=":)" loading="lazy" class="smilies">'],
@@ -59,10 +59,20 @@ test('what a post is made of', () => {
 
 test.each([
   ['<h1>A</h1><p onclick="x">b</p>', '<h1>A</h1><p>b</p>'],
-  ['<iframe src="https://www.youtube.com/embed/acY0lgw8T2E" width="1"></iframe>', '<div data-youtube-video=""><iframe src="https://www.youtube.com/embed/acY0lgw8T2E"></iframe></div>'],
+  ['<iframe src="https://www.youtube.com/embed/acY0lgw8T2E" width="1"></iframe>', '<div data-youtube-video=""><iframe src="https://www.youtube.com/embed/acY0lgw8T2E" width="1"></iframe></div>'],
   ['<a href="/members/5" data-type="mention" data-id="5">@Sam</a>', '<a href="https://gamebanana.com/members/5" data-type="mention" data-id="5">@Sam</a>'],
   ['<span style="color:#123456;background-color:#ffffff">a</span>', '<span style="color: #123456; background-color: #ffffff">a</span>'],
   ['<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input type="checkbox"></label><div><p>x</p></div></li></ul>', '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div><p>x</p></div></li></ul>'],
   ['<span class="Spoiler">x</span><img src="https://a.b/c.png" alt="y" onload="x">', '<span class="Spoiler">x</span><img src="https://a.b/c.png" alt="y">'],
   ['<script>1</script><a href="javascript:1">x</a>', 'x'],
+  ['<mark data-color="#ff0" style="background-color: #ff0; color: inherit">x</mark>', '<mark style="background-color: #ff0" data-color="#ff0">x</mark>'],
+  ['<details><summary>S</summary><div data-type="detailsContent"><p>x</p></div></details>', '<details><summary>S</summary><div data-type="detailsContent"><p>x</p></div></details>'],
+  ['<img src="https://a.b/c.png" width="200" height="1e9">', '<img src="https://a.b/c.png" alt="" width="200">'],
 ])('text for the editor: %s', (html, clean) => expect(editHtml(html)).toBe(clean));
+
+test.each([
+  ['<mark data-color="#ffff00" style="background-color: #ffff00">x</mark>', '<mark style="background-color: #ffff00; color: #111111">x</mark>'],
+  ['<mark data-color="#220000">x</mark>', '<mark style="background-color: #220000; color: #ffffff">x</mark>'],
+  ['<mark style="background-color: url(x)">x</mark>', '<mark>x</mark>'],
+  ['<img src="https://a.b/c.png" width="200">', '<img src="https://a.b/c.png" alt="" width="200" loading="lazy">'],
+])('highlights and sizes: %s', (html, clean) => expect(postHtml(html).html).toBe(clean));
