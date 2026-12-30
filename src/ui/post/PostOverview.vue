@@ -7,6 +7,7 @@ import HowToInstall from './HowToInstall.vue';
 import LatestUpdate from './LatestUpdate.vue';
 import MoreAround from './MoreAround.vue';
 import PlannedTodos from './PlannedTodos.vue';
+import PostComments from './PostComments.vue';
 import PostCredits from './PostCredits.vue';
 import PostDetails from './PostDetails.vue';
 import PostFiles from './PostFiles.vue';
@@ -38,6 +39,7 @@ const { post } = usePost();
       <PostWorks v-if="post.model === 'Project'" title="Finished works" />
       <LatestUpdate v-if="post.updates" />
       <PlannedTodos v-if="post.todos" />
+      <PostComments v-if="post.commentsMode !== 'hidden'" />
     </div>
     <aside class="side-column" aria-label="Files and details">
       <PostFiles v-if="post.files" />

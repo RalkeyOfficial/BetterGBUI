@@ -150,8 +150,30 @@ export const issuesOf = (total: number, more: object = {}) =>
 export const peopleOf = (total: number, key: '_aSubmitter' | '_aSubscriber' = '_aSubmitter') => pageOf(total, (n) => ({ _tsDateAdded: NOW - n * DAY, _nAmount: n * 5, [key]: maker(n) }));
 export const collectionsOf = (total: number) => pageOf(total, (n) => (n % 2 ? tile('Collection', 'collections', n) : { _bIsPrivate: true }));
 
+export const commentOf = (n: number, more: object = {}): any => ({
+  _idRow: n, _nStatus: '0', _tsDateAdded: NOW - n * DAY, _tsDateModified: 0, _nReplyCount: 0, _iPinLevel: 0, _nStampScore: 0,
+  _sText: `<p>Comment ${n}</p>`, _sLang: 'en', _aPoster: maker(n), _bFollowLinks: false,
+  _aAccess: { Post_Reply: true, Post_Stamp: true, Post_Edit: false, Post_Trash: false, Post_Pin: false },
+  ...more,
+});
+const SPECIAL: Record<number, object> = {
+  1: {
+    _iPinLevel: 3, _aLabels: ['Submitter'], _nReplyCount: 2,
+    _aPoster: maker(7, { _sUpicUrl: picture('name-7'), _sSigUrl: picture('signature-7'), _sUserTitle: 'Fast' }),
+    _aStamps: [{ _sTitle: 'Agree', _sCategory: 'positive', _nCount: 3 }, { _sTitle: 'Rude', _sCategory: 'negative', _nCount: 1 }],
+  },
+  2: { _sLang: 'es', _sText: '<p>Hola a todos</p>', _tsDateModified: NOW, _aPoster: maker(2, { _sUserTitle: 'Night owl' }) },
+  3: { _nStatus: '3', _aPoster: undefined, _sText: '[trashed]', _nReplyCount: 1 },
+  4: { _nStatus: '3', _aPoster: undefined, _sText: '[trashed]' },
+  5: { _sText: '<p>Comment 5</p><ul><li>A point</li></ul>', _aPreviewContent: { screenshots: [{ _sBaseUrl: `${SITE}/pictures`, _sFile: 'shown.png', _sFile220: 'shown-220.webp' }] } },
+};
+export const commentsOf = (total: number) => (query: URLSearchParams) =>
+  pageOf(total, (n) => (query.get('_sSort') === 'newest' ? commentOf(total + 1 - n) : commentOf(n, SPECIAL[n])))(query);
+/** Every reply to comment 1 has one more below it. */
+const repliesTo = (id: number) => pageOf(id === 1 ? 22 : 1, (n) => commentOf(id * 100 + n, { _sText: `<p>Reply ${id * 100 + n}</p>`, _nReplyCount: id === 1 && n === 1 ? 1 : 0 }), 20);
+
 const LISTS: Record<string, (query: URLSearchParams) => { body: unknown }> = {
-  Updates: updatesOf(7), Todos: todosOf(2, 1), Issues: issuesOf(12), Likes: peopleOf(20), Subscribers: peopleOf(3, '_aSubscriber'), Thanks: peopleOf(2), Collections: collectionsOf(5),
+  Updates: updatesOf(7), Todos: todosOf(2, 1), Issues: issuesOf(12), Likes: peopleOf(20), Subscribers: peopleOf(3, '_aSubscriber'), Thanks: peopleOf(2), Collections: collectionsOf(5), Posts: commentsOf(23),
 };
 
 /** The mod with everything. All other numbers below 1000 give a bare post. */
@@ -162,10 +184,15 @@ const KINDS = ['Mod', 'Sound', 'Script', 'Wip', 'Tool', 'Tutorial', 'Question', 
 export function answerPost(path: string, query: URLSearchParams, method: string): unknown {
   const [model, number, part] = path.split('/') as [string, string?, string?];
   const id = Number(number);
-  if (method !== 'GET' || !id || id >= 1000) return;
+  if (model === 'Post' && part === 'Translation') return { _sText: '<p>Hello everyone</p>' };
+  if (method !== 'GET' || !id) return;
+  if (model === 'Post' && part === 'Posts') return repliesTo(id)(query).body;
+  if (model === 'Post' && part === 'Stamps') return [{ _sTitle: 'Agree', _sCategory: 'positive', _nCount: 3, _aStampers: [2, 3, 4].map((n) => `<a href="${SITE}/members/${n}">Maker ${n}</a>`) }];
+  if (id >= 1000) return;
   if (model === 'File' && !part) return { _aArchiveFileTree: { 0: 'readme.txt', mods: { 0: 'skin.pac', textures: ['fur.dds'] } } };
   if (!KINDS.includes(model) || id === 404) return;
   if (id === FULL && LISTS[part!]) return LISTS[part!]!(query).body;
+  if (part === 'Posts') return commentsOf(0)(query).body;
   if (part === 'ProfilePage') return model === 'Mod' && id === FULL ? fullMod(id) : bare(id, { _sName: `${model} ${id}` });
   if (part === 'Config') return { _aAccess: { Like_Add: true, Like_Trash: true, Thank_Add: true, Post_Add: true } };
   if (part === 'DownloadPage')
