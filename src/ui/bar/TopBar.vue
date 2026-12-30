@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { gb } from '../../origin';
 import { account, refreshAccount } from '../account';
 import Icon from '../Icon.vue';
+import { followViewLinks } from '../views/router';
 import AvatarMenu from './AvatarMenu.vue';
 import BellMenu from './BellMenu.vue';
 import BrowseMenu from './BrowseMenu.vue';
@@ -17,7 +18,7 @@ refreshAccount().catch(() => {});
 </script>
 
 <template>
-  <header class="bar">
+  <header class="bar" @click="followViewLinks">
     <a class="logo" :href="gb('/')" aria-label="GameBanana, home"><span class="long">GameBanana</span><span class="short">GB</span></a>
     <BrowseMenu />
     <SearchBox />

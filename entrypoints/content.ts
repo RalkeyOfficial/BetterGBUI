@@ -6,6 +6,7 @@ import { replacePage } from '../src/replace';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
 import OriginalButton from '../src/ui/OriginalButton.vue';
+import { startRouter, titleOf } from '../src/ui/views/router';
 import ViewsApp from '../src/ui/views/ViewsApp.vue';
 
 const { protocol, hostname } = new URL(ORIGIN);
@@ -24,8 +25,9 @@ export default defineContentScript({
 });
 
 async function replaced(ctx: ContentScriptContext, view: View) {
-  replacePage('Settings');
-  await mountUi(ctx, 'bgbui-view', ViewsApp, { view });
+  replacePage(titleOf(view));
+  startRouter(view);
+  await mountUi(ctx, 'bgbui-view', ViewsApp);
   await mountUi(ctx, 'bgbui-bar', TopBar);
 }
 
