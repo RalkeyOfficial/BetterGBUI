@@ -68,11 +68,11 @@ export function sectionList(model: string, query: Query, fixed: Record<string, s
 
 export type FeedSort = 'default' | 'new' | 'updated';
 
-/** GameBanana's own ranking of a game. It takes no filters. */
+/** GameBanana's own ranking of a game. The only filter it takes is a text in the title. */
 export const gameFeed =
-  (game: number, sort: FeedSort, model?: string): ListSource<Entry> =>
+  (game: number, sort: FeedSort, model?: string, name?: string): ListSource<Entry> =>
   (number) =>
-    page(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model }, entry);
+    page(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model, _sName: name }, entry);
 
 export const homeFeed =
   (sort: FeedSort, { followed, hidden }: { followed: boolean; hidden: number[] }): ListSource<Entry> =>

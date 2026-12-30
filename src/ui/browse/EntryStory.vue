@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { Entry } from '../../api/entries';
+import { ago, amount } from '../format';
+import Icon from '../Icon.vue';
+import { isShown, showAnyway } from './shown';
+
+const props = defineProps<{ entry: Entry; long?: boolean }>();
+
+const covered = computed(() => props.entry.covered && !isShown(props.entry.key));
+const picture = computed(() => (covered.value ? props.entry.blurred : props.entry.picture));
+const place = computed(() => [props.entry.kind, props.entry.game?.name].filter(Boolean).join(', '));
+const facts = computed(() => {
+  const { by, posts, views, added, state } = props.entry;
+  return [
+    props.long && by && `by ${by}`,
+    state,
+    posts && amount(posts, 'comment'),
+    views && amount(views, 'view'),
+    added && `${ago(added)} ago`,
+  ].filter(Boolean).join(', ');
+});
+</script>
+
+<template>
+  <li class="story">
+    <button v-if="covered" type="button" class="thumb" :aria-label="`Sensitive content, show the picture of ${entry.name}`" @click="showAnyway(entry.key)">
+      <img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon name="eye-off" />
+    </button>
+    <span v-else class="thumb"><img v-if="picture" :src="picture" alt="" loading="lazy" /><Icon v-else name="message-square" /></span>
+    <a :href="entry.url">
+      <strong>{{ entry.name }}</strong>
+      <small>{{ place }}</small>
+      <small v-if="facts">{{ facts }}</small>
+    </a>
+  </li>
+</template>

@@ -1,0 +1,80 @@
+import { onScopeDispose, type Ref, shallowRef, watch } from 'vue';
+import { type ListSource, type Page, type SectionCount } from '../../api/lists';
+import { unique } from '../../api/entries';
+import { pagesToShow, rememberPages } from '../views/router';
+
+export type ListState = 'loading' | 'ready' | 'failed' | 'done';
+
+export interface List<T> {
+  items: Ref<T[]>;
+  total: Ref<number>;
+  sections: Ref<SectionCount[]>;
+  state: Ref<ListState>;
+  /** The items still belong to the previous order or filter. */
+  stale: Ref<boolean>;
+  error: Ref<unknown>;
+  more(): void;
+  retry(): void;
+}
+
+/** A list that grows page by page and starts over when its key changes. */
+export function useList<T extends { key: string | number }>(key: () => string, source: () => ListSource<T>): List<T> {
+  const items = shallowRef<T[]>([]);
+  const total = shallowRef(0);
+  const sections = shallowRef<SectionCount[]>([]);
+  const state = shallowRef<ListState>('loading');
+  const stale = shallowRef(false);
+  const error = shallowRef<unknown>(null);
+  let load: ListSource<T>;
+  let shown = 0;
+  let turn = 0;
+
+  async function add(count: number) {
+    const mine = turn;
+    state.value = 'loading';
+    let pages: Page<T>[];
+    try {
+      pages = await Promise.all(Array.from({ length: count }, (_, i) => load(shown + i + 1)));
+    } catch (reason) {
+      if (mine !== turn) return;
+      if (shown === 0) items.value = [];
+      stale.value = false;
+      error.value = reason;
+      state.value = 'failed';
+      return;
+    }
+    if (mine !== turn) return;
+    // Things move up a page while someone reads, so the next page can repeat a few.
+    const before = shown === 0 ? [] : items.value;
+    items.value = [...before, ...unique(pages.flatMap((page) => page.items), before)];
+    total.value = pages[0]!.total;
+    if (pages[0]!.sections) sections.value = pages[0]!.sections;
+    stale.value = false;
+    shown += count;
+    rememberPages(shown);
+    state.value = pages.some((page) => page.done) ? 'done' : 'ready';
+  }
+
+  function start(count: number) {
+    turn++;
+    shown = 0;
+    load = source();
+    stale.value = items.value.length > 0;
+    add(count);
+  }
+
+  watch(key, () => start(1));
+  start(pagesToShow());
+  onScopeDispose(() => turn++);
+
+  return {
+    items,
+    total,
+    sections,
+    state,
+    stale,
+    error,
+    more: () => void (state.value === 'ready' && add(1)),
+    retry: () => void (state.value === 'failed' && add(1)),
+  };
+}

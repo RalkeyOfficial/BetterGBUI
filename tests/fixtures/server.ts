@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { answer, artwork } from './lists.ts';
 
 export const PORT = 47200;
 export const SITE = `http://localhost:${PORT}`;
@@ -25,7 +26,8 @@ export interface Hit {
 export interface FakeSite {
   hits: Hit[];
   count(path: string, method?: string): number;
-  set(path: string, reply: Reply): void;
+  /** A function can answer by what is asked for, and gives nothing to leave it to the usual answer. */
+  set(path: string, reply: Reply | ((query: URLSearchParams) => Reply | undefined)): void;
   reset(): void;
   close(): Promise<void>;
 }
@@ -44,6 +46,27 @@ const STYLES = `
 
 const FORM = `<form method="post"><label>Name <input name="x7f3" value="Sam"></label><button>Save</button></form>`;
 
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="slategray"/></svg>';
+
+/** Ten seconds of silence. */
+const SOUND = (() => {
+  const samples = 80_000;
+  const file = Buffer.alloc(44 + samples, 128);
+  file.write('RIFF', 0);
+  file.writeUInt32LE(36 + samples, 4);
+  file.write('WAVEfmt ', 8);
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(8000, 24);
+  file.writeUInt32LE(8000, 28);
+  file.writeUInt16LE(1, 32);
+  file.writeUInt16LE(8, 34);
+  file.write('data', 36);
+  file.writeUInt32LE(samples, 40);
+  return file;
+})();
+
 function page(path: string): [string, string] {
   if (path === '/challenge') return ['<!doctype html><title>Just a moment...</title><h1>Checking your browser</h1>', ''];
   return [
@@ -56,7 +79,7 @@ function page(path: string): [string, string] {
 }
 
 export async function startServer(port = PORT): Promise<FakeSite> {
-  const replies = new Map<string, Reply>();
+  const replies = new Map<string, Parameters<FakeSite['set']>[1]>();
   const hits: Hit[] = [];
 
   // GameBanana lets browsers keep what it tells guests, and nothing it tells members.
@@ -68,15 +91,21 @@ export async function startServer(port = PORT): Promise<FakeSite> {
       })
       .end(body);
 
-  async function data(res: ServerResponse, path: string, method: string) {
-    const reply = replies.get(path);
+  async function data(res: ServerResponse, path: string, query: URLSearchParams, method: string) {
+    const set = replies.get(path);
+    const reply = typeof set === 'function' ? set(query) : set;
     if (reply?.delayMs) await sleep(reply.delayMs);
     if (typeof reply?.body === 'string') return send(res, reply.status ?? 200, 'text/html', reply.body);
     if (reply?.body !== undefined) return send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
     if (reply?.status && reply.status >= 400) return send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
+    const made = answer(path, query, method);
+    if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
     const file = join(API, `${path}.json`);
-    if (existsSync(file)) return send(res, 200, 'application/json', readFileSync(file, 'utf8'));
+    if (existsSync(file)) {
+      const saved = readFileSync(file, 'utf8');
+      return send(res, 200, 'application/json', query.has('_sUrl') ? JSON.stringify({ ...JSON.parse(saved), ...artwork(query) }) : saved);
+    }
     send(res, 404, 'application/json', '{"_sErrorCode":"NOT_FOUND"}');
   }
 
@@ -90,7 +119,9 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (path === '/favicon.ico') return void res.writeHead(204).end();
     if (path === '/late.js') return send(res, 200, 'text/javascript', 'document.documentElement.dataset.late = "1"');
     hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? '') });
-    if (isData) return data(res, path, method);
+    if (isData) return data(res, path, url.searchParams, method);
+    if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
+    if (path.startsWith('/sounds/')) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
     res.writeHead(200, {

@@ -51,6 +51,7 @@ test('all 66 items can be reached', async ({ page }) => {
   }
   for (const name of [/^Notifications/, /^Your account/]) {
     await bar(page).getByRole('button', { name }).click();
+    await expect(bar(page).getByText('Loading')).toHaveCount(0);
     await collect(bar(page));
   }
   expect(portalItems.map((i) => SITE + i._sUrl).filter((href) => !found.has(href))).toEqual([]);

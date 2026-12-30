@@ -161,7 +161,7 @@ test('the avatar menu has everything in order', async ({ page }) => {
   ]);
   await expect(link(page, 'Your profile')).toHaveAttribute('href', own('/members'));
   await expect(link(page, 'My uploads')).toHaveAttribute('href', `${SITE}/?bgbui=uploads`);
-  await expect(link(page, 'Settings')).toHaveAttribute('href', `${SITE}/?bgbui=settings`);
+  await expect(link(page, 'Settings')).toHaveAttribute('href', `${SITE}/?bgbui=settings/account`);
   await expect(link(page, 'Log out')).toHaveAttribute('href', `${SITE}/members/account/logout`);
 });
 
