@@ -11,7 +11,7 @@ const updates = list.items;
 </script>
 
 <template>
-  <div class="narrow">
+  <div class="log-page">
     <ul class="log"><UpdateItem v-for="update in updates" :key="update.key" :update="update" /></ul>
     <p v-if="list.state.value === 'done' && !updates.length" class="nothing">There are no updates yet.</p>
     <MoreBelow :list="list" what="updates" />

@@ -18,7 +18,13 @@ function toggle(event: Event): void {
     target.closest('[data-video]')!.replaceWith(frame);
     return;
   }
-  target.closest('.Spoiler')?.classList.toggle('open');
+  const spoiler = target.closest('.Spoiler');
+  if (!spoiler) return;
+  const open = spoiler.classList.toggle('open');
+  spoiler.setAttribute('aria-expanded', String(open));
+  // Its name hides what is in it from a screen reader.
+  if (open) spoiler.removeAttribute('aria-label');
+  else spoiler.setAttribute('aria-label', 'Spoiler');
 }
 
 function onKey(event: KeyboardEvent): void {

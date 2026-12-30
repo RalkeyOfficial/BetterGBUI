@@ -210,3 +210,38 @@ test('a file goes to a mod manager elsewhere, once that is paired', async ({ pag
   await expect(view(page).getByRole('status')).toHaveText('Sent to Hedge Mod Manager.');
   expect(changes(server)).toEqual(['POST RemoteInstall/Enroll/Hedge', 'POST RemoteInstall/1/Hedge']);
 });
+
+test('a quick second click does not thank again', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Thank/Add`, { body: { _nThanksCount: 6 } });
+  await open(page);
+  const author = part(page, 'Author');
+  await author.getByRole('button', { name: 'Thank' }).click();
+  await author.getByRole('button', { name: 'Give 10 points' }).dblclick();
+  await expect(author.getByRole('group', { name: 'Thank' })).toContainText('You gave 10 points.');
+  expect(changes(server)).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await author.getByRole('button', { name: /^Thank/ }).click();
+  await expect(author.getByRole('button', { name: 'Give 10 points' })).toBeVisible();
+});
+
+test('without an answer it says that it may have worked', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Thank/Add`, { status: 502 });
+  await open(page);
+  const author = part(page, 'Author');
+  await author.getByRole('button', { name: 'Thank' }).click();
+  await author.getByRole('button', { name: 'Give 10 points' }).click();
+  await expect(author.getByRole('alert')).toContainText('it may have worked');
+});
+
+test('an issue being written survives a look at another tab', async ({ page }) => {
+  await open(page, `/mods/issues/${FULL}`);
+  const tabs = view(page).getByRole('navigation', { name: 'This mod' });
+  await view(page).getByRole('button', { name: 'Add issue' }).click();
+  await view(page).getByLabel('What goes wrong, and when').fill('It crashes');
+  await tabs.getByRole('link', { name: 'Overview' }).click();
+  await tabs.getByRole('link', { name: 'Issues' }).click();
+  await view(page).getByRole('button', { name: 'Go on with your issue' }).click();
+  await expect(view(page).getByLabel('What goes wrong, and when')).toHaveValue('It crashes');
+  await view(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(view(page).getByRole('button', { name: 'Add issue' })).toBeVisible();
+});

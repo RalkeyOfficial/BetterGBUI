@@ -12,7 +12,7 @@ const todos = computed(() => [...list.items.value].sort((a, b) => Number(a.done)
 </script>
 
 <template>
-  <div class="narrow">
+  <div class="log-page">
     <ul><TodoItem v-for="todo in todos" :key="todo.key" :todo="todo" /></ul>
     <p v-if="list.state.value === 'done' && !todos.length" class="nothing">Nothing is planned.</p>
     <MoreBelow :list="list" what="todos" />

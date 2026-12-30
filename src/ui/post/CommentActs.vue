@@ -27,7 +27,7 @@ const mark = (name: Mark, on: boolean) => act(() => setMark(props.comment, name,
 
 <template>
   <template v-if="!comment.gone">
-    <button v-if="can('Post_Edit')" type="button" :aria-expanded="part === 'edit'" @click="$emit('open', 'edit')"><Icon name="pencil" />Edit</button>
+    <button v-if="can('Post_Edit')" type="button" data-opens="edit" :aria-expanded="part === 'edit'" @click="$emit('open', 'edit')"><Icon name="pencil" />Edit</button>
     <button v-if="can('Post_Pin')" type="button" :disabled="busy" @click="mark('pin', true)"><Icon name="pin" />Pin</button>
     <button v-if="can('Post_Unpin')" type="button" :disabled="busy" @click="mark('pin', false)"><Icon name="pin-off" />Unpin</button>
     <button v-if="can('Post_SetTopAnswer')" type="button" :disabled="busy" @click="mark('answer', true)"><Icon name="circle-check" />Make top answer</button>

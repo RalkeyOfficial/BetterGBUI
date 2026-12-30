@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import type { Order } from '../../api/comments';
 import { addComment, type Said } from '../../api/writing';
 import { gb } from '../../origin';
 import Choices from '../browse/Choices.vue';
-import { readDraft } from '../editor/draft';
+import { readDraft, sending } from '../editor/draft';
 import PostEditor from '../editor/PostEditor.vue';
 import { full } from '../format';
 import Icon from '../Icon.vue';
@@ -13,13 +13,15 @@ import { isMember, may, usePost } from './context';
 import { useNear } from './useNear';
 
 const { post, rights } = usePost();
-const near = useNear(useTemplateRef('root'));
+const root = useTemplateRef('root');
+const near = useNear(root);
 const list = useTemplateRef('list');
 const order = ref<Order>('popular');
 
 const place = `${post.model}/${post.id}`;
 const writing = ref(false);
-const begun = ref(readDraft(place) !== null);
+// A draft comes and goes with the editor, and with a comment that was still being sent.
+const begun = computed(() => !writing.value && sending.size >= 0 && readDraft(place) !== null);
 const mayWrite = computed(() => isMember.value && post.commentsMode === 'open' && may(rights.value, 'Post_Add'));
 
 async function send(said: Said): Promise<void> {
@@ -29,7 +31,7 @@ async function send(said: Said): Promise<void> {
 }
 function close(): void {
   writing.value = false;
-  begun.value = false;
+  nextTick(() => root.value?.querySelector<HTMLElement>('.add-comment')?.focus({ preventScroll: true }));
 }
 </script>
 

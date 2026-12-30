@@ -20,7 +20,7 @@ const video = '<button type="button" class="film" data-video="acY0lgw8T2E">Play 
 
 test.each([
   ['<p>Hi <span class="RedColor SelectedElement">red</span></p>', '<p>Hi <span class="RedColor">red</span></p>'],
-  ['<span class="Spoiler">it dies</span>', '<span class="Spoiler" tabindex="0" role="button" aria-label="Spoiler">it dies</span>'],
+  ['<span class="Spoiler">it dies</span>', '<span class="Spoiler" tabindex="0" role="button" aria-label="Spoiler" aria-expanded="false">it dies</span>'],
   ['<div class="evil">a</div>', '<div>a</div>'],
   ['<span style="font-size:99px">a</span>', '<span>a</span>'],
   ['<s>a</s><del>b</del><hr><sub>c</sub>', '<s>a</s><del>b</del><hr><sub>c</sub>'],

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { FULL, fullMod } from '../fixtures/posts.ts';
+import { FULL, fullMod, maker } from '../fixtures/posts.ts';
 import { expect, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
@@ -96,4 +96,12 @@ test('a covered mod keeps its tabs closed too', async ({ page, server }) => {
   await open(page, 'updates');
   await expect(view(page).getByRole('button', { name: 'Show it' })).toBeVisible();
   expect(server.count(`Mod/${FULL}/Updates`)).toBe(0);
+});
+
+test('a name picture is shown whole', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Likes`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [{ _tsDateAdded: 1, _aSubmitter: maker(7, { _sUpicUrl: `${SITE}/pictures/name-7.png` }) }] } });
+  await open(page, 'likes');
+  const name = rows(page).getByRole('img', { name: 'Maker 7' });
+  // The picture is 320 by 180.
+  await expect.poll(async () => { const box = (await name.boundingBox())!; return (box.width / box.height).toFixed(1); }).toBe('1.8');
 });

@@ -32,13 +32,14 @@ const people = computed(() => [
   { tab: 'thankers' as const, name: 'Thankers', count: post.thanks },
 ]);
 const here = computed(() => PEOPLE.includes(current.value));
+const hereName = computed(() => people.value.find((p) => p.tab === current.value)?.name ?? '');
 </script>
 
 <template>
   <nav class="tabs" :aria-label="`This ${sectionOf(post.model).one.toLowerCase()}`">
     <a v-for="t in tabs" :key="t.tab" :href="hrefOf(t.tab)" :aria-current="t.tab === current ? 'page' : undefined">{{ t.name }}<small v-if="t.count">{{ short(t.count) }}</small></a>
-    <MenuButton :class="{ here }" label="People" align="left" fixed>
-      <template #button>{{ here ? people.find((p) => p.tab === current)?.name : 'People' }}<Icon name="chevron-down" class="chevron" /></template>
+    <MenuButton :class="{ here }" :label="here ? `${hereName}, more people` : 'People'" align="left" fixed>
+      <template #button>{{ here ? hereName : 'People' }}<Icon name="chevron-down" class="chevron" /></template>
       <a v-for="p in people" :key="p.tab" :href="hrefOf(p.tab)" :aria-current="p.tab === current ? 'page' : undefined">{{ p.name }}<span v-if="p.count" class="amount">{{ short(p.count) }}</span></a>
     </MenuButton>
   </nav>

@@ -18,7 +18,7 @@ const parts = computed(() =>
 </script>
 
 <template>
-  <div class="terms narrow">
+  <div class="terms log-page">
     <section v-for="[title, rules, icon, tone] in parts" :key="title">
       <h2>{{ title }}</h2>
       <ul><li v-for="(rule, i) in rules" :key="i"><Icon :name="icon" :class="tone" />{{ rule }}</li></ul>

@@ -30,6 +30,8 @@ const artwork = ref('');
 const tab = ref<PostViewName['tab']>('overview');
 const top = useTemplateRef('top');
 let turn = 0;
+/** Whether "Loading" has the focus, which the title should then get. */
+const waiting = () => !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
 onBeforeUnmount(() => turn++);
 
 // Everything below is drawn anew for another post, so this one is always about the post on screen.
@@ -65,7 +67,9 @@ async function open(model: string, id: number): Promise<void> {
   try {
     const post = shallowReactive(await loadPost(model, id));
     if (mine !== turn) return;
+    const focus = waiting();
     shown.value = post;
+    if (focus) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
     emit('ready');
     name();
     if (post.game) loadArtwork(post.game.id).then((src) => mine === turn && (artwork.value = src));

@@ -67,7 +67,7 @@ export const count = (value: unknown): number => {
   return Number.isFinite(number) ? number : 0;
 };
 /** An address that is safe to link to, or nothing. */
-export const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : '');
+export const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) && URL.canParse(value) ? value : '');
 /** The address of a picture. GameBanana's stand-ins say nothing, so they count as none. */
 export const picture = (value: unknown): string => (/\/static\/img\/default|\/_\.gif$/i.test(String(value)) ? '' : link(value));
 const lastNumber = (url: string): number => Number(/\/(\d+)$/.exec(url)?.[1] ?? 0);

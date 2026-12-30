@@ -6,7 +6,9 @@ defineProps<{ sure: string; disabled?: boolean }>();
 const emit = defineEmits<{ yes: [] }>();
 const asking = ref(false);
 
-function click(): void {
+function click(event: MouseEvent): void {
+  // The second half of a double click is no answer.
+  if (event.detail > 1) return;
   if (asking.value) emit('yes');
   asking.value = !asking.value;
 }

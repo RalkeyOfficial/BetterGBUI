@@ -310,3 +310,117 @@ test('the format bar is one stop for Tab', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(comments(page)).toContainText('Ctrl+Shift+Z');
 });
+
+/** To another post and back, without loading the page again. */
+async function visitAnother(page: Page) {
+  await view(page).locator('.near .tiles .info').first().click();
+  await expect(page).not.toHaveURL(new RegExp(`/${FULL}$`));
+  await page.goBack({ waitUntil: 'commit' });
+  await view(page).getByRole('button', { name: /^\S+ comments$/ }).click();
+}
+
+test('a comment on its way cannot be sent again from its draft', async ({ page, server }) => {
+  server.set(ADD, { body: { _aPost: commentOf(900) }, delayMs: 2500 });
+  const field = await write(page);
+  await field.pressSequentially('Only once');
+  await send(page).click();
+  await visitAnother(page);
+  await comments(page).getByRole('button', { name: 'Go on with your comment' }).click();
+  await expect(send(page)).toBeDisabled();
+  await expect(comments(page).getByRole('status').filter({ hasText: 'on its way' })).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await expect(comments(page).getByRole('button', { name: 'Add comment' })).toBeVisible();
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('without an answer it says that the comment may be there', async ({ page, server }) => {
+  server.set(ADD, { status: 504 });
+  const field = await write(page);
+  await field.pressSequentially('Hello');
+  await send(page).click();
+  await expect(comments(page).getByRole('alert')).toContainText('it may have worked');
+  await expect(field).toHaveText('Hello');
+});
+
+test('nothing typed while a comment is sent gets lost', async ({ page, server }) => {
+  server.set(ADD, { status: 403, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not now.' }, delayMs: 500 });
+  const field = await write(page);
+  await field.pressSequentially('Hello');
+  await send(page).click();
+  await expect(comments(page).locator('.sheet')).toHaveAttribute('contenteditable', 'false');
+  await expect(comments(page).getByRole('alert')).toHaveText('Not now.');
+  await expect(comments(page).locator('.sheet')).toHaveAttribute('contenteditable', 'true');
+});
+
+test('a draft that was thrown away stays away when a picture arrives late', async ({ page, server }) => {
+  unlock(server, 'post_images');
+  server.set('Post/ImageUpload', { body: { _sFile: 'up.png', _sBaseUrl: `${SITE}/pictures` }, delayMs: 700 });
+  const field = await write(page);
+  await field.pressSequentially('Never mind');
+  await comments(page).locator('input[type=file]').setInputFiles({ name: 'mine.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await comments(page).getByRole('button', { name: 'Discard' }).click();
+  await comments(page).getByRole('button', { name: 'Throw this text away?' }).click();
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('bgbui.draft')))).toEqual([]);
+});
+
+test('a new comment stays when the others arrive after it', async ({ page, server }) => {
+  server.set(ADD, { body: { _aPost: commentOf(900, { _sText: '<p>First!</p>' }) } });
+  server.set(`Mod/${FULL}/Posts`, (query) => ({ ...commentsOf(3)(query), delayMs: 1500 }));
+  await page.goto(`/mods/${FULL}`, { waitUntil: 'commit' });
+  await view(page).getByRole('button', { name: /^\S+ comments$/ }).click();
+  await comments(page).getByRole('button', { name: 'Add comment' }).click();
+  await box(page).pressSequentially('First!');
+  await send(page).click();
+  await expect(top(page)).toHaveCount(1);
+  await expect.poll(() => top(page).count()).toBeGreaterThan(1);
+  await expect(top(page).first()).toContainText('First!');
+});
+
+test('a double click does not remove a comment', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Posts`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [commentOf(50, { _aPoster: maker(ME), _aAccess: { Post_Trash: true } })] } });
+  await toComments(page);
+  await top(page).getByRole('button', { name: 'Remove' }).dblclick();
+  await expect(top(page).getByRole('button', { name: 'Remove this comment?' })).toBeVisible();
+  expect(sent(server)).toEqual([]);
+});
+
+test('the keyboard stays where it was after a panel or the editor closes', async ({ page }) => {
+  await write(page);
+  await tool(page, 'Link').click();
+  await expect(comments(page).getByRole('textbox', { name: 'Address' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tool(page, 'Link')).toBeFocused();
+  await comments(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(comments(page).getByRole('button', { name: 'Add comment' })).toBeFocused();
+  await top(page).nth(1).getByRole('button', { name: 'Reply', exact: true }).click();
+  await comments(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(top(page).nth(1).getByRole('button', { name: 'Reply', exact: true })).toBeFocused();
+});
+
+test('the text looks as it is meant while it is written', async ({ page }) => {
+  const field = await write(page);
+  await tool(page, 'Small heading').click();
+  await page.keyboard.type('Head');
+  await expect(field.locator('h3')).toHaveCSS('font-size', '16px');
+  await page.keyboard.press('Enter');
+  await tool(page, 'Spoiler').click();
+  await page.keyboard.type('they win');
+  await page.mouse.move(0, 0);
+  await expect(field.locator('.Spoiler')).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  const pad = (await comments(page).locator('.pad').boundingBox())!;
+  expect((await field.boundingBox())!.width).toBeGreaterThan(pad.width - 4);
+  await comments(page).getByRole('button', { name: 'Source' }).click();
+  await expect(comments(page).getByRole('textbox', { name: 'Source' })).toHaveCSS('border-top-width', '0px');
+});
+
+test('the member that Enter would choose is announced', async ({ page }) => {
+  const field = await write(page);
+  await field.pressSequentially('Hi @maker');
+  const options = comments(page).getByRole('listbox', { name: 'Members' }).getByRole('option');
+  await expect(options).toHaveCount(2);
+  await page.keyboard.press('ArrowDown');
+  await expect(field).toHaveAttribute('aria-activedescendant', (await options.nth(1).getAttribute('id')) ?? 'none');
+  await page.keyboard.press('Enter');
+  await expect(field).not.toHaveAttribute('aria-activedescendant');
+});

@@ -1,6 +1,10 @@
+import { shallowReactive } from 'vue';
 import type { Said } from '../../api/writing';
 
 const PREFIX = 'bgbui.draft.';
+
+/** The drafts that are being sent. They stay until GameBanana has answered, also when their editor is gone. */
+export const sending = shallowReactive(new Set<string>());
 
 /** What someone was writing, kept until the tab closes. */
 export function readDraft(key: string): Said | null {

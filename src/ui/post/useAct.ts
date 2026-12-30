@@ -11,6 +11,14 @@ export interface Act {
   run(): Promise<boolean>;
 }
 
+/** Without a clear no, GameBanana may have done it all the same. */
+function whyNot(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Something went wrong. Try again in a moment.';
+  if (error.reason) return error.reason;
+  if (error.kind === 'http' && error.status! < 500) return 'GameBanana did not accept that. Try again in a moment.';
+  return 'GameBanana gave no answer, so it may have worked. Check that before you try again.';
+}
+
 /** Something a member does with one click. It runs once at a time, and sends guests to the login page. */
 export function useAct(act: () => Promise<void>): Act {
   const busy = shallowRef(false);
@@ -28,7 +36,7 @@ export function useAct(act: () => Promise<void>): Act {
       await act();
       return true;
     } catch (error) {
-      failed.value = (error instanceof ApiError && error.reason) || 'GameBanana did not accept that. Try again in a moment.';
+      failed.value = whyNot(error);
       return false;
     } finally {
       busy.value = false;

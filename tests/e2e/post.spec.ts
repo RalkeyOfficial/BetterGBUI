@@ -316,3 +316,34 @@ for (const width of [1440, 900, 360])
     await files(page).getByRole('button', { name: 'File info' }).click();
     expect(await sideways(page)).toBe(0);
   });
+
+test('an address that is none costs nothing but its link', async ({ page, server }) => {
+  give(server, { _aAlternateFileSources: [{ url: 'https://', description: 'Mirror' }, { url: 'https://example.com/a', description: 'Good mirror' }], _aRequirements: [['Hedge', 'https://', 'Installed']], _aEmbeddedMedia: ['https://'] });
+  await open(page);
+  await expect(heading(page)).toHaveText('Green Hill & Friends');
+  await expect(part(page, 'You also need').getByRole('listitem')).toHaveText([/Hedge\s*Installed/]);
+  await expect(view(page).getByRole('link', { name: 'example.com', exact: true })).toHaveAttribute('href', 'https://example.com/a');
+});
+
+test('a spoiler says whether it is open, and what is in it', async ({ page, server }) => {
+  give(server, { _sText: '<p>In the end <span class="Spoiler">they win</span></p>' });
+  await open(page);
+  const closed = view(page).getByRole('button', { name: 'Spoiler' });
+  await expect(closed).toHaveAttribute('aria-expanded', 'false');
+  await closed.press('Enter');
+  const opened = view(page).getByRole('button', { name: 'they win' });
+  await expect(opened).toHaveAttribute('aria-expanded', 'true');
+  await opened.press('Enter');
+  await expect(closed).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the title has the keyboard after opening another post', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await open(page);
+  await part(page, 'Details').scrollIntoViewIfNeeded();
+  const next = part(page, 'More from Maker 7').getByRole('article').first().locator('.info');
+  await next.focus();
+  await next.press('Enter');
+  await expect(page).not.toHaveURL(new RegExp(`/${FULL}$`));
+  await expect(heading(page)).toBeFocused();
+});

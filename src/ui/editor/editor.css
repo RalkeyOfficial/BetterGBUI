@@ -35,7 +35,7 @@
     border-color: var(--accent);
   }
 
-  textarea {
+  .write & textarea {
     display: block;
     border: 0;
     outline: 0;
@@ -253,7 +253,7 @@
 }
 
 /* What the editor needs to work, and the text in it */
-.sheet {
+.pad .prose.sheet {
   position: relative;
   max-width: none;
   min-height: 130px;
@@ -288,9 +288,8 @@
   }
 
   .Spoiler {
+    border-radius: 3px;
     background: #3a3a3a;
-    color: inherit;
-    cursor: text;
   }
 
   iframe {

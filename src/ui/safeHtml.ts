@@ -163,7 +163,7 @@ export function postHtml(html: string, anchors = false): PostHtml {
       return made;
     }
     const made = rich(element, tag, false);
-    if (made?.classList.contains('Spoiler')) for (const [name, value] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'Spoiler']] as const) made.setAttribute(name, value);
+    if (made?.classList.contains('Spoiler')) for (const [name, value] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'Spoiler'], ['aria-expanded', 'false']] as const) made.setAttribute(name, value);
     if (tag === 'UL' && element.getAttribute('data-type') === 'taskList') made!.setAttribute('class', 'tasks');
     if (tag === 'LI' && element.getAttribute('data-checked') === 'true') made!.setAttribute('class', 'done');
     return made;

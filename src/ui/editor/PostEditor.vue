@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, useTemplateRef, watch } from 'vue';
 import { ApiError } from '../../api/client';
 import { type Picture, type Said, uploadPicture } from '../../api/writing';
 import { account } from '../account';
@@ -11,7 +11,7 @@ import ConfirmButton from '../post/ConfirmButton.vue';
 import RichText from '../post/RichText.vue';
 import { useAct } from '../post/useAct';
 import { createEditor, htmlOf, type MentionMenu, setHtml } from './createEditor';
-import { readDraft, writeDraft } from './draft';
+import { readDraft, sending, writeDraft } from './draft';
 import './editor.css';
 import MentionList from './MentionList.vue';
 import ToolPanel from './ToolPanel.vue';
@@ -50,11 +50,14 @@ const pictures = ref<Picture[]>([]);
 const uploads = ref(0);
 const refused = ref('');
 let first = '';
+let closed = false;
 
 const changed = computed(() => text.value !== first || pictures.value.map((p) => p.file).join() !== (props.start?.pictures ?? []).map((p) => p.file).join());
 const empty = computed(() => !text.value.trim() && !pictures.value.length);
 
-const keep = () => writeDraft(props.place, changed.value ? { text: text.value, pictures: pictures.value } : null);
+function keep(): void {
+  if (!closed) writeDraft(props.place, changed.value ? { text: text.value, pictures: pictures.value } : null);
+}
 
 function onState(): void {
   if (!editor.value) return;
@@ -72,7 +75,10 @@ onMounted(() => {
     label: props.label,
     styles,
     onState,
-    onLink: () => toggle('link'),
+    onLink: () => {
+      fromText = true;
+      toggle('link');
+    },
     onPictures: mayPicture ? upload : null,
     onMention: (now) => (menu.value = now),
     onMentionKey: (event) => mentions.value?.onKey(event) ?? false,
@@ -86,11 +92,27 @@ onMounted(() => {
   made.commands.setTextSelection(made.state.doc.content.size);
   // At once, or the first letters of a quick typist are lost.
   made.view.focus();
+  if (locked.value) made.setEditable(false);
 });
 onBeforeUnmount(() => editor.value?.destroy());
 
+/** The cursor stays in the text while someone chooses a name. */
+function announce(id: string): void {
+  if (id) editor.value?.view.dom.setAttribute('aria-activedescendant', id);
+  else editor.value?.view.dom.removeAttribute('aria-activedescendant');
+}
+
 const toggle = (to: Panel) => (panel.value = panel.value === to ? null : to);
+/** Whether the open panel was asked for with a key in the text. */
+let fromText = false;
+function leavePanel(): void {
+  panel.value = null;
+  if (fromText) editor.value?.view.focus();
+  else bar.value?.querySelectorAll('button')[stop.value]?.focus();
+}
 function use(tool: Tool): void {
+  fromText = false;
+  stop.value = tools.indexOf(tool);
   if (tool.panel) return void toggle(tool.panel);
   panel.value = null;
   tool.run?.(editor.value!);
@@ -152,12 +174,26 @@ function drop(picture: Picture): void {
 
 const { busy, failed, run } = useAct(async () => {
   if (mode.value === 'source') readSource();
-  await props.act({ text: text.value, pictures: pictures.value });
+  sending.add(props.place);
+  try {
+    await props.act({ text: text.value, pictures: pictures.value });
+    writeDraft(props.place, null);
+  } finally {
+    sending.delete(props.place);
+  }
+});
+/** Also when an earlier editor for the same text sent it. */
+const locked = computed(() => busy.value || sending.has(props.place));
+watch(locked, (now) => {
+  editor.value?.setEditable(!now);
+  if (!now && !readDraft(props.place) && !failed.value) close();
 });
 async function sendIt(): Promise<void> {
   if (await run()) close();
 }
 function close(): void {
+  if (closed) return;
+  closed = true;
   writeDraft(props.place, null);
   emit('close');
 }
@@ -189,23 +225,24 @@ function close(): void {
             ><Icon :name="tool.icon" /></button>
           </span>
         </div>
-        <ToolPanel v-if="panel && editor" :key="panel" :panel="panel" :editor="editor" :tools="tools" :styles="styles" @done="panel = null" @keydown.escape="panel = null" />
+        <ToolPanel v-if="panel && editor" :key="panel" :panel="panel" :editor="editor" :tools="tools" :styles="styles" @done="panel = null" @keydown.escape="leavePanel" />
         <div ref="field" />
-        <MentionList v-if="menu" ref="mentions" :menu="menu" />
+        <MentionList v-if="menu" ref="mentions" :menu="menu" @at="announce" />
       </div>
-      <textarea v-if="mode === 'source'" v-model="text" aria-label="Source" spellcheck="false" rows="8" @input="keep" />
+      <textarea v-if="mode === 'source'" v-model="text" aria-label="Source" spellcheck="false" rows="8" :readonly="locked" @input="keep" />
     </div>
     <div v-if="mayPicture" class="pictures">
-      <span v-for="picture in pictures" :key="picture.file"><img :src="picture.url" alt="Picture to go with this" /><button type="button" aria-label="Remove picture" @click="drop(picture)"><Icon name="x" /></button></span>
-      <label class="btn"><Icon name="image" />Add pictures<input type="file" accept="image/*" multiple @change="choose" /></label>
+      <span v-for="picture in pictures" :key="picture.file"><img :src="picture.url" alt="Picture to go with this" /><button type="button" aria-label="Remove picture" :disabled="locked" @click="drop(picture)"><Icon name="x" /></button></span>
+      <label class="btn"><Icon name="image" />Add pictures<input type="file" accept="image/*" multiple :disabled="locked" @change="choose" /></label>
       <small v-if="uploads" role="status">Uploading {{ uploads }}…</small>
     </div>
     <p v-if="refused || failed" role="alert" class="bad">{{ refused || failed }}</p>
     <div class="vote-acts">
-      <button type="button" class="btn main" :disabled="busy || uploads > 0 || empty" @click="sendIt">{{ send }}</button>
+      <button type="button" class="btn main" :disabled="locked || uploads > 0 || empty" @click="sendIt">{{ send }}</button>
       <ConfirmButton v-if="changed" class="btn" sure="Throw this text away?" @yes="close">Discard</ConfirmButton>
       <button v-else type="button" class="btn" @click="close">Cancel</button>
-      <small>{{ full(text.length) }} {{ text.length === 1 ? 'character' : 'characters' }} including markup</small>
+      <small v-if="locked" role="status">Your text is on its way…</small>
+      <small v-else>{{ full(text.length) }} {{ text.length === 1 ? 'character' : 'characters' }} including markup</small>
     </div>
   </div>
 </template>

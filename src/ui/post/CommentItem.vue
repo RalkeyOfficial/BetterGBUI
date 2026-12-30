@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { type Comment, type Stamp, translateComment } from '../../api/comments';
 import { addReply, editComment, type Said } from '../../api/writing';
 import { gb } from '../../origin';
@@ -36,6 +36,13 @@ function toggle(): void {
 
 const part = ref<'' | 'reply' | 'stamp' | 'edit'>('');
 const flip = (to: 'reply' | 'stamp' | 'edit') => (part.value = part.value === to ? '' : to);
+const does = useTemplateRef('does');
+/** Back to the button that opened it. */
+function shut(): void {
+  const was = part.value;
+  part.value = '';
+  nextTick(() => does.value?.querySelector<HTMLElement>(`[data-opens="${was}"]`)?.focus({ preventScroll: true }));
+}
 const mayWrite = computed(() => isMember.value && post.commentsMode === 'open');
 
 const start = computed(() => ({
@@ -102,7 +109,7 @@ async function translate(): Promise<void> {
           <span v-if="mark" class="role"><Icon :name="mark[0]" />{{ mark[1] }}</span>
           <small v-if="!comment.gone"><TimeAgo :at="comment.at" /><template v-if="comment.edited">, edited</template></small>
         </p>
-        <PostEditor v-if="part === 'edit'" :place="`edit/${comment.key}`" label="Edit this comment" send="Save" :start="start" :act="edit" @close="part = ''" />
+        <PostEditor v-if="part === 'edit'" :place="`edit/${comment.key}`" label="Edit this comment" send="Save" :start="start" :act="edit" @close="shut" />
         <RichText v-else-if="comment.text" :html="translated ? translation : comment.text" />
         <p v-if="comment.pictures.length && part !== 'edit'" class="comment-shots">
           <a v-for="shot in comment.pictures" :key="shot.full" :href="shot.full" target="_blank" rel="noopener"><img :src="shot.small" alt="Picture with this comment" loading="lazy" /></a>
@@ -112,18 +119,18 @@ async function translate(): Promise<void> {
           <img v-if="comment.by.signature" class="signature" :src="comment.by.signature" alt="" :title="comment.by.title" loading="lazy" />
           <p v-else-if="comment.by.title" class="mantra">{{ comment.by.title }}</p>
         </template>
-        <div class="does">
+        <div ref="does" class="does">
           <button v-if="comment.replies" type="button" class="open" :aria-expanded="open" @click="toggle"><Icon :name="open ? 'minus' : 'message-square'" />{{ open ? 'Hide replies' : `${comment.replies} ${comment.replies === 1 ? 'reply' : 'replies'}` }}</button>
           <template v-if="!comment.gone">
-            <button v-if="mayWrite && comment.can.Post_Reply" type="button" :aria-expanded="part === 'reply'" @click="flip('reply')"><Icon name="reply" />Reply</button>
-            <button v-if="mayWrite && comment.can.Post_Stamp" type="button" :aria-expanded="part === 'stamp'" @click="flip('stamp')"><Icon name="stamp" />Stamp</button>
+            <button v-if="mayWrite && comment.can.Post_Reply" type="button" data-opens="reply" :aria-expanded="part === 'reply'" @click="flip('reply')"><Icon name="reply" />Reply</button>
+            <button v-if="mayWrite && comment.can.Post_Stamp" type="button" data-opens="stamp" :aria-expanded="part === 'stamp'" @click="flip('stamp')"><Icon name="stamp" />Stamp</button>
             <button v-if="foreign" type="button" :disabled="translating" @click="translate"><Icon name="languages" />{{ account!.prefs.translate[translated ? 1 : 0] }}</button>
             <button type="button" @click="copy(address, 'Link copied.')"><Icon name="link" />Copy link</button>
           </template>
           <CommentActs :comment="comment" :address="address" :part="part" @change="$emit('change', $event)" @open="flip" />
         </div>
-        <StampPicker v-if="part === 'stamp'" :comment="comment.key" @placed="placed" @close="part = ''" />
-        <PostEditor v-if="part === 'reply'" :place="`reply/${comment.key}`" :label="`Reply to ${comment.by?.name ?? 'this comment'}`" send="Reply" :act="reply" @close="part = ''" />
+        <StampPicker v-if="part === 'stamp'" :comment="comment.key" @placed="placed" @close="shut" />
+        <PostEditor v-if="part === 'reply'" :place="`reply/${comment.key}`" :label="`Reply to ${comment.by?.name ?? 'this comment'}`" send="Reply" :act="reply" @close="shut" />
       </div>
     </div>
     <CommentReplies v-if="opened" v-show="open" :to="comment.key" :fresh="fresh" />
