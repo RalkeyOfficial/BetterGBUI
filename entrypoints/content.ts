@@ -1,11 +1,15 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
-import { hideOriginalBars, waitForGameBananaPage } from '../src/framed';
+import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
+import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
 import { replacePage } from '../src/replace';
+import { cachedAccount } from '../src/session';
+import { refreshAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
 import OriginalButton from '../src/ui/OriginalButton.vue';
+import SettingsSide from '../src/ui/SettingsSide.vue';
 import { startRouter, titleOf } from '../src/ui/views/router';
 import ViewsApp from '../src/ui/views/ViewsApp.vue';
 
@@ -35,6 +39,17 @@ async function framed(ctx: ContentScriptContext) {
   const undo = hideOriginalBars();
   if (!(await waitForGameBananaPage())) return undo();
   await mountUi(ctx, 'bgbui-bar', TopBar);
+  await settingsSide(ctx);
+}
+
+/** On a page of the member's own account: our sections, or at least the way back to our view. */
+async function settingsSide(ctx: ContentScriptContext) {
+  if (!location.pathname.startsWith('/members/')) return;
+  const { id } = cachedAccount() ?? (await refreshAccount().catch(() => ({ id: null })));
+  const item = placeOfPage(new URL(location.href), id);
+  if (!item || item.place === 'bell' || item.place === 'menu') return;
+  if (SECTIONS.some((key) => key === item.place)) makeRoomForSections();
+  await mountUi(ctx, 'bgbui-side', SettingsSide, { item });
 }
 
 async function original(ctx: ContentScriptContext, failed: boolean) {

@@ -1,4 +1,4 @@
-import { barSpace } from './ui/barSpace';
+import { barSpace, sideSpace } from './ui/barSpace';
 
 export const isGameBananaPage = (): boolean => document.querySelector('#PrimaryNav') !== null;
 
@@ -18,12 +18,18 @@ export function waitForGameBananaPage(): Promise<boolean> {
   });
 }
 
-/** Hides GameBanana's bars and makes room for ours. Returns the way to undo it. */
-export function hideOriginalBars(): () => void {
+function addStyle(css: string): () => void {
   const style = document.createElement('style');
-  style.textContent = `
-    #PrimaryNav, #SecondaryNav, #SiteMenu { display: none !important }
-    ${barSpace('body:has(#PrimaryNav)')}`;
+  style.textContent = css;
   (document.head ?? document.documentElement).append(style);
   return () => style.remove();
 }
+
+/** Hides GameBanana's bars and makes room for ours. Returns the way to undo it. */
+export function hideOriginalBars(): () => void {
+  return addStyle(`
+    #PrimaryNav, #SecondaryNav, #SiteMenu { display: none !important }
+    ${barSpace('body:has(#PrimaryNav)')}`);
+}
+
+export const makeRoomForSections = (): (() => void) => addStyle(sideSpace);

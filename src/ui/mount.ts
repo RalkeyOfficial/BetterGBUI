@@ -13,7 +13,7 @@ function loadFont(): void {
   font.load().catch(() => {});
 }
 
-/** Puts a component at the top of the page, apart from the page's own styles. */
+/** Puts a component at the top of the page, but below our bar, apart from the page's own styles. */
 export async function mountUi(
   ctx: ContentScriptContext,
   name: string,
@@ -24,8 +24,9 @@ export async function mountUi(
   const ui = await createShadowRootUi(ctx, {
     name,
     position: 'inline',
-    anchor: 'body',
-    append: 'first',
+    ...(document.querySelector('bgbui-bar')
+      ? { anchor: 'bgbui-bar', append: 'after' as const }
+      : { anchor: 'body', append: 'first' as const }),
     isolateEvents: true,
     onMount(container) {
       container.classList.add('bgbui-root');

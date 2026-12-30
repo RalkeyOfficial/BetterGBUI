@@ -33,18 +33,22 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const STYLES = `
   * { box-sizing: content-box; }
   body { margin: 0; font: 20px serif; color: navy; }
+  h1 { overflow-wrap: anywhere; }
   a, button { color: orange; text-transform: uppercase; }
   button { background: red; }
   #PrimaryNav { height: 60px; background: teal; }
   #SecondaryNav { position: fixed; top: 0; right: 0; height: 60px; }
   #MainContent { margin: 0 auto; padding: 16px; max-width: 1200px; }`;
 
+const FORM = `<form method="post"><label>Name <input name="x7f3" value="Sam"></label><button>Save</button></form>`;
+
 function page(path: string): [string, string] {
   if (path === '/challenge') return ['<!doctype html><title>Just a moment...</title><h1>Checking your browser</h1>', ''];
   return [
     `<!doctype html><html><head><title>Original</title><style>${STYLES}</style></head><body>
     <div id="BodyWrapper"><nav id="PrimaryNav"><a href="/">GameBanana</a><div id="SiteMenu">Menu</div></nav>
-    <section id="MainContent"><h1>Original ${path}</h1></section>`,
+    <section id="MainContent"><h1>Original ${path}</h1>
+    ${path.startsWith('/members/settings/') ? FORM : ''}</section>`,
     `<div id="PageFooter">Footer</div></div><aside id="SecondaryNav">Icons</aside><script src="/late.js"></script></body></html>`,
   ];
 }
