@@ -25,10 +25,10 @@ Everything in GameBanana's top bar, account icons, hamburger menu and footer, re
 | Submissions | One link per type with a count, Sublog, Collections, Contributions, Bitpit, Stamps (each at `/members/submissions/{name}/{id}`), GM Apps | My uploads. GM Apps is under Account status |
 | Activity | `/activity` | Bell, "Activity feed" |
 | Reminders | `/members/reminders/{id}` | Bell |
-| Medals | `/members/stats/medals/{id}`, `/members/stats/medalprogress/{id}`, medal library wiki | My activity. The library is in All pages |
+| Medals | `/members/stats/medals/{id}`, `/members/stats/medalprogress/{id}`, medal library `/wikis/1950`, medal perks `/wikis/1997` | My activity. The library and perks are in All pages, "Activity logs" |
 | Messages | Conversations, `/members/messages/{id}`, `/members/submissions/posts/{id}`, `/pms` | Messages. Conversations can only be read, answered and started inside this menu, so ours opens the original page for them |
 | Stats | `/members/stats/overview/{id}`, `/members/logs/pointslog/{id}`, `/members/public/logs/points` | My activity. The public log is in All pages |
-| Installers | About 70 mod managers, and the Installers Wiki | All pages, "Mod managers" |
+| Installers | About 70 mod managers, and the Installers Wiki `/wikis/1999` | All pages, "Mod managers" |
 | NavOptions | `/members/settings/navoptions/{id}` | Settings, Site appearance |
 | Settings | 67 links | Settings and the account views |
 | Manage, Admin | Staff only, contents unknown | Avatar menu, "Staff tools" |
