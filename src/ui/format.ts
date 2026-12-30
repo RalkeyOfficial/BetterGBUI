@@ -20,6 +20,22 @@ export function ago(time: number, at = now()): string {
   return `${Math.floor(seconds / (365 * DAY))}y`;
 }
 
+/** The same in words, as "5 minutes ago". */
+export function longAgo(time: number, at = now()): string {
+  const [, n, unit] = /^(\d+)(\w+)$/.exec(ago(time, at))!;
+  return `${amount(Number(n), { m: 'minute', h: 'hour', d: 'day', mo: 'month', y: 'year' }[unit!]!)} ago`;
+}
+
+/** 1500000 bytes as "1.5 MB". */
+export function size(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(bytes >= 1e7 ? 0 : 1)} MB`;
+  return bytes >= 1000 ? `${Math.round(bytes / 1000)} KB` : `${bytes} B`;
+}
+
+/** A date and time to show when someone points at how long ago something was. */
+export const moment = (time: number): string => new Date(time * 1000).toLocaleString('en', { dateStyle: 'long', timeStyle: 'short' });
+
 export const isRecent = (time: number): boolean => now() - time < DAY;
 export const full = (n: number): string => n.toLocaleString('en');
 export const amount = (n: number, one: string, more = `${one}s`): string => `${full(n)} ${n === 1 ? one : more}`;

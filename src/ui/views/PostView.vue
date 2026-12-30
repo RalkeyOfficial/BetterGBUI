@@ -1,18 +1,98 @@
 <script setup lang="ts">
-import { apiGet } from '../../api/client';
+import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+import { loadArtwork } from '../../api/games';
+import { gateOf, loadPost, loadRights, type Post, type Rights } from '../../api/post';
 import type { View } from '../../mode';
-import { useLoad } from '../browse/useLoad';
+import { account, refreshAccount } from '../account';
+import Artwork from '../browse/Artwork.vue';
+import { isShown, showAnyway } from '../browse/shown';
+import { POST } from '../post/context';
+import PostGate from '../post/PostGate.vue';
+import PostHead from '../post/PostHead.vue';
+import PostOverview from '../post/PostOverview.vue';
+import PostTabs from '../post/PostTabs.vue';
+import '../post/post.css';
+import { toast } from '../post/toast';
 
+type PostViewName = Extract<View, { name: 'post' }>;
 const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
-const { data } = useLoad(async () => {
-  const { model, id } = props.view as Extract<View, { name: 'post' }>;
-  const post = await apiGet<any>(`${model}/${id}/ProfilePage`).catch((error) => (emit('failed', error), null));
-  if (post) emit('ready');
-  return post;
+
+const shown = shallowRef<Post | null>(null);
+const rights = shallowRef<Rights | null>(null);
+const artwork = ref('');
+const tab = ref<PostViewName['tab']>('overview');
+const top = useTemplateRef('top');
+let turn = 0;
+onBeforeUnmount(() => turn++);
+
+// Everything below is drawn anew for another post, so this one is always about the post on screen.
+provide(POST, reactive({ get post() { return shown.value!; }, rights }) as never);
+
+const pageKey = computed(() => `page ${shown.value?.key}`);
+const gate = computed(() => {
+  const closed = shown.value && gateOf(shown.value);
+  return closed === 'warned' && isShown(pageKey.value) ? null : closed;
 });
+/** Of these, GameBanana gives only the name. */
+const nameOnly = computed(() => gate.value !== null && !['hidden', 'warned'].includes(gate.value));
+
+async function open(model: string, id: number): Promise<void> {
+  const mine = ++turn;
+  shown.value = null;
+  rights.value = null;
+  artwork.value = '';
+  try {
+    const post = shallowReactive(await loadPost(model, id));
+    if (mine !== turn) return;
+    shown.value = post;
+    emit('ready');
+    document.title = [post.name, post.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
+    if (post.game) loadArtwork(post.game.id).then((src) => mine === turn && (artwork.value = src));
+    if ((account.value ?? (await refreshAccount())).loggedIn) {
+      const found = await loadRights(model, id).catch(() => null);
+      if (mine === turn) rights.value = found;
+    }
+  } catch (error) {
+    if (mine === turn && !shown.value) emit('failed', error);
+  }
+}
+
+async function jump(part: string): Promise<void> {
+  await nextTick();
+  top.value?.querySelector(`[data-part="${part}"]`)?.scrollIntoView();
+}
+
+function onClick(event: MouseEvent): void {
+  const part = (event.target as Element).closest<HTMLElement>('[data-jump]')?.dataset.jump;
+  if (part) jump(part);
+}
+
+watch(
+  () => props.view as PostViewName,
+  async (view, before) => {
+    if (view.name !== 'post') return;
+    const same = before?.name === 'post' && before.model === view.model && before.id === view.id;
+    tab.value = view.tab;
+    if (!same) await open(view.model, view.id);
+    else document.title = [shown.value?.name, shown.value?.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
+    if (props.view === view && view.tab === 'files') jump('files');
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <h1 data-focus tabindex="-1">{{ data?._sName ?? 'Loading…' }}</h1>
+  <div v-if="!shown" ref="top"><p class="nothing" role="status" data-focus tabindex="-1">Loading…</p></div>
+  <div v-else :key="shown.key" ref="top" class="post" @click="onClick">
+    <Artwork v-if="artwork" :key="artwork" :src="artwork" tall />
+    <header v-if="nameOnly" class="post-head"><h1 data-focus tabindex="-1">{{ shown.name }}</h1></header>
+    <PostHead v-else />
+    <PostGate v-if="gate" :gate="gate" @show="showAnyway(pageKey)" />
+    <template v-else>
+      <PostTabs :tab="tab" />
+      <PostOverview v-show="tab === 'overview' || tab === 'files'" />
+    </template>
+    <p v-if="toast" class="toast" role="status">{{ toast }}</p>
+  </div>
 </template>

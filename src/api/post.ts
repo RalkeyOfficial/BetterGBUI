@@ -347,7 +347,7 @@ export function toPost(post: any, model: string): Post {
     obsolete: post._bIsObsolete === true ? html(post._sObsolescenceNotice) : null,
     paid: ['freemium', 'paid'].includes(post._sPayType),
     contest: contest?._aResult ? { name: text(contest._sName), url: link(contest._sProfileUrl), place: text(contest._aResult._sPlace), said: text(contest._aResult._sCritique) } : null,
-    announcement: html(by?._sGlobalSubmissionAnnouncement),
+    announcement: author ? html(by._sGlobalSubmissionAnnouncement) : '',
 
     by: author && {
       ...author,

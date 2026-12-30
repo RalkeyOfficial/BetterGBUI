@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { answer, artwork } from './lists.ts';
+import { answerPost } from './posts.ts';
 
 export const PORT = 47200;
 export const SITE = `http://localhost:${PORT}`;
@@ -98,7 +99,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (typeof reply?.body === 'string') return send(res, reply.status ?? 200, 'text/html', reply.body);
     if (reply?.body !== undefined) return send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
     if (reply?.status && reply.status >= 400) return send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
-    const made = answer(path, query, method);
+    const made = answer(path, query, method) ?? answerPost(path, method);
     if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
     const file = join(API, `${path}.json`);

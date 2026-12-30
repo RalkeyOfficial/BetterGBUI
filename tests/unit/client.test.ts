@@ -45,3 +45,27 @@ test('changes are sent as json', async () => {
   expect(init).toMatchObject({ method: 'PATCH', body: '{"_sPane":"Messages"}', credentials: 'include' });
   expect(new Headers(init!.headers).get('content-type')).toBe('application/json');
 });
+
+test('five requests at most run at once, the rest wait their turn', async () => {
+  let running = 0;
+  let most = 0;
+  const open: (() => void)[] = [];
+  vi.stubGlobal('fetch', () => {
+    most = Math.max(most, ++running);
+    return new Promise((resolve) => open.push(() => (running--, resolve(new Response('{}')))));
+  });
+  const all = Array.from({ length: 12 }, (_, i) => apiGet(`Mod/${i}`));
+  await vi.waitFor(() => expect(open).toHaveLength(5));
+  while (open.length) {
+    open.shift()!();
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  await Promise.all(all);
+  expect(most).toBe(5);
+});
+
+test('a request that fails makes room for the next', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  const all = await Promise.allSettled(Array.from({ length: 8 }, () => apiGet('Mod/1')));
+  expect(all.every((r) => r.status === 'rejected')).toBe(true);
+});

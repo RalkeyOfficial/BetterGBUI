@@ -35,9 +35,23 @@ async function read<T>(response: Response): Promise<T> {
   return body;
 }
 
+/** A page of a post asks for a lot. More at once than this only makes GameBanana slower. */
+const AT_ONCE = 5;
+let running = 0;
+const waiting: (() => void)[] = [];
+
 export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
-  // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
-  return read(await request(path, { cache: 'no-store' }, timeoutMs));
+  if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
+    return await read(await request(path, { cache: 'no-store' }, timeoutMs));
+  } finally {
+    // The next one takes over this place.
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
 }
 
 /** Changes something on the account and gives the answer. */

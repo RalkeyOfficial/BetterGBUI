@@ -111,3 +111,20 @@ export const fullMod = (id: number, more: object = {}): any => ({
   _aEmbeddables: { _sEmbeddableImageBaseUrl: `${SITE}/mods/embeddables/${id}` },
   ...more,
 });
+
+/** The mod with everything. All other numbers below 1000 give a bare post. */
+export const FULL = 700;
+const KINDS = ['Mod', 'Sound', 'Script', 'Wip', 'Tool', 'Tutorial', 'Question', 'Request', 'Review', 'Poll', 'Idea', 'Thread', 'Blog', 'News', 'Jam', 'Project', 'Spray', 'Model', 'Concept', 'Bug', 'Event', 'Wiki'];
+
+/** The answer to a request about one post, or nothing when it is about something else. */
+export function answerPost(path: string, method: string): unknown {
+  const [model, number, part] = path.split('/') as [string, string?, string?];
+  const id = Number(number);
+  if (method !== 'GET' || !id || id >= 1000) return;
+  if (model === 'File' && !part) return { _aArchiveFileTree: { 0: 'readme.txt', mods: { 0: 'skin.pac', textures: ['fur.dds'] } } };
+  if (!KINDS.includes(model) || id === 404) return;
+  if (part === 'ProfilePage') return model === 'Mod' && id === FULL ? fullMod(id) : bare(id, { _sName: `${model} ${id}` });
+  if (part === 'Config') return { _aAccess: {} };
+  if (part === 'DownloadPage')
+    return { _sSubmitterInstructions: '<p>Put it in the mods folder.</p>', _aSupportedModManagers: { Hedge: { _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1` } } };
+}
