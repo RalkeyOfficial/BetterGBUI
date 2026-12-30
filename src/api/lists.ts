@@ -89,10 +89,11 @@ export const homeFeed =
       entry,
     );
 
-export const featuredList =
-  ({ model, game, sort }: { model?: string; game?: number; sort?: string }): ListSource<Entry> =>
-  (number) =>
-    page('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game, _sSort: sort }, entry);
+/** The latest featured first. GameBanana's own list has no other order, so the most liked come from the section's list. */
+export const featuredList = ({ model, game, liked }: { model?: string; game?: number; liked?: boolean }): ListSource<Entry> =>
+  liked && model
+    ? sectionList(model, { sort: 'Generic_MostLiked', filters: { Generic_WasFeatured: 'true' } })
+    : (number) => page('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game }, entry);
 
 export const replyList =
   ({ model, game }: { model?: string; game?: number }): ListSource<Reply> =>

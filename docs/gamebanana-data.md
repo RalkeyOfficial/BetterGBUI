@@ -10,7 +10,7 @@ All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026
 | `{Model}/ListFilterConfig` | The orders and filters that section offers: `_aSorts`, `_aFilters` with `_sType` (`hidden`, `name`, `bool`, `select`) |
 | `Game/{id}/Subfeed?_sSort=default\|new\|updated&_nPage=` | Everything of a game in GameBanana's own order. `_csvModelInclusions=Mod` for one section, `_sName` for text in the title. No other filters, always 15 per page |
 | `Util/Homepage/Submissions?_sSort=default\|new\|updated&_nPage=&_nPerpage=15` | The feed of the homepage. `_bFilterBySubscribedGames=true` for followed games, `_csvGameRowIdExclusions=1,2` leaves games out |
-| `Util/List/Featured?_nPage=` | Everything ever featured, with `_sModelName` or `_idGameRow` |
+| `Util/List/Featured?_nPage=` | Everything ever featured, latest first, with `_sModelName` or `_idGameRow`. `_sSort` is ignored. The most liked are in `{Model}/Index` with `_aFilters[Generic_WasFeatured]=true` |
 | `Util/Generic/Discussions?_nPage=&_nPerpage=10` | Latest replies as pairs of `_aSubmission` and `_aPost`, with `_sModelName` and `_idGameRow` |
 | `Util/Search/Results?_sSearchString=&_sOrder=&_csvFields=&_nPage=` | Search, with `_sModelName` and `_idGameRow`. `_aMetadata._aSectionMatchCounts` has the number of results per section |
 

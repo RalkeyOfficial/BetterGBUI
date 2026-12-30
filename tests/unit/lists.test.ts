@@ -62,8 +62,12 @@ test('featured and replies', async () => {
   const fetch = stubFetch({ 'Util/List/Featured': json(page([1])), 'Util/Generic/Discussions': json({ _aRecords: [reply, reply], _aMetadata: { _nRecordCount: 1 } }) });
   await featuredList({ game: 7 })(3);
   expect(asked(fetch)[1]).toEqual({ _nPage: '3', _idGameRow: '7' });
-  await featuredList({ model: 'Mod', sort: 'Generic_MostLiked' })(1);
-  expect(asked(fetch)[1]).toEqual({ _nPage: '1', _sModelName: 'Mod', _sSort: 'Generic_MostLiked' });
+  await featuredList({ model: 'Mod' })(1);
+  expect(asked(fetch)[1]).toEqual({ _nPage: '1', _sModelName: 'Mod' });
+  const liked = stubFetch({ 'Sound/Index': json(page([1])) });
+  await featuredList({ model: 'Sound', liked: true })(2);
+  expect(asked(liked)).toEqual(['Sound/Index', { _nPerpage: '15', _nPage: '2', _sSort: 'Generic_MostLiked', '_aFilters[Generic_WasFeatured]': 'true' }]);
+  vi.stubGlobal('fetch', fetch);
   const replies = await replyList({ model: 'Mod', game: 7 })(1);
   expect(asked(fetch)[1]).toEqual({ _nPage: '1', _nPerpage: '10', _sModelName: 'Mod', _idGameRow: '7' });
   expect(replies.items.map((r) => r.key)).toEqual([9]);

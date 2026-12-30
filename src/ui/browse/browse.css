@@ -306,7 +306,8 @@
   background: #202020;
 }
 
-.filters > label {
+.filters > label,
+.filters > .one {
   display: grid;
   gap: 6px;
 }
@@ -2004,4 +2005,22 @@ button.thumb .icon {
 
 .browse .stories.one.guides .story {
   grid-template-columns: 128px minmax(0, 1fr);
+}
+
+/* A sensitive picture GameBanana has no blurred copy of. */
+.cover:first-child {
+  background: none;
+}
+
+.blank img {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: none;
+}
+
+.welcome {
+  margin-bottom: 20px;
 }

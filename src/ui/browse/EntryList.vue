@@ -34,7 +34,7 @@ const what = computed(() => (props.model && !['Game', 'Member'].includes(props.m
   <div :class="{ stale: list.stale.value }" :aria-busy="list.state.value === 'loading'">
     <slot v-if="!items.length && list.state.value === 'done'"><p class="nothing">Nothing here yet.</p></slot>
     <div v-else-if="look === 'games'" class="covers">
-      <GameTile v-for="game in items" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" />
+      <GameTile v-for="game in items" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" />
     </div>
     <div v-else-if="look === 'people'" class="people">
       <a v-for="member in items" :key="member.key" :href="member.url"><img v-if="member.icon || member.avatar" :src="member.icon || member.avatar" alt="" loading="lazy" /><b>{{ member.name }}</b></a>
