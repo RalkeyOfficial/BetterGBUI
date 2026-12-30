@@ -59,8 +59,14 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   const replies = new Map<string, Reply>();
   const hits: Hit[] = [];
 
+  // GameBanana lets browsers keep what it tells guests, and nothing it tells members.
   const send = (res: ServerResponse, status: number, type: string, body: string) =>
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
+    res
+      .writeHead(status, {
+        'content-type': type,
+        'cache-control': body.includes('"_bIsLoggedIn":false') ? 'public, max-age=600' : 'no-store',
+      })
+      .end(body);
 
   async function data(res: ServerResponse, path: string, method: string) {
     const reply = replies.get(path);

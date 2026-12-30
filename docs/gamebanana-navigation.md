@@ -84,3 +84,5 @@ Marking as seen. The first two are sent by GameBanana's own script the first tim
 - Activity: `PATCH Member/Activity/MarkAsSeen`.
 - One notification: `PATCH Member/PersonalNotifications/MarkAsSeen` with its `_aRowIds`.
 - All notifications: `PATCH Member/PersonalNotifications/MarkAllAsSeen`.
+
+`Member/UiConfig` answers guests with `cache-control: public, max-age=600` and members with `no-store`. A request that may use the browser's cache can therefore still say "guest" for ten minutes after logging in, so ours never use it.

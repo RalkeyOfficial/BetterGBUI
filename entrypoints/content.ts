@@ -63,7 +63,8 @@ async function framed(ctx: ContentScriptContext) {
 /** On a page of the member's own account: our sections, or at least the way back to our view. */
 async function settingsSide(ctx: ContentScriptContext) {
   if (!location.pathname.startsWith('/members/')) return;
-  const { id } = cachedAccount() ?? (await refreshAccount().catch(() => ({ id: null })));
+  // The tab may still think of a guest who has just logged in.
+  const id = cachedAccount()?.id ?? (await refreshAccount().catch(() => null))?.id ?? null;
   const item = placeOfPage(new URL(location.href), id);
   if (!item || item.place === 'bell' || item.place === 'menu') return;
   if (SECTIONS.some((key) => key === item.place)) makeRoomForSections();

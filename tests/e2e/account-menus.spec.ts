@@ -226,6 +226,26 @@ test('logging out forgets the account', async ({ page, server }) => {
   expect(await page.evaluate(() => sessionStorage.getItem('bgbui:withheld'))).toBeNull();
 });
 
+test('logging in changes the bar on a page visited before', async ({ page, server }) => {
+  asGuest(server);
+  await page.goto('/mods/123');
+  await expect(link(page, 'Log in')).toBeVisible();
+  await link(page, 'Log in').click();
+  server.reset();
+  await page.goto('/mods/123');
+  await expect(button(page, /^Your account/)).toBeVisible();
+  await expect(link(page, 'Log in')).toHaveCount(0);
+});
+
+test('a page the browser restores asks again who is visiting', async ({ page, server }) => {
+  asGuest(server);
+  await page.goto('/mods/123');
+  await expect(link(page, 'Log in')).toBeVisible();
+  server.reset();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(button(page, /^Your account/)).toBeVisible();
+});
+
 test('one failing menu does not break the bar', async ({ page, server }) => {
   server.set('Member/PersonalNotifications', { status: 500 });
   await page.goto('/mods/123');

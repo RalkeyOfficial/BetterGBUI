@@ -15,6 +15,13 @@ export function refreshAccount(): Promise<Account> {
   return loading;
 }
 
+// Back can restore a page from before the visitor logged in or out.
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  loading = undefined;
+  refreshAccount().catch(() => {});
+});
+
 export function forgetDot(kind: keyof Account['unseen']): void {
   if (!account.value) return;
   account.value = { ...account.value, unseen: { ...account.value.unseen, [kind]: false } };

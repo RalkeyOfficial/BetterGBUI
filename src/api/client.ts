@@ -25,7 +25,8 @@ async function request(path: string, init: RequestInit, timeoutMs: number): Prom
 }
 
 export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
-  const response = await request(path, {}, timeoutMs);
+  // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
+  const response = await request(path, { cache: 'no-store' }, timeoutMs);
   let body: any;
   try {
     body = await response.json();

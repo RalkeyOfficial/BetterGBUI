@@ -83,3 +83,12 @@ test('the original form still saves by itself', async ({ page, server }) => {
   await expect.poll(() => server.count('/members/settings/identity/1000001', 'POST')).toBe(1);
   expect(server.hits.find((h) => h.method === 'POST')!.body).toBe('x7f3=Alex');
 });
+
+test('the sections are there right after logging in', async ({ page, server }) => {
+  asGuest(server);
+  await page.goto('/mods/123');
+  await expect(page.locator('bgbui-bar').getByRole('link', { name: 'Log in' })).toBeVisible();
+  server.reset();
+  await page.goto('/members/settings/identity/1000001');
+  await expect(page.locator('bgbui-side').getByRole('link', { name: 'Privacy and content' })).toBeVisible();
+});
