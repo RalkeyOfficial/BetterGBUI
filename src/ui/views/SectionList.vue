@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type SectionKey, viewHref } from '../../mode';
 import { PLACES } from '../../nav/places';
-import Icon, { type IconName } from '../Icon.vue';
+import Icon from '../Icon.vue';
+import type { IconName } from '../icons';
 
 defineProps<{ sections: SectionKey[]; current: SectionKey | null }>();
 </script>

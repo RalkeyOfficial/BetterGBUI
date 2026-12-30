@@ -1,38 +1,133 @@
 import { type Ref, shallowRef } from 'vue';
-import { parseView, type View, viewHref } from '../../mode';
+import { parseView, type View } from '../../mode';
 import { PLACES } from '../../nav/places';
+import { sectionOf } from '../../nav/sections';
+
+/** Where the visitor was on a page, kept with its entry in the browser's history. */
+interface Spot {
+  y: number;
+  /** How many pages of its list were loaded. */
+  pages: number;
+}
 
 const view = shallowRef<View | null>(null);
+const address = shallowRef(new URL(location.href));
+let pages = 1;
+let back: Spot | null = null;
 
-export function titleOf({ name, section }: View): string {
-  if (name === 'settings') return `${PLACES[section ?? 'account'].title} - Settings`;
-  return `${name === 'all' ? 'All pages' : PLACES[name].title} - GameBanana`;
+const SITE = 'GameBanana';
+
+export function titleOf(view: View): string {
+  switch (view.name) {
+    case 'home':
+      return SITE;
+    case 'games':
+      return `Games - ${SITE}`;
+    case 'search':
+      return `Search - ${SITE}`;
+    case 'section':
+      return `${sectionOf(view.model).name} - ${SITE}`;
+    case 'featured':
+      return `Best of ${SITE}`;
+    // The page itself puts the game's name here once it knows it.
+    case 'game':
+    case 'category':
+      return SITE;
+    case 'community':
+      return `Community - ${SITE}`;
+    case 'settings':
+      return `${PLACES[view.section].title} - Settings`;
+    default:
+      return `${view.name === 'all' ? 'All pages' : PLACES[view.name].title} - ${SITE}`;
+  }
 }
 
 /** The view on screen, once `startRouter` has run. */
 export const useView = (): Ref<View> => view as Ref<View>;
 
+/** The address on screen, with the order and filters of a list. */
+export const useAddress = (): Ref<URL> => address;
+
+/** The number of pages to load at once, more than one after coming back to a list. */
+export const pagesToShow = (): number => Math.min(back?.pages ?? 1, 6);
+
+export function rememberPages(count: number): void {
+  pages = count;
+}
+
+function saveSpot(): void {
+  history.replaceState({ y: Math.round(window.scrollY), pages } satisfies Spot, '');
+}
+
+/** Goes back to where the visitor was, and stays there while the page above it is still filling up. */
+function returnTo(spot: Spot | null): void {
+  back = spot;
+  if (!spot?.y) return;
+  const go = () => window.scrollTo(0, spot.y);
+  const stop = () => {
+    observer.disconnect();
+    for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.removeEventListener(type, stop, true);
+  };
+  const observer = new ResizeObserver(go);
+  observer.observe(document.body);
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.addEventListener(type, stop, true);
+  setTimeout(stop, 4000);
+}
+
+function show(next: View, url: URL): void {
+  address.value = url;
+  view.value = next;
+}
+
 export function startRouter(first: View): void {
-  view.value = first;
+  show(first, new URL(location.href));
+  history.scrollRestoration = 'manual';
+  returnTo(history.state as Spot | null);
+  window.addEventListener('pagehide', saveSpot);
   window.addEventListener('popstate', () => {
-    const next = parseView(new URL(location.href));
-    if (next) view.value = next;
-    else location.reload();
+    const url = new URL(location.href);
+    const next = parseView(url);
+    if (!next) return location.reload();
+    returnTo(history.state as Spot | null);
+    pages = 1;
+    show(next, url);
+    if (!back?.y) window.scrollTo(0, 0);
   });
 }
 
-export function goTo(next: View): void {
-  if (viewHref(next) !== location.href) history.pushState(null, '', viewHref(next));
-  view.value = parseView(new URL(location.href));
+/** Opens one of our own pages without loading a new one. */
+export function goTo(href: string): void {
+  const url = new URL(href);
+  const next = parseView(url);
+  if (!next) return location.assign(href);
+  if (url.href !== location.href) {
+    saveSpot();
+    history.pushState(null, '', url);
+  }
+  back = null;
+  pages = 1;
+  show(next, url);
   window.scrollTo(0, 0);
+}
+
+/** Changes the order or filters in the address. Nothing is added to the history, so Back leaves the list. */
+export function setQuery(change: Record<string, string | null>): void {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null || value === '') url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  back = null;
+  pages = 1;
+  history.replaceState(null, '', url);
+  address.value = url;
 }
 
 /** Lets plain clicks on links to our views skip loading a page. New tabs and other links stay as they are. */
 export function followViewLinks(event: MouseEvent): void {
   const plain = event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
   const a = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-  const next = view.value && plain && a && parseView(new URL(a.href));
-  if (!next) return;
+  if (!view.value || !plain || !a || a.target || !parseView(new URL(a.href))) return;
   event.preventDefault();
-  goTo(next);
+  goTo(a.href);
 }

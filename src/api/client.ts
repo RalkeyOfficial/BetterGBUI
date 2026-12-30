@@ -24,9 +24,7 @@ async function request(path: string, init: RequestInit, timeoutMs: number): Prom
   return response;
 }
 
-export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
-  // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
-  const response = await request(path, { cache: 'no-store' }, timeoutMs);
+async function read<T>(response: Response): Promise<T> {
   let body: any;
   try {
     body = await response.json();
@@ -36,6 +34,14 @@ export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
   if (body?._sErrorCode) throw new ApiError('http', response.status);
   return body;
 }
+
+export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
+  // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
+  return read(await request(path, { cache: 'no-store' }, timeoutMs));
+}
+
+/** Changes something on the account and gives the answer. */
+export const apiSend = async <T>(method: 'POST' | 'DELETE', path: string): Promise<T> => read(await request(path, { method }, 10_000));
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {
   const headers = { 'content-type': 'application/json' };

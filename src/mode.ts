@@ -1,38 +1,110 @@
+import { bySlug, sectionOf } from './nav/sections';
 import { ORIGIN, gb } from './origin';
 
 const SECTION_KEYS = ['account', 'privacy', 'appearance', 'profile', 'creating', 'other'] as const;
-const VIEW_NAMES = ['settings', 'activity', 'people', 'status', 'uploads', 'all'] as const;
+const PLACE_NAMES = ['activity', 'people', 'status', 'uploads', 'all'] as const;
+/** Tabs of a game that are not a section, with the part of GameBanana's address for them. */
+const GAME_TABS = { start: 'start', featured: 'featured', replies: 'discussions' } as const;
 
 export type SectionKey = (typeof SECTION_KEYS)[number];
-export type ViewName = (typeof VIEW_NAMES)[number];
-export interface View {
-  name: ViewName;
-  section?: SectionKey;
-}
+export type PlaceName = (typeof PLACE_NAMES)[number];
+export type View =
+  | { name: 'settings'; section: SectionKey }
+  | { name: PlaceName }
+  | { name: 'home' | 'games' | 'search' }
+  | { name: 'section' | 'featured'; model: string }
+  /** The tab is a section's model name, `start`, `about`, `featured` or `replies`. */
+  | { name: 'game'; id: number; tab: string }
+  | { name: 'category'; model: string; id: number }
+  /** The tab is a section's model name, `spotlight` or `replies`. */
+  | { name: 'community'; tab: string };
 export type Mode = { kind: 'replaced'; view: View } | { kind: 'framed' } | { kind: 'original'; failed: boolean };
 
 const ORIGINAL = 'bgbui:original';
 const ONCE = 'bgbui:once';
 
-export function viewHref(view: View): string {
-  return `${ORIGIN}/?bgbui=${view.name}${view.section ? `/${view.section}` : ''}`;
+function pathOf(view: View): string {
+  switch (view.name) {
+    case 'home':
+      return '/';
+    case 'games':
+    case 'search':
+      return `/${view.name}`;
+    case 'section':
+      return `/${sectionOf(view.model).slug}`;
+    case 'featured':
+      return `/${sectionOf(view.model).slug}/featured`;
+    case 'category':
+      return `/${sectionOf(view.model).slug}/cats/${view.id}`;
+    case 'community':
+      if (view.tab === 'spotlight') return '/?bgbui=community';
+      return view.tab === 'replies' ? '/discussions' : `/${sectionOf(view.tab).slug}`;
+    case 'game': {
+      const { id, tab } = view;
+      if (tab === 'Mod') return `/games/${id}`;
+      if (tab === 'about') return `/?bgbui=game/${id}/about`;
+      const own = Object.entries(GAME_TABS).find(([key]) => key === tab)?.[1];
+      return own ? `/games/${own}/${id}` : `/${sectionOf(tab).slug}/games/${id}`;
+    }
+    case 'settings':
+      return `/?bgbui=settings/${view.section}`;
+    default:
+      return `/?bgbui=${view.name}`;
+  }
+}
+
+export const viewHref = (view: View): string => ORIGIN + pathOf(view);
+
+function parseOwn(value: string): View | null {
+  const [first, second, third] = value.split('/');
+  if (first === 'settings') return { name: 'settings', section: SECTION_KEYS.find((s) => s === second) ?? 'account' };
+  if (first === 'community') return { name: 'community', tab: 'spotlight' };
+  if (first === 'game' && /^\d+$/.test(second ?? '') && third === 'about') return { name: 'game', id: Number(second), tab: 'about' };
+  const name = PLACE_NAMES.find((v) => v === first);
+  return name ? { name } : null;
 }
 
 export function parseView(url: URL): View | null {
-  if (/^\/members\/settings\/\d+\/?$/.test(url.pathname)) return { name: 'settings', section: 'account' };
-  if (url.pathname !== '/') return null;
-  const [first, second] = (url.searchParams.get('bgbui') ?? '').split('/');
-  const name = VIEW_NAMES.find((v) => v === first);
-  if (!name) return null;
-  if (name !== 'settings') return { name };
-  return { name, section: SECTION_KEYS.find((s) => s === second) ?? 'account' };
+  if (url.origin !== ORIGIN) return null;
+  if (url.pathname === '/') {
+    const own = url.searchParams.get('bgbui');
+    if (own !== null) return parseOwn(own);
+    // GameBanana's own homepage has to handle this one.
+    return url.hash === '#ccpa-optout' ? null : { name: 'home' };
+  }
+  const parts = url.pathname.split('/').slice(1);
+  if (parts.at(-1) === '') parts.pop();
+  const [first = '', second, third, ...more] = parts;
+  if (more.length) return null;
+  const id = /^\d+$/.test(third ?? '') ? Number(third) : null;
+
+  if (first === 'members') return second === 'settings' && id !== null ? { name: 'settings', section: 'account' } : null;
+  if (first === 'games') {
+    if (second === undefined) return { name: 'games' };
+    if (third === undefined) return /^\d+$/.test(second) ? { name: 'game', id: Number(second), tab: 'Mod' } : null;
+    // Rules are a part of Get started.
+    const tab = second === 'rules' ? 'start' : Object.entries(GAME_TABS).find(([, path]) => path === second)?.[0];
+    return tab && id !== null ? { name: 'game', id, tab } : null;
+  }
+  if (second === undefined && first === 'search') return { name: 'search' };
+  if (second === undefined && first === 'discussions') return { name: 'community', tab: 'replies' };
+
+  const section = bySlug(first);
+  if (!section) return null;
+  const { model } = section;
+  if (second === undefined) return section.community ? { name: 'community', tab: model } : { name: 'section', model };
+  if (second === 'featured' && third === undefined) return { name: 'featured', model };
+  if (id === null) return null;
+  if (second === 'games') return { name: 'game', id, tab: model };
+  return second === 'cats' ? { name: 'category', model, id } : null;
 }
 
 /** GameBanana's own page for an address, which for our views is the closest one it has. No visitor means we do not know who it is. */
 export function originalHref(url: URL, visitor: { id: number | null } | null): string {
   const view = parseView(url);
-  if (!view || url.pathname !== '/') return url.href;
-  if (view.name === 'all' || !visitor) return gb('/');
+  if (!view || url.pathname !== '/' || view.name === 'home') return url.href;
+  if (view.name === 'game') return gb(`/games/${view.id}`);
+  if (view.name === 'all' || view.name === 'community' || !visitor) return gb('/');
   return gb(visitor.id ? `/members/settings/${visitor.id}` : '/members/account/login');
 }
 

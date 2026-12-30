@@ -66,7 +66,7 @@ function load() {
       </ul>
     </template>
     <hr />
-    <a :href="viewHref({ name: 'settings' })"><Icon name="settings" />Settings</a>
+    <a :href="viewHref({ name: 'settings', section: 'account' })"><Icon name="settings" />Settings</a>
     <button v-if="staff" type="button" @click="openOriginal"><Icon name="wrench" />Staff tools</button>
     <button type="button" @click="openOriginal"><Icon name="undo-2" />View original page</button>
     <hr />

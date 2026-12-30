@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
-import Icon, { type IconName } from './Icon.vue';
+import Icon from './Icon.vue';
+import type { IconName } from './icons';
 
 const props = defineProps<{
   label: string;

@@ -1,0 +1,25 @@
+/** 6498 as "6.5k". */
+export function short(n: number): string {
+  if (n >= 999_500) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 9950) return `${Math.round(n / 1e3)}k`;
+  return n >= 1000 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+}
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+export const now = (): number => Date.now() / 1000;
+
+/** How long ago, as "5m", "3h", "2d", "4mo" or "1y". */
+export function ago(time: number, at = now()): string {
+  const seconds = Math.max(0, at - time);
+  if (seconds < HOUR) return `${Math.max(1, Math.floor(seconds / MINUTE))}m`;
+  if (seconds < DAY) return `${Math.floor(seconds / HOUR)}h`;
+  if (seconds < 31 * DAY) return `${Math.floor(seconds / DAY)}d`;
+  if (seconds < 365 * DAY) return `${Math.floor(seconds / (30.42 * DAY))}mo`;
+  return `${Math.floor(seconds / (365 * DAY))}y`;
+}
+
+export const isRecent = (time: number): boolean => now() - time < DAY;
+export const full = (n: number): string => n.toLocaleString('en');
+export const amount = (n: number, one: string, more = `${one}s`): string => `${full(n)} ${n === 1 ? one : more}`;

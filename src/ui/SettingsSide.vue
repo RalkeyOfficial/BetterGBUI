@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { type SectionKey, viewHref, type ViewName } from '../mode';
+import { type SectionKey, viewHref, type PlaceName } from '../mode';
 import { type KnownItem, PLACES, SECTIONS } from '../nav/places';
 import SectionList from './views/SectionList.vue';
 
@@ -8,7 +8,7 @@ const props = defineProps<{ item: KnownItem }>();
 
 const section = computed(() => SECTIONS.find((key) => key === props.item.place) ?? null);
 const backHref = computed(() =>
-  viewHref(section.value ? { name: 'settings', section: section.value } : { name: props.item.place as ViewName }),
+  viewHref(section.value ? { name: 'settings', section: section.value } : { name: props.item.place as PlaceName }),
 );
 const listed: SectionKey[] = SECTIONS.filter((key) => key !== 'other');
 </script>

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { decideMode, fallBackOnce, leaveOriginal, originalHref, parseView, showOriginal, viewHref } from '../../src/mode';
+import { decideMode, fallBackOnce, leaveOriginal, originalHref, parseView, showOriginal, type View, viewHref } from '../../src/mode';
 
 const SITE = 'https://gamebanana.com';
 const url = (path: string) => new URL(path, SITE);
@@ -13,12 +13,77 @@ test.each([
   ['/?bgbui=settings/nonsense', { name: 'settings', section: 'account' }],
   ['/members/settings/1000001', { name: 'settings', section: 'account' }],
   ['/?bgbui=all', { name: 'all' }],
+  ['/', { name: 'home' }],
+  ['/?ref=somewhere', { name: 'home' }],
+  ['/games', { name: 'games' }],
+  ['/games/', { name: 'games' }],
+  ['/games?_sSort=Generic_Newest', { name: 'games' }],
+  ['/games/6498', { name: 'game', id: 6498, tab: 'Mod' }],
+  ['/mods/games/6498', { name: 'game', id: 6498, tab: 'Mod' }],
+  ['/tuts/games/6498', { name: 'game', id: 6498, tab: 'Tutorial' }],
+  ['/games/start/6498', { name: 'game', id: 6498, tab: 'start' }],
+  ['/games/rules/6498', { name: 'game', id: 6498, tab: 'start' }],
+  ['/games/featured/6498', { name: 'game', id: 6498, tab: 'featured' }],
+  ['/games/discussions/6498', { name: 'game', id: 6498, tab: 'replies' }],
+  ['/collections/games/6498', { name: 'game', id: 6498, tab: 'Collection' }],
+  ['/?bgbui=game/6498/about', { name: 'game', id: 6498, tab: 'about' }],
+  ['/mods/cats/3330', { name: 'category', model: 'Mod', id: 3330 }],
+  ['/sounds/cats/3542?_sSort=Generic_MostLiked', { name: 'category', model: 'Sound', id: 3542 }],
+  ['/mods', { name: 'section', model: 'Mod' }],
+  ['/tuts', { name: 'section', model: 'Tutorial' }],
+  ['/mods/featured', { name: 'featured', model: 'Mod' }],
+  ['/search?_sSearchString=sonic', { name: 'search' }],
+  ['/search', { name: 'search' }],
+  ['/?bgbui=community', { name: 'community', tab: 'spotlight' }],
+  ['/discussions', { name: 'community', tab: 'replies' }],
+  ['/polls', { name: 'community', tab: 'Poll' }],
+  ['/questions', { name: 'community', tab: 'Question' }],
+  ['/studios', { name: 'community', tab: 'Studio' }],
 ])('%s is our view', (path, view) => expect(parseView(url(path))).toEqual(view));
 
-test.each(['/', '/mods/123', '/members/settings/identity/1000001', '/?bgbui=nonsense', '/?bgbui=toString', '/mods?bgbui=settings'])(
-  '%s is not ours',
-  (path) => expect(parseView(url(path))).toBeNull(),
-);
+test.each([
+  '/mods/123',
+  '/mods/add',
+  '/games/add',
+  '/games/abc',
+  '/games/6498/extra',
+  '/games/cattree/6498',
+  '/members',
+  '/members/games/6498',
+  '/toString/games/6498',
+  '/toString',
+  '/mods/cats/',
+  '/polls/5435',
+  '/members/settings/identity/1000001',
+  '/?bgbui=nonsense',
+  '/?bgbui=toString',
+  '/?bgbui=game/abc/about',
+  '/#ccpa-optout',
+  'https://discord.gg/',
+  'https://example.com/games/6498',
+])('%s is not ours', (path) => expect(parseView(url(path))).toBeNull());
+
+test.each([
+  [{ name: 'home' }, '/'],
+  [{ name: 'games' }, '/games'],
+  [{ name: 'game', id: 7, tab: 'Mod' }, '/games/7'],
+  [{ name: 'game', id: 7, tab: 'Wip' }, '/wips/games/7'],
+  [{ name: 'game', id: 7, tab: 'start' }, '/games/start/7'],
+  [{ name: 'game', id: 7, tab: 'featured' }, '/games/featured/7'],
+  [{ name: 'game', id: 7, tab: 'replies' }, '/games/discussions/7'],
+  [{ name: 'game', id: 7, tab: 'Collection' }, '/collections/games/7'],
+  [{ name: 'game', id: 7, tab: 'about' }, '/?bgbui=game/7/about'],
+  [{ name: 'category', model: 'Mod', id: 9 }, '/mods/cats/9'],
+  [{ name: 'section', model: 'Tool' }, '/tools'],
+  [{ name: 'featured', model: 'Sound' }, '/sounds/featured'],
+  [{ name: 'search' }, '/search'],
+  [{ name: 'community', tab: 'spotlight' }, '/?bgbui=community'],
+  [{ name: 'community', tab: 'replies' }, '/discussions'],
+  [{ name: 'community', tab: 'Club' }, '/clubs'],
+] as [View, string][])('%o has an address of its own', (view, path) => {
+  expect(viewHref(view)).toBe(SITE + path);
+  expect(parseView(url(path))).toEqual(view);
+});
 
 test('view addresses are readable', () => {
   expect(viewHref({ name: 'settings', section: 'privacy' })).toBe(`${SITE}/?bgbui=settings/privacy`);
@@ -30,19 +95,19 @@ test('original lasts until it is left', () => {
   expect(decideMode(url('/mods'), sessionStorage)).toEqual({ kind: 'original', failed: false });
   expect(decideMode(url('/?bgbui=settings'), sessionStorage)).toEqual({ kind: 'original', failed: false });
   leaveOriginal(sessionStorage);
-  expect(decideMode(url('/mods'), sessionStorage)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/mods/123'), sessionStorage)).toEqual({ kind: 'framed' });
 });
 
 test('a fallback counts for one load of one page', () => {
   fallBackOnce(`${SITE}/members/settings/1000001`, sessionStorage);
-  expect(decideMode(url('/mods'), sessionStorage)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/mods/123'), sessionStorage)).toEqual({ kind: 'framed' });
   expect(decideMode(url('/members/settings/1000001'), sessionStorage)).toEqual({ kind: 'original', failed: true });
   expect(decideMode(url('/members/settings/1000001'), sessionStorage).kind).toBe('replaced');
 });
 
 test('storage that is blocked counts as no flags', () => {
   const blocked = { getItem: () => { throw new Error('denied'); } } as unknown as Storage;
-  expect(decideMode(url('/mods'), blocked)).toEqual({ kind: 'framed' });
+  expect(decideMode(url('/mods/123'), blocked)).toEqual({ kind: 'framed' });
 });
 
 test('each view has an original', () => {
@@ -54,4 +119,8 @@ test('each view has an original', () => {
   expect(originalHref(url('/?bgbui=settings'), null)).toBe(`${SITE}/`);
   expect(originalHref(url('/members/settings/1000001'), null)).toBe(`${SITE}/members/settings/1000001`);
   expect(originalHref(url('/mods/123'), null)).toBe(`${SITE}/mods/123`);
+  expect(originalHref(url('/games/7?_sSort=x'), member)).toBe(`${SITE}/games/7?_sSort=x`);
+  expect(originalHref(url('/'), member)).toBe(`${SITE}/`);
+  expect(originalHref(url('/?bgbui=community'), member)).toBe(`${SITE}/`);
+  expect(originalHref(url('/?bgbui=game/7/about'), member)).toBe(`${SITE}/games/7`);
 });

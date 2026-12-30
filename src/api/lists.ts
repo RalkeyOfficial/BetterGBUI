@@ -1,0 +1,119 @@
+import { ApiError, apiGet } from './client';
+import { type Entry, type Reply, toEntry, toReply, unique } from './entries';
+
+export interface SectionCount {
+  model: string;
+  name: string;
+  count: number;
+}
+export interface Page<T> {
+  items: T[];
+  /** Over all pages. */
+  total: number;
+  /** Nothing comes after this page. */
+  done: boolean;
+  /** Only search says how many it found per section. */
+  sections?: SectionCount[];
+}
+/** Gives one page of a list, counted from 1. */
+export type ListSource<T> = (page: number) => Promise<Page<T>>;
+
+/** The order and filters in an address, under GameBanana's own names. */
+export interface Query {
+  sort: string;
+  filters: Record<string, string>;
+}
+
+export function readQuery(url: URL): Query {
+  const filters: Record<string, string> = {};
+  for (const [key, value] of url.searchParams) {
+    const name = /^_aFilters\[(\w+)\]$/.exec(key)?.[1];
+    if (name && value) filters[name] = value;
+  }
+  return { sort: url.searchParams.get('_sSort') ?? '', filters };
+}
+
+export const filterKey = (name: string): string => `_aFilters[${name}]`;
+export const hasFilters = (query: Query): boolean => Object.keys(query.filters).length > 0;
+
+type Params = Record<string, string | number | boolean | undefined>;
+
+async function page<T extends { key: string | number }>(path: string, params: Params, read: (record: unknown) => T | null): Promise<Page<T>> {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key, String(value));
+  const answer = await apiGet<any>(`${path}?${search}`);
+  if (!Array.isArray(answer?._aRecords)) throw new ApiError('shape');
+  const { _aMetadata: about = {}, _aRecords: records } = answer;
+  const sections = about._aSectionMatchCounts?.map((s: any) => ({ model: s._sModelName, name: s._sPluralTitle, count: s._nMatchCount }));
+  return {
+    items: unique(records.map(read)),
+    total: about._nRecordCount ?? records.length,
+    done: about._bIsComplete === true || records.length === 0,
+    ...(sections && { sections: sections.filter((s: SectionCount) => s.count > 0) }),
+  };
+}
+
+const entry = (record: unknown): Entry | null => toEntry(record);
+
+export function sectionList(model: string, query: Query, fixed: Record<string, string | number> = {}): ListSource<Entry> {
+  const filters = Object.entries({ ...query.filters, ...fixed }).map(([name, value]) => [filterKey(name), value]);
+  return (number) =>
+    page(
+      `${model}/Index`,
+      { _nPerpage: 15, _nPage: number, _sSort: query.sort, ...Object.fromEntries(filters) },
+      // Studios and clubs do not say what they are everywhere.
+      (record: any) => toEntry(record, record?._sModelName ?? model),
+    );
+}
+
+export type FeedSort = 'default' | 'new' | 'updated';
+
+/** GameBanana's own ranking of a game. It takes no filters. */
+export const gameFeed =
+  (game: number, sort: FeedSort, model?: string): ListSource<Entry> =>
+  (number) =>
+    page(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model }, entry);
+
+export const homeFeed =
+  (sort: FeedSort, { followed, hidden }: { followed: boolean; hidden: number[] }): ListSource<Entry> =>
+  (number) =>
+    page(
+      'Util/Homepage/Submissions',
+      {
+        _nPage: number,
+        _nPerpage: 15,
+        _sSort: sort,
+        _bFilterBySubscribedGames: followed,
+        _csvGameRowIdExclusions: hidden.join() || undefined,
+      },
+      entry,
+    );
+
+export const featuredList =
+  ({ model, game, sort }: { model?: string; game?: number; sort?: string }): ListSource<Entry> =>
+  (number) =>
+    page('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game, _sSort: sort }, entry);
+
+export const replyList =
+  ({ model, game }: { model?: string; game?: number }): ListSource<Reply> =>
+  (number) =>
+    page('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game }, toReply);
+
+export const SEARCH_FIELDS = ['name', 'description', 'article', 'attribs', 'studio', 'owner', 'credits'] as const;
+
+export interface Search {
+  term: string;
+  model?: string;
+  game?: number;
+  order?: string;
+  fields?: string[];
+}
+
+export const searchList =
+  ({ term, model, game, order = 'best_match', fields = [...SEARCH_FIELDS] }: Search): ListSource<Entry> =>
+  (number) =>
+    page(
+      'Util/Search/Results',
+      { _sSearchString: term, _sOrder: order, _csvFields: fields.join(), _nPage: number, _sModelName: model, _idGameRow: game },
+      entry,
+    );

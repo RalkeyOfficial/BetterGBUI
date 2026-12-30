@@ -1,0 +1,141 @@
+import { plainText } from '../nav/html';
+import { sectionOf } from '../nav/sections';
+import { ORIGIN } from '../origin';
+
+export interface EntryGame {
+  id: number;
+  name: string;
+  icon: string;
+  url: string;
+}
+
+/** Anything GameBanana lists: a mod, a question, a game, a studio. */
+export interface Entry {
+  key: string;
+  id: number;
+  model: string;
+  /** What GameBanana calls it, such as "WiP". */
+  kind: string;
+  name: string;
+  url: string;
+  by: string;
+  byUrl: string;
+  avatar: string;
+  game: EntryGame | null;
+  category: string;
+  /** Only shown after a click. Its picture may not even be requested before that. */
+  covered: boolean;
+  picture: string | null;
+  large: string | null;
+  /** GameBanana's pixelated copy. */
+  blurred: string | null;
+  banner: string;
+  icon: string;
+  audio: string | null;
+  likes: number;
+  views: number;
+  posts: number;
+  added: number;
+  updated: number;
+  state: string;
+  progress: number | null;
+  bounty: number;
+  items: number | null;
+  featured: boolean;
+  period: string;
+  about: string;
+}
+
+export interface Reply {
+  key: number;
+  entry: Entry;
+  who: string;
+  avatar: string;
+  at: number;
+  said: string;
+}
+
+const text = (value: unknown): string => {
+  if (typeof value !== 'string') return '';
+  return /[<&]/.test(value) ? plainText(value) : value.trim();
+};
+const count = (value: unknown): number => {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? number : 0;
+};
+const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : '');
+const lastNumber = (url: string): number => Number(/\/(\d+)$/.exec(url)?.[1] ?? 0);
+
+export function toEntryGame(game: any): EntryGame | null {
+  const url = link(game?._sProfileUrl);
+  const id = Number(game?._idRow) || lastNumber(url);
+  return id ? { id, name: text(game._sName), icon: link(game._sIconUrl), url: url || `${ORIGIN}/games/${id}` } : null;
+}
+
+/** Reads one record of any of GameBanana's lists, or gives null when it is not something we can link to. */
+export function toEntry(record: any, model: string = record?._sModelName): Entry | null {
+  const id = Number(record?._idRow);
+  const url = link(record?._sProfileUrl);
+  if (!id || !url || !model) return null;
+  const shot = record._aPreviewContent?.screenshot;
+  const file = (...names: string[]): string | null => {
+    const name = names.map((key) => shot?.[key]).find(Boolean);
+    return name && link(shot._sBaseUrl) ? `${shot._sBaseUrl}/${name}` : null;
+  };
+  const identity = record._aPreviewContent?.identity;
+  return {
+    key: model + id,
+    id,
+    model,
+    kind: record._sSingularTitle || sectionOf(model).one,
+    name: text(record._sName) || `Untitled ${sectionOf(model).one}`,
+    url,
+    by: text(record._aSubmitter?._sName),
+    byUrl: link(record._aSubmitter?._sProfileUrl),
+    avatar: link(record._aSubmitter?._sAvatarUrl),
+    game: toEntryGame(record._aGame),
+    category: text(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
+    covered: record._sInitialVisibility !== 'show',
+    picture: file('_sFile530', '_sFile220', '_sFile'),
+    large: file('_sFile', '_sFile530', '_sFile220'),
+    blurred: file('_sFile220Sfw'),
+    banner: link(identity?._sBannerUrl),
+    icon: link(identity?._sIconUrl ?? identity?._sFlagUrl),
+    audio: link(record._aPreviewContent?.audio?._sUrl) || null,
+    likes: count(record._nLikeCount),
+    views: count(record._nViewCount),
+    posts: count(record._nPostCount),
+    added: count(record._tsDateAdded),
+    updated: count(record._tsDateUpdated),
+    state: text(record._sState ?? record._sDevelopmentState ?? record._sResolution),
+    progress: record._iCompletionPercentage == null ? null : count(record._iCompletionPercentage),
+    bounty: count(record._nBounty),
+    items: record._nItemCount == null ? null : count(record._nItemCount),
+    featured: record._bWasFeatured === true,
+    period: record._sPeriod ?? '',
+    about: text(record._sDescription),
+  };
+}
+
+export function toReply(record: any): Reply | null {
+  const entry = toEntry(record?._aSubmission);
+  const post = record?._aPost;
+  if (!entry || !post?._idRow) return null;
+  return {
+    key: post._idRow,
+    entry,
+    who: text(post._aPoster?._sName),
+    avatar: link(post._aPoster?._sAvatarUrl),
+    at: count(post._tsDateAdded),
+    said: text(String(post._sText ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')),
+  };
+}
+
+/** Leaves out what cannot be read, and the second of two equal ones. */
+export function unique<T extends { key: string | number }>(items: (T | null)[], known: Iterable<T> = []): T[] {
+  const seen = new Set([...known].map((item) => item.key));
+  return items.filter((item): item is T => item !== null && !seen.has(item.key) && !!seen.add(item.key));
+}
+
+export const toEntries = (records: unknown, model?: string): Entry[] =>
+  unique((Array.isArray(records) ? records : []).map((record) => toEntry(record, model)));
