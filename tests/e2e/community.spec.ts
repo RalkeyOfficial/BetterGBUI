@@ -41,12 +41,12 @@ test('the menu leads to Community and its tabs', async ({ page, server }) => {
 });
 
 test('latest replies can be narrowed down and grow', async ({ page, server }) => {
-  await page.setViewportSize({ width: 900, height: 600 });
+  await page.setViewportSize({ width: 900, height: 300 });
   await open(page, '/discussions');
-  await expect(items(page)).toHaveCount(10);
+  await expect(items(page)).toHaveCount(20);
   await expect(items(page).first()).toContainText('Mod 1Maker 1 Reply 1 & more');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(items(page)).toHaveCount(20);
+  await expect(items(page)).toHaveCount(25);
   await view(page).getByRole('navigation', { name: 'Section' }).getByRole('link', { name: 'Bugs' }).click();
   await expect(page).toHaveURL(`${SITE}/discussions?_sModelName=Bug`);
   await expect(items(page).first()).toContainText('Bug 1');

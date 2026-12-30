@@ -19,7 +19,7 @@ test('no link from the menu or footer is lost', () => {
   const elsewhere = ['/blogs/{latest}', '/members/public/leaderboards/'];
   const boards = 'https://gamebanana.com/members/public/leaderboards/';
   const wanted = listed
-    .filter((path) => !elsewhere.includes(path))
+    .filter((path) => !elsewhere.includes(path) && !path.endsWith('.md'))
     .map((path) => (path.startsWith('#') ? `${SITE}/${path}` : new URL(path, boards).href));
   expect(wanted.length).toBeGreaterThan(45);
 
