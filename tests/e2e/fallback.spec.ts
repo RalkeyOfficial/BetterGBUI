@@ -119,7 +119,7 @@ test('a bar without the feed still browses, and offers the original', async ({ p
   server.set('Member/UiConfig', { status: 500 });
   await page.goto('/mods/123');
   await bar(page).getByRole('button', { name: 'Browse' }).click();
-  await expect(bar(page).getByRole('link', { name: 'Discussions' })).toBeVisible();
+  await expect(bar(page).getByRole('link', { name: 'Community' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'View original page' }).click();
   await expect(page.locator('#PrimaryNav')).toBeVisible();
 });

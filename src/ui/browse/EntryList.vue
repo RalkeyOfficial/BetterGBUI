@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Entry } from '../../api/entries';
 import { sectionOf } from '../../nav/sections';
+import Icon from '../Icon.vue';
 import EntryBanner from './EntryBanner.vue';
 import EntryLine from './EntryLine.vue';
 import EntryStory from './EntryStory.vue';
@@ -17,6 +18,8 @@ const props = defineProps<{
   stories?: boolean;
   withGame?: boolean;
   added?: boolean;
+  /** How many there are, when the list itself does not know. */
+  total?: number;
 }>();
 
 const look = computed(() => {
@@ -37,12 +40,12 @@ const what = computed(() => (props.model && !['Game', 'Member'].includes(props.m
       <GameTile v-for="game in items" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" />
     </div>
     <div v-else-if="look === 'people'" class="people">
-      <a v-for="member in items" :key="member.key" :href="member.url"><img v-if="member.icon || member.avatar" :src="member.icon || member.avatar" alt="" loading="lazy" /><b>{{ member.name }}</b></a>
+      <a v-for="member in items" :key="member.key" :href="member.url"><img v-if="member.icon || member.avatar" :src="member.icon || member.avatar" alt="" loading="lazy" /><span v-else class="face"><Icon name="user" /></span><b>{{ member.name }}</b></a>
     </div>
     <ul v-else-if="look === 'banners'" class="banners"><EntryBanner v-for="entry in items" :key="entry.key" :entry="entry" /></ul>
     <ul v-else-if="look === 'stories'" class="stories"><EntryStory v-for="entry in items" :key="entry.key" :entry="entry" long /></ul>
     <ul v-else-if="look === 'lines'" class="lines"><EntryLine v-for="entry in items" :key="entry.key" :entry="entry" :with-game="withGame" :added="added" /></ul>
     <div v-else class="tiles"><EntryTile v-for="entry in items" :key="entry.key" :entry="entry" :model="model" :with-game="withGame" :added="added" /></div>
-    <MoreBelow :list="list" :what="what" />
+    <MoreBelow :list="list" :what="what" :total="total" />
   </div>
 </template>

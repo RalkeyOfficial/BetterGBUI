@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { type GamePage, loadSpotlight } from '../../api/games';
+import Icon from '../Icon.vue';
 import EntryBanner from './EntryBanner.vue';
 import EntryStory from './EntryStory.vue';
 import PartFailed from './PartFailed.vue';
@@ -42,7 +43,7 @@ const level = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
         <h2>Managers</h2>
         <div class="people">
           <a v-for="person in game.managers" :key="person.id" :href="person.url">
-            <img v-if="person.avatar" :src="person.avatar" alt="" /><span><b>{{ person.name }}</b><small>{{ level(person.role) }}</small></span>
+            <img v-if="person.avatar" :src="person.avatar" alt="" /><span v-else class="face"><Icon name="user" /></span><span><b>{{ person.name }}</b><small>{{ level(person.role) }}</small></span>
           </a>
         </div>
       </section>

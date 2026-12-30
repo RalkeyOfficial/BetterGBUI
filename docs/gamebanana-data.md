@@ -12,7 +12,7 @@ All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026
 | `Util/Homepage/Submissions?_sSort=default\|new\|updated&_nPage=&_nPerpage=15` | The feed of the homepage. `_bFilterBySubscribedGames=true` for followed games, `_csvGameRowIdExclusions=1,2` leaves games out |
 | `Util/List/Featured?_nPage=` | Everything ever featured, latest first, with `_sModelName` or `_idGameRow`. `_sSort` is ignored. The most liked are in `{Model}/Index` with `_aFilters[Generic_WasFeatured]=true` |
 | `Util/Generic/Discussions?_nPage=&_nPerpage=10` | Latest replies as pairs of `_aSubmission` and `_aPost`, with `_sModelName` and `_idGameRow` |
-| `Util/Search/Results?_sSearchString=&_sOrder=&_csvFields=&_nPage=` | Search, with `_sModelName` and `_idGameRow`. `_aMetadata._aSectionMatchCounts` has the number of results per section |
+| `Util/Search/Results?_sSearchString=&_sOrder=&_csvFields=&_nPage=` | Search, with `_sModelName` and `_idGameRow`. Needs two letters. `_sOrder` is `best_match`, `popularity`, `date` or `udate`. `_aMetadata._aSectionMatchCounts` has the number of results per section, only without `_sModelName`. `_nRecordCount` stops at about 1,000 |
 
 Lists answer with `_aRecords` and `_aMetadata` (`_nRecordCount`, `_nPerpage`, `_bIsComplete`).
 

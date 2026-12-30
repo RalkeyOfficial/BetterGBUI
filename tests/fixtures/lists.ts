@@ -166,7 +166,10 @@ const search = (query: URLSearchParams) => {
   const model = query.get('_sModelName');
   const term = query.get('_sSearchString')!;
   const found = term === 'nothing' ? '~' : '';
+  if (term.length < 2) return { _sErrorCode: 'INPUT_ERRORS' };
   const answer: any = list([model ?? 'Mod'], query, found, { _aGame: game(Number(query.get('_idGameRow') ?? 1)) });
+  // GameBanana only counts per section when none is chosen.
+  if (model) return answer;
   answer._aMetadata._aSectionMatchCounts = [
     { _sModelName: 'Mod', _sPluralTitle: 'Mods', _nMatchCount: 40 },
     { _sModelName: 'Game', _sPluralTitle: 'Games', _nMatchCount: 2 },

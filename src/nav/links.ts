@@ -13,12 +13,8 @@ const outside = (list: [name: string, href: string][]): NavLink[] =>
 export const BROWSE: NavLink[] = here([
   ['Mods', '/mods'],
   ['Games', '/games'],
-  ['Discussions', '/discussions'],
-  ['Ideas', '/ideas'],
-  ['Wikis', '/wikis'],
-  ['Clubs', '/clubs'],
-  ['Studios', '/studios'],
-  ['Members', '/members'],
+  ['Best of GameBanana', '/mods/featured'],
+  ['Community', '/?bgbui=community'],
 ]);
 
 export const ALL_PAGES: { title: string; links: NavLink[] }[] = [
@@ -27,6 +23,7 @@ export const ALL_PAGES: { title: string; links: NavLink[] }[] = [
     links: here([
       ['Mods', '/mods'],
       ['Games', '/games'],
+      ['Best of GameBanana', '/mods/featured'],
       ['Apps', '/apps'],
       ['Generators', '/generators'],
       ['Models', '/models'],
@@ -37,7 +34,15 @@ export const ALL_PAGES: { title: string; links: NavLink[] }[] = [
   {
     title: 'Community',
     links: here([
-      ['Discussions', '/discussions'],
+      ['Spotlight', '/?bgbui=community'],
+      ['Latest replies', '/discussions'],
+      ['Threads', '/threads'],
+      ['Blogs', '/blogs'],
+      ['Polls', '/polls'],
+      ['Jams', '/jams'],
+      ['News', '/news'],
+      ['Questions', '/questions'],
+      ['Requests', '/requests'],
       ['Ideas', '/ideas'],
       ['Wikis', '/wikis'],
       ['Clubs', '/clubs'],

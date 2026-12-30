@@ -9,9 +9,9 @@ test('menus open on click, not on hover', async ({ page }) => {
   await page.goto('/mods/123');
   await button(page, 'Browse').hover();
   await page.waitForTimeout(200);
-  await expect(link(page, 'Discussions')).toHaveCount(0);
+  await expect(link(page, 'Community')).toHaveCount(0);
   await button(page, 'Browse').click();
-  await expect(link(page, 'Discussions')).toHaveAttribute('href', `${SITE}/discussions`);
+  await expect(link(page, 'Community')).toHaveAttribute('href', `${SITE}/?bgbui=community`);
   await expect(link(page, 'All pages')).toHaveAttribute('href', `${SITE}/?bgbui=all`);
   await expect(button(page, 'Browse')).toHaveAttribute('aria-expanded', 'true');
 });
@@ -32,7 +32,7 @@ test('one menu is open at a time, and a click on the page closes it', async ({ p
   await page.goto('/mods/123');
   await button(page, 'Browse').click();
   await button(page, 'My games').click();
-  await expect(link(page, 'Discussions')).toHaveCount(0);
+  await expect(link(page, 'Community')).toHaveCount(0);
   await expect(link(page, 'All games')).toBeVisible();
   await page.mouse.click(700, 700);
   await expect(link(page, 'All games')).toHaveCount(0);

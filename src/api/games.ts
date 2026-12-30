@@ -1,5 +1,5 @@
 import { ApiError, apiGet, apiSend } from './client';
-import { type Entry, type EntryGame, toEntries, toEntryGame } from './entries';
+import { type Entry, type EntryGame, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
 import { plainText } from '../nav/html';
 
@@ -71,14 +71,14 @@ const toCategory = (c: any): Category => ({
   name: plainText(c._sName),
   count: c._nItemCount ?? 0,
   inside: c._nCategoryCount ?? 0,
-  icon: c._sIconUrl || '',
+  icon: picture(c._sIconUrl),
 });
 
 const toPerson = (m: any): Person => ({
   id: m._aMember?._idRow,
   name: m._aMember?._sName ?? '',
   url: m._aMember?._sProfileUrl ?? '',
-  avatar: m._aMember?._sAvatarUrl ?? '',
+  avatar: picture(m._aMember?._sAvatarUrl),
   role: m._sLevel ?? '',
 });
 
@@ -89,8 +89,8 @@ function toGame(game: any): GamePage {
     id: Number(game._idRow),
     name: plainText(game._sName),
     short: game._sAbbreviation ?? '',
-    banner: identity._sBannerUrl ?? '',
-    icon: identity._sIconUrl ?? '',
+    banner: picture(identity._sBannerUrl),
+    icon: picture(identity._sIconUrl),
     homepage: /^https?:/.test(game._sHomepage ?? '') ? game._sHomepage : '',
     released: game._dsReleaseDate ?? '',
     subscribers: game._nSubscriberCount ?? 0,
@@ -98,7 +98,7 @@ function toGame(game: any): GamePage {
     sections: list(game._aSections).map((s) => ({ model: s._sModelName, name: s._sPluralTitle, count: s._nItemCount ?? 0 })),
     categories: list(game._aModRootCategories).map(toCategory),
     managers: list(game._aManagers).filter((m) => m._aMember).map(toPerson),
-    installers: list(game._aModInstallers).map((i) => ({ name: i._sInstallerName, url: i._sInstallerUrl, icon: i._sIconUrl ?? '' })),
+    installers: list(game._aModInstallers).map((i) => ({ name: i._sInstallerName, url: i._sInstallerUrl, icon: picture(i._sIconUrl) })),
     welcome: game._sWelcomeMessage ?? '',
   };
 }
@@ -213,7 +213,7 @@ export async function loadTopGames(): Promise<Record<GameSet, GameWithCount[]>> 
   const read = (set: unknown) =>
     list(set).flatMap((g): GameWithCount[] => {
       const game = toEntryGame(g);
-      return game ? [{ ...game, banner: g._sBannerUrl ?? '', mods: g._aModCounts?.Mod ?? 0 }] : [];
+      return game ? [{ ...game, banner: picture(g._sBannerUrl), mods: g._aModCounts?.Mod ?? 0 }] : [];
     });
   return { Trending: read(answer.Trending), Classics: read(answer.Classics), New: read(answer.New) };
 }

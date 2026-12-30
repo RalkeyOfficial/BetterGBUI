@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue
 import { full } from '../format';
 import type { List } from './useList';
 
-const props = defineProps<{ list: List<any>; /** What the list holds, such as "mods". */ what?: string }>();
+const props = defineProps<{ list: List<any>; /** What the list holds, such as "mods". */ what?: string; total?: number }>();
 
 const mark = useTemplateRef('mark');
 let observer: IntersectionObserver | undefined;
@@ -31,6 +31,6 @@ watch(props.list.items, async () => {
     </template>
     <p v-else-if="list.state.value === 'done' && list.items.value.length">That is everything.</p>
     <p v-else-if="list.state.value === 'loading'">Loading{{ list.items.value.length ? ' more' : '' }}…</p>
-    <p v-else-if="list.items.value.length">{{ full(list.items.value.length) }} of {{ full(Math.max(list.total.value, list.items.value.length)) }}{{ what ? ` ${what}` : '' }}</p>
+    <p v-else-if="list.items.value.length">{{ full(list.items.value.length) }} of {{ full(Math.max(total ?? list.total.value, list.items.value.length)) }}{{ what ? ` ${what}` : '' }}</p>
   </div>
 </template>

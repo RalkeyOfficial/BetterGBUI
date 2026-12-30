@@ -115,3 +115,14 @@ test('a latest reply', () => {
   expect(reply.entry.id).toBe(5);
   expect(toReply({ _aPost: {} })).toBeNull();
 });
+
+test.each(['static/img/defaults/guild.png', 'img/banners/games/_.gif'])("GameBanana's stand-in %s counts as no picture", (path) => {
+  const standIn = `https://images.gamebanana.com/${path}`;
+  const entry = toEntry(record({ _aSubmitter: { _sName: 'Sam', _sAvatarUrl: standIn }, _aPreviewContent: { identity: { _sBannerUrl: standIn, _sIconUrl: standIn } } }))!;
+  expect(entry).toMatchObject({ avatar: '', banner: '', icon: '' });
+});
+
+test('so does the one of a whole section', () => {
+  const screenshot = { _sBaseUrl: 'https://images.gamebanana.com/static/img/DefaultEmbeddables', _sFile: 'Poll.jpg', _sFile220: 'Poll_220.jpg' };
+  expect(toEntry(record({ _aPreviewContent: { screenshot } }))!).toMatchObject({ picture: null, large: null });
+});

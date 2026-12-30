@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { apiGet } from '../../api/client';
 import { gb } from '../../origin';
 import Icon from '../Icon.vue';
+import { goTo, useView } from '../views/router';
 
 const text = ref('');
 const words = ref<string[]>([]);
@@ -32,6 +33,16 @@ function close() {
   clearTimeout(timer);
   latest++;
   words.value = [];
+}
+
+const view = useView();
+/** On our own pages the results come without loading a new page. */
+function onSubmit(event: Event) {
+  const query = text.value.trim();
+  close();
+  if (!view.value) return;
+  event.preventDefault();
+  if (query) goTo(resultsHref(query));
 }
 
 function onEscape(event: KeyboardEvent) {
@@ -70,12 +81,12 @@ onBeforeUnmount(() => {
     class="search"
     role="search"
     :action="gb('/search')"
+    @submit="onSubmit"
     @keydown.escape="onEscape"
     @keydown.down.prevent="move(1)"
     @keydown.up.prevent="move(-1)"
     @focusout="onFocusOut"
   >
-    <Icon name="search" />
     <input
       ref="input"
       v-model="text"
@@ -87,6 +98,7 @@ onBeforeUnmount(() => {
       required
       @input="onInput"
     />
+    <button type="submit" class="go" aria-label="Search" title="Search"><Icon name="search" /></button>
     <div v-if="words.length" class="panel left">
       <ul aria-label="Suggested searches">
         <li v-for="word in words" :key="word">
@@ -104,18 +116,29 @@ onBeforeUnmount(() => {
   max-width: 520px;
 }
 
-.search > .icon {
+.search > .go {
   position: absolute;
-  top: 10px;
-  left: 12px;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 38px;
+  padding: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 5px 5px 0;
   color: var(--muted);
-  pointer-events: none;
+}
+
+.search > .go:hover {
+  background: #323232;
+  color: var(--text);
 }
 
 .search input {
   width: 100%;
   height: 40px;
-  padding: 0 12px 0 42px;
+  padding: 0 52px 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--raised);

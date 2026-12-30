@@ -64,12 +64,14 @@ const count = (value: unknown): number => {
   return Number.isFinite(number) ? number : 0;
 };
 const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : '');
+/** The address of a picture. GameBanana's stand-ins say nothing, so they count as none. */
+export const picture = (value: unknown): string => (/\/static\/img\/default|\/_\.gif$/i.test(String(value)) ? '' : link(value));
 const lastNumber = (url: string): number => Number(/\/(\d+)$/.exec(url)?.[1] ?? 0);
 
 export function toEntryGame(game: any): EntryGame | null {
   const url = link(game?._sProfileUrl);
   const id = Number(game?._idRow) || lastNumber(url);
-  return id ? { id, name: text(game._sName), icon: link(game._sIconUrl), url: url || `${ORIGIN}/games/${id}` } : null;
+  return id ? { id, name: text(game._sName), icon: picture(game._sIconUrl), url: url || `${ORIGIN}/games/${id}` } : null;
 }
 
 /** Reads one record of any of GameBanana's lists, or gives null when it is not something we can link to. */
@@ -80,7 +82,7 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
   const shot = record._aPreviewContent?.screenshot;
   const file = (...names: string[]): string | null => {
     const name = names.map((key) => shot?.[key]).find(Boolean);
-    return name && link(shot._sBaseUrl) ? `${shot._sBaseUrl}/${name}` : null;
+    return name && picture(shot._sBaseUrl) ? `${shot._sBaseUrl}/${name}` : null;
   };
   const identity = record._aPreviewContent?.identity;
   return {
@@ -92,15 +94,15 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     url,
     by: text(record._aSubmitter?._sName),
     byUrl: link(record._aSubmitter?._sProfileUrl),
-    avatar: link(record._aSubmitter?._sAvatarUrl),
+    avatar: picture(record._aSubmitter?._sAvatarUrl),
     game: toEntryGame(record._aGame),
     category: text(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
     covered: record._sInitialVisibility !== 'show',
     picture: file('_sFile530', '_sFile220', '_sFile'),
     large: file('_sFile', '_sFile530', '_sFile220'),
     blurred: file('_sFile220Sfw'),
-    banner: link(identity?._sBannerUrl),
-    icon: link(identity?._sIconUrl ?? identity?._sFlagUrl),
+    banner: picture(identity?._sBannerUrl),
+    icon: picture(identity?._sIconUrl ?? identity?._sFlagUrl),
     audio: link(record._aPreviewContent?.audio?._sUrl) || null,
     likes: count(record._nLikeCount),
     views: count(record._nViewCount),
@@ -125,7 +127,7 @@ export function toReply(record: any): Reply | null {
     key: post._idRow,
     entry,
     who: text(post._aPoster?._sName),
-    avatar: link(post._aPoster?._sAvatarUrl),
+    avatar: picture(post._aPoster?._sAvatarUrl),
     at: count(post._tsDateAdded),
     said: text(String(post._sText ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')),
   };

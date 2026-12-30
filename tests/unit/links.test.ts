@@ -10,12 +10,8 @@ test('browse is short', () =>
   expect(BROWSE.map((l) => l.name)).toEqual([
     'Mods',
     'Games',
-    'Discussions',
-    'Ideas',
-    'Wikis',
-    'Clubs',
-    'Studios',
-    'Members',
+    'Best of GameBanana',
+    'Community',
   ]));
 
 test('no link from the menu or footer is lost', () => {

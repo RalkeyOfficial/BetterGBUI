@@ -1008,6 +1008,10 @@ button.thumb .icon {
   border-radius: 4px;
 }
 
+.people .face {
+  flex: none;
+}
+
 .people b {
   display: block;
   min-width: 0;
@@ -1764,8 +1768,9 @@ button.thumb .icon {
     margin-left: 0;
   }
 
-  .best .head > .push {
+  .head > .btn.push {
     flex-basis: auto;
+    margin-left: auto;
   }
 
   .story,
