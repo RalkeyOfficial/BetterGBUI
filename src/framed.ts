@@ -1,3 +1,5 @@
+import { barSpace } from './ui/barSpace';
+
 export const isGameBananaPage = (): boolean => document.querySelector('#PrimaryNav') !== null;
 
 /** Resolves as soon as the page turns out to be GameBanana's, or false once it is complete and is not. */
@@ -21,7 +23,7 @@ export function hideOriginalBars(): () => void {
   const style = document.createElement('style');
   style.textContent = `
     #PrimaryNav, #SecondaryNav, #SiteMenu { display: none !important }
-    body:has(#PrimaryNav) { padding-top: 56px !important }`;
+    ${barSpace('body:has(#PrimaryNav)')}`;
   (document.head ?? document.documentElement).append(style);
   return () => style.remove();
 }

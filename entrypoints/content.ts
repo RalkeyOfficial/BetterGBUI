@@ -4,6 +4,7 @@ import { decideMode, type View } from '../src/mode';
 import { ORIGIN } from '../src/origin';
 import { replacePage } from '../src/replace';
 import { mountUi } from '../src/ui/mount';
+import TopBar from '../src/ui/bar/TopBar.vue';
 import OriginalButton from '../src/ui/OriginalButton.vue';
 import ViewsApp from '../src/ui/views/ViewsApp.vue';
 
@@ -25,11 +26,13 @@ export default defineContentScript({
 async function replaced(ctx: ContentScriptContext, view: View) {
   replacePage('Settings');
   await mountUi(ctx, 'bgbui-view', ViewsApp, { view });
+  await mountUi(ctx, 'bgbui-bar', TopBar);
 }
 
-async function framed(_ctx: ContentScriptContext) {
+async function framed(ctx: ContentScriptContext) {
   const undo = hideOriginalBars();
-  if (!(await waitForGameBananaPage())) undo();
+  if (!(await waitForGameBananaPage())) return undo();
+  await mountUi(ctx, 'bgbui-bar', TopBar);
 }
 
 async function original(ctx: ContentScriptContext, failed: boolean) {

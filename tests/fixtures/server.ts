@@ -49,7 +49,7 @@ function page(path: string): [string, string] {
   ];
 }
 
-export async function startServer(): Promise<FakeSite> {
+export async function startServer(port = PORT): Promise<FakeSite> {
   const replies = new Map<string, Reply>();
   const hits: Hit[] = [];
 
@@ -86,7 +86,7 @@ export async function startServer(): Promise<FakeSite> {
     await sleep(150);
     res.end(end);
   });
-  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(PORT, resolve));
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, resolve));
 
   return {
     hits,
