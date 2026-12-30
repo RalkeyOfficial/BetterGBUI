@@ -950,6 +950,346 @@
     max-width: none;
   }
 
+  /* What only some kinds of posts have */
+  .listen {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .listen .play {
+    flex: none;
+    width: 48px;
+    height: 48px;
+  }
+
+  .listen .playing {
+    flex: 1;
+    padding: 0;
+  }
+
+  .code-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .code-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .code-text {
+    display: flex;
+    gap: 16px;
+    padding: 12px 14px;
+    overflow: auto;
+    border-radius: var(--radius);
+    background: #131313;
+    font-size: 13px;
+    line-height: 1.55;
+
+    pre {
+      flex: none;
+      margin: 0;
+      tab-size: 4;
+    }
+
+    .line-numbers {
+      position: sticky;
+      left: -14px;
+      margin: -12px 0 -12px -14px;
+      padding: 12px 10px 12px 14px;
+      background: #131313;
+      color: #8f8f8f;
+      text-align: right;
+      user-select: none;
+    }
+  }
+
+  .code-text.shut {
+    max-height: 560px;
+  }
+
+  .full-code {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    padding: 14px 20px 20px;
+
+    .code-head {
+      padding-right: 60px;
+    }
+  }
+
+  .score {
+    font-size: 39px;
+    font-weight: 650;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bars {
+    margin-top: 10px;
+    font-variant-numeric: tabular-nums;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: baseline;
+      gap: 4px 14px;
+      padding: 9px 0;
+      overflow-wrap: anywhere;
+    }
+
+    i {
+      grid-column: 1 / -1;
+      min-width: 2px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    small {
+      min-width: 44px;
+      text-align: right;
+    }
+  }
+
+  .points {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 32px;
+
+    h2 {
+      margin-bottom: 8px;
+    }
+
+    li {
+      position: relative;
+      padding: 4px 0 4px 26px;
+      overflow-wrap: anywhere;
+    }
+
+    .icon {
+      position: absolute;
+      top: 7px;
+      left: 0;
+    }
+
+    .icon,
+    .icon svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+
+    :is(th, td) {
+      padding: 9px 12px 9px 0;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    :is(th, td):last-child {
+      padding-right: 0;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    small {
+      display: block;
+    }
+  }
+
+  .works .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 8px;
+  }
+
+  .person-lines li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .person-lines li:first-child {
+    border-top: 0;
+  }
+
+  .person-lines a:hover {
+    color: var(--accent);
+  }
+
+  .person-lines time {
+    font-size: 13.5px;
+  }
+
+  .said {
+    margin-left: auto;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Updates, todos, issues and people */
+  .narrow {
+    max-width: 900px;
+  }
+
+  .log > li {
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .log > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .update-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin-bottom: 8px;
+
+    b {
+      font-size: 16px;
+      font-weight: 600;
+    }
+  }
+
+  .changes {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0;
+
+    li {
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    li > span:first-child {
+      color: var(--muted);
+    }
+
+    li > .Bugfix {
+      color: #ff9c8f;
+    }
+
+    li > :is(.Addition, .Feature) {
+      color: #8fbfe8;
+    }
+
+    li > :is(.Adjustment, .Improvement) {
+      color: #9bd48b;
+    }
+  }
+
+  .with {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .task {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+
+    .icon {
+      margin-top: 2px;
+    }
+  }
+
+  .task:first-child {
+    border-top: 0;
+  }
+
+  .task.done > span {
+    color: var(--muted);
+  }
+
+  .task.done > span:not(.icon) {
+    text-decoration: line-through;
+  }
+
+  .issues {
+    margin-top: 16px;
+  }
+
+  .issue {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 20px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .private {
+    margin-top: 20px;
+  }
+
+  .terms {
+    section + section {
+      margin-top: 24px;
+    }
+
+    h2 {
+      margin-bottom: 6px;
+    }
+
+    li {
+      position: relative;
+      padding: 7px 0 7px 30px;
+    }
+
+    li .icon {
+      position: absolute;
+      top: 9px;
+      left: 0;
+    }
+
+    .prose + .muted {
+      margin-top: 14px;
+    }
+  }
+
+  .medals {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+
+    img {
+      height: 44px;
+    }
+  }
+
   .toast {
     position: fixed;
     bottom: 24px;
@@ -1074,6 +1414,7 @@
 
       > * {
         flex: none;
+        min-width: 0;
       }
 
       > :is(:last-child, :nth-last-child(2)) {
@@ -1113,6 +1454,23 @@
 
     .contents ol {
       columns: 1;
+    }
+
+    .code-acts {
+      margin-left: 0;
+    }
+
+    .changes li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .points {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .works .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .fold.shut {

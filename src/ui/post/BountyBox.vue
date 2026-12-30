@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import type { Post } from '../../api/post';
+import { giverList } from '../../api/postLists';
+import { useList } from '../browse/useList';
+import { full } from '../format';
+import Icon from '../Icon.vue';
+import { usePost } from './context';
+import ListMore from './ListMore.vue';
+import PersonLine from './PersonLine.vue';
+
+defineProps<{ bounty: NonNullable<Post['bounty']> }>();
+const { post } = usePost();
+
+const FEW = 4;
+const all = ref(false);
+const list = useList(() => post.key, () => giverList(post.model, post.id), false);
+const shown = computed(() => (all.value ? list.items.value : list.items.value.slice(0, FEW)));
+
+function open(): void {
+  all.value = true;
+  list.more();
+}
+</script>
+
+<template>
+  <section class="card o3">
+    <h2>Points to win</h2>
+    <p class="score">{{ full(bounty.total) }}</p>
+    <p class="muted">{{ bounty.left ? `${full(bounty.left)} still to give out.` : 'All given out.' }}</p>
+    <template v-if="list.state.value !== 'done' || shown.length">
+      <h3>Given by</h3>
+      <ul class="person-lines"><PersonLine v-for="giver in shown" :key="giver.key" :who="giver.who">{{ full(giver.points) }}</PersonLine></ul>
+      <button v-if="!all && list.items.value.length > FEW" type="button" class="more-btn" @click="open"><Icon name="chevron-down" />Show all {{ full(list.total.value) }}</button>
+      <ListMore v-else :list="list" />
+    </template>
+    <p v-if="bounty.entryMedal || bounty.winnerMedal" class="medals">
+      <img v-if="bounty.entryMedal" :src="bounty.entryMedal" alt="Medal for taking part" title="Medal for taking part" />
+      <img v-if="bounty.winnerMedal" :src="bounty.winnerMedal" alt="Medal for winners" title="Medal for winners" />
+    </p>
+  </section>
+</template>

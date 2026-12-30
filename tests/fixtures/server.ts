@@ -99,7 +99,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (typeof reply?.body === 'string') return send(res, reply.status ?? 200, 'text/html', reply.body);
     if (reply?.body !== undefined) return send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
     if (reply?.status && reply.status >= 400) return send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
-    const made = answer(path, query, method) ?? answerPost(path, method);
+    const made = answer(path, query, method) ?? answerPost(path, query, method);
     if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
     const file = join(API, `${path}.json`);
@@ -122,7 +122,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? '') });
     if (isData) return data(res, path, url.searchParams, method);
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
-    if (path.startsWith('/sounds/')) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
+    if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
     res.writeHead(200, {

@@ -1,0 +1,99 @@
+import type { Page } from '@playwright/test';
+import { FULL, fullMod } from '../fixtures/posts.ts';
+import { expect, SITE, test } from './extension';
+
+const view = (page: Page) => page.locator('bgbui-view');
+const tabs = (page: Page) => view(page).getByRole('navigation', { name: 'This mod' });
+const part = (page: Page, name: string) => view(page).locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+const rows = (page: Page) => view(page).locator('main').getByRole('listitem');
+const open = (page: Page, tab = '') => page.goto(`/mods${tab && `/${tab}`}/${FULL}`, { waitUntil: 'commit' });
+
+test('the overview has the latest update and what is planned', async ({ page }) => {
+  await open(page);
+  const latest = part(page, 'Latest update');
+  await expect(latest).toContainText('Update 1');
+  await expect(latest).toContainText('Fixed 1');
+  await expect(latest).not.toContainText('Update 2');
+  await expect(latest.getByRole('link', { name: 'All 7 updates' })).toHaveAttribute('href', `${SITE}/mods/updates/${FULL}`);
+  const planned = part(page, 'Still to do');
+  await expect(planned.getByRole('listitem')).toHaveText([/Todo 1\s*Urgent/, /Todo 2\s*40%/]);
+  await expect(planned.getByRole('link', { name: 'All 3 todos' })).toHaveAttribute('href', `${SITE}/mods/todos/${FULL}`);
+});
+
+test('tabs open in place, and Back returns without asking for the mod again', async ({ page, server }) => {
+  await open(page);
+  await tabs(page).getByRole('link', { name: 'Updates' }).click();
+  await expect(page).toHaveURL(`${SITE}/mods/updates/${FULL}`);
+  await expect(page).toHaveTitle('Updates - Green Hill & Friends - Sonic Frontiers - GameBanana');
+  await expect(tabs(page).getByRole('link', { name: 'Updates' })).toHaveAttribute('aria-current', 'page');
+  await expect(view(page).getByText('Update 7')).toBeVisible();
+  await expect(view(page).getByText('With update_7.zip')).toBeVisible();
+  await expect(view(page).getByRole('region', { name: 'Files' })).toBeHidden();
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(view(page).getByRole('region', { name: 'Files' })).toBeVisible();
+  await expect(page).toHaveTitle('Green Hill & Friends - Sonic Frontiers - GameBanana');
+  expect(server.count(`Mod/${FULL}/ProfilePage`)).toBe(1);
+});
+
+test('todos put what is open first', async ({ page }) => {
+  await open(page, 'todos');
+  await expect(rows(page)).toHaveText([/Todo 1\s*Urgent/, /Todo 2\s*40%/, /Todo 3\s*Done/]);
+});
+
+test('issues say whether they are open, and nobody\'s address', async ({ page }) => {
+  await open(page, 'issues');
+  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page).nth(0)).toContainText('Issue 1');
+  await expect(rows(page).nth(0)).toContainText('Open');
+  await expect(rows(page).nth(2)).toContainText('Closed');
+  await expect(view(page)).not.toContainText('example.com');
+});
+
+test('the people of a mod each have a list', async ({ page }) => {
+  await open(page, 'likes');
+  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page).first().getByRole('link', { name: 'Maker 1' })).toHaveAttribute('href', `${SITE}/members/1`);
+  await expect(tabs(page).getByRole('button', { name: 'People' })).toContainText('Likes');
+  await tabs(page).getByRole('button', { name: 'People' }).click();
+  await tabs(page).getByRole('link', { name: 'Thankers' }).click();
+  await expect(rows(page)).toHaveText([/Maker 1\s*5 points/, /Maker 2\s*10 points/]);
+});
+
+test('private collections are only counted', async ({ page }) => {
+  await open(page, 'collections');
+  await expect(view(page).getByRole('article')).toHaveCount(3);
+  await expect(view(page).getByText('2 private collections also have it.')).toBeVisible();
+});
+
+test('the license says what is allowed', async ({ page }) => {
+  await open(page, 'license');
+  await expect(part(page, 'You are free to').getByRole('listitem')).toHaveText(['Download this mod']);
+  await expect(part(page, 'Ask first if you want to').getByRole('listitem')).toHaveText(['Share it elsewhere']);
+  await expect(part(page, 'You may not').getByRole('listitem')).toHaveText(['Sell it']);
+  await expect(part(page, 'License')).toContainText('By downloading you agree to these terms.');
+});
+
+test('an empty list says so', async ({ page, server }) => {
+  const none = { body: { _aMetadata: { _nRecordCount: 0, _nPerpage: 15, _bIsComplete: true }, _aRecords: [] } };
+  for (const list of ['Issues', 'Subscribers']) server.set(`Mod/${FULL}/${list}`, none);
+  await open(page, 'issues');
+  await expect(view(page).getByText('No issues have been reported.')).toBeVisible();
+  await open(page, 'subscribers');
+  await expect(view(page).getByText('Nobody yet.')).toBeVisible();
+});
+
+test('a list that fails can be tried again', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Updates`, { status: 500 });
+  await open(page, 'updates');
+  await expect(view(page).getByText('This list could not be loaded.')).toBeVisible();
+  server.set(`Mod/${FULL}/Updates`, {});
+  await view(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(view(page).getByText('Update 1', { exact: true })).toBeVisible();
+});
+
+test('a covered mod keeps its tabs closed too', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/ProfilePage`, { body: fullMod(FULL, { _sInitialVisibility: 'warn' }) });
+  await open(page, 'updates');
+  await expect(view(page).getByRole('button', { name: 'Show it' })).toBeVisible();
+  expect(server.count(`Mod/${FULL}/Updates`)).toBe(0);
+});

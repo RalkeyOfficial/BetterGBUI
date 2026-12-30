@@ -5,7 +5,7 @@ import { gb } from '../../origin';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import { usePost } from './context';
-import { say } from './toast';
+import { copy } from './toast';
 
 const { post } = usePost();
 
@@ -20,22 +20,13 @@ const shares = computed(() => {
     { to: 'Tumblr', href: `https://tumblr.com/widgets/share/tool?&url=${url}&title=${name}` },
   ];
 });
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(post.url);
-    say('The link is copied.');
-  } catch {
-    say(`This browser did not allow copying. The link is ${post.url}`);
-  }
-}
 </script>
 
 <template>
   <div class="acts">
     <button v-if="post.files?.length" type="button" class="btn main jump" data-jump="files"><Icon name="download" />Files</button>
     <MenuButton label="More" icon="ellipsis" icon-only fixed>
-      <button type="button" @click="copy"><Icon name="link" />Copy link</button>
+      <button type="button" @click="copy(post.url, 'The link is copied.')"><Icon name="link" />Copy link</button>
       <a v-for="share in shares" :key="share.to" :href="share.href" target="_blank" rel="noopener"><Icon name="share-2" />Share on {{ share.to }}</a>
       <hr />
       <template v-if="post.own">

@@ -19,8 +19,8 @@ export interface List<T> {
   retry(): void;
 }
 
-/** A list that grows page by page and starts over when its key changes. */
-export function useList<T extends { key: string | number }>(key: () => string, source: () => ListSource<T>): List<T> {
+/** A list that grows page by page and starts over when its key changes. The one list a page is about comes back as long as it was, others do not. */
+export function useList<T extends { key: string | number }>(key: () => string, source: () => ListSource<T>, comesBack = true): List<T> {
   const items = shallowRef<T[]>([]);
   const total = shallowRef(0);
   const sections = shallowRef<SectionCount[]>([]);
@@ -53,7 +53,7 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     total.value = pages[0]!.total;
     if (pages[0]!.sections) sections.value = pages[0]!.sections;
     stale.value = false;
-    rememberPages(shown.value);
+    if (comesBack) rememberPages(shown.value);
     state.value = pages.some((page) => page.done) ? 'done' : 'ready';
   }
 
@@ -66,7 +66,7 @@ export function useList<T extends { key: string | number }>(key: () => string, s
   }
 
   watch(key, () => start(1));
-  start(pagesToShow());
+  start(comesBack ? pagesToShow() : 1);
   onScopeDispose(() => turn++);
 
   return {

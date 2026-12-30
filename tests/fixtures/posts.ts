@@ -112,17 +112,60 @@ export const fullMod = (id: number, more: object = {}): any => ({
   ...more,
 });
 
+const tile = (model: string, slug: string, id: number) => ({
+  _idRow: id,
+  _sModelName: model,
+  _sName: `${model} ${id}`,
+  _sProfileUrl: `${SITE}/${slug}/${id}`,
+  _tsDateAdded: NOW - id * DAY,
+  _aPreviewContent: { screenshot: { _sBaseUrl: `${SITE}/pictures`, _sFile: `${model}-${id}.png` } },
+  _aSubmitter: maker(id),
+  _sInitialVisibility: 'show',
+});
+/** One page of a made-up list. */
+export const pageOf = (total: number, make: (n: number) => object, size = 15) => (query: URLSearchParams) => {
+  const page = Number(query.get('_nPage') ?? 1);
+  const from = (page - 1) * size;
+  return { body: { _aMetadata: { _nRecordCount: total, _nPerpage: size, _bIsComplete: from + size >= total }, _aRecords: Array.from({ length: Math.max(0, Math.min(size, total - from)) }, (_, i) => make(from + i + 1)) } };
+};
+export const entriesOf = (total: number) => pageOf(total, (n) => tile('Mod', 'mods', n));
+export const prizesOf = (total: number) =>
+  pageOf(total, (n) => ({ _nAmount: 1000 - n, _sReason: `Place ${n}`, _tsDateAdded: NOW - n, _aRecipient: maker(n), _aEntries: [tile('Mod', 'mods', n)] }));
+export const giversOf = (total: number) => pageOf(total, (n) => ({ _nAmount: 100 * n, _tsDateAdded: NOW - n, ...(n !== 2 && { _aContributor: maker(n) }) }));
+export const votesOf = (total: number) => pageOf(total, (n) => ({ _iChoice: n % 2, _tsDateAdded: NOW - n * 60, ...(n !== 2 && { _aVoter: maker(n) }) }), 10);
+
+export const updatesOf = (total: number) =>
+  pageOf(total, (n) => ({
+    _idRow: n, _sName: `Update ${n}`, _sVersion: `1.${n}`, _tsDateAdded: NOW - n * DAY, _sText: `<p>Notes of ${n}</p>`,
+    _aChangeLog: [{ cat: 'Bugfix', text: `Fixed ${n}` }, { cat: '-', text: 'Something else' }],
+    _aFiles: [{ _sFile: `update_${n}.zip` }],
+  }), 5);
+export const todosOf = (open: number, done: number) => (query: URLSearchParams) => {
+  const only = query.get('_bIsComplete');
+  const all = Array.from({ length: open + done }, (_, i) => ({ _idRow: i + 1, _sText: `Todo ${i + 1}`, _sPriority: i ? 'Normal' : 'Urgent', _nCompletion: i === 1 ? 40 : 0, _bIsComplete: i >= open })).filter((t) => only === null || String(t._bIsComplete) === only);
+  return pageOf(all.length, (n) => all[n - 1]!, 30)(query);
+};
+export const issuesOf = (total: number, more: object = {}) =>
+  pageOf(total, (n) => ({ _idRow: n, _sText: `<p>Issue ${n}</p>`, _sState: n % 3 ? 'open' : 'closed', _tsDateAdded: NOW - n * DAY, _aSubmitter: { _sName: 'someone@example.com' }, ...more }), 10);
+export const peopleOf = (total: number, key: '_aSubmitter' | '_aSubscriber' = '_aSubmitter') => pageOf(total, (n) => ({ _tsDateAdded: NOW - n * DAY, _nAmount: n * 5, [key]: maker(n) }));
+export const collectionsOf = (total: number) => pageOf(total, (n) => (n % 2 ? tile('Collection', 'collections', n) : { _bIsPrivate: true }));
+
+const LISTS: Record<string, (query: URLSearchParams) => { body: unknown }> = {
+  Updates: updatesOf(7), Todos: todosOf(2, 1), Issues: issuesOf(12), Likes: peopleOf(20), Subscribers: peopleOf(3, '_aSubscriber'), Thanks: peopleOf(2), Collections: collectionsOf(5),
+};
+
 /** The mod with everything. All other numbers below 1000 give a bare post. */
 export const FULL = 700;
 const KINDS = ['Mod', 'Sound', 'Script', 'Wip', 'Tool', 'Tutorial', 'Question', 'Request', 'Review', 'Poll', 'Idea', 'Thread', 'Blog', 'News', 'Jam', 'Project', 'Spray', 'Model', 'Concept', 'Bug', 'Event', 'Wiki'];
 
 /** The answer to a request about one post, or nothing when it is about something else. */
-export function answerPost(path: string, method: string): unknown {
+export function answerPost(path: string, query: URLSearchParams, method: string): unknown {
   const [model, number, part] = path.split('/') as [string, string?, string?];
   const id = Number(number);
   if (method !== 'GET' || !id || id >= 1000) return;
   if (model === 'File' && !part) return { _aArchiveFileTree: { 0: 'readme.txt', mods: { 0: 'skin.pac', textures: ['fur.dds'] } } };
   if (!KINDS.includes(model) || id === 404) return;
+  if (id === FULL && LISTS[part!]) return LISTS[part!]!(query).body;
   if (part === 'ProfilePage') return model === 'Mod' && id === FULL ? fullMod(id) : bare(id, { _sName: `${model} ${id}` });
   if (part === 'Config') return { _aAccess: {} };
   if (part === 'DownloadPage')

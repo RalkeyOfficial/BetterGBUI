@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import AuthorBox from './AuthorBox.vue';
+import BountyBox from './BountyBox.vue';
+import CodeBlock from './CodeBlock.vue';
 import { usePost } from './context';
 import HowToInstall from './HowToInstall.vue';
+import LatestUpdate from './LatestUpdate.vue';
 import MoreAround from './MoreAround.vue';
+import PlannedTodos from './PlannedTodos.vue';
 import PostCredits from './PostCredits.vue';
 import PostDetails from './PostDetails.vue';
 import PostFiles from './PostFiles.vue';
@@ -10,6 +14,11 @@ import PostGallery from './PostGallery.vue';
 import PostNeeds from './PostNeeds.vue';
 import PostNotices from './PostNotices.vue';
 import PostText from './PostText.vue';
+import PostWinners from './PostWinners.vue';
+import PostWorks from './PostWorks.vue';
+import ReviewBlock from './ReviewBlock.vue';
+import SoundBlock from './SoundBlock.vue';
+import VoteBlock from './VoteBlock.vue';
 
 const { post } = usePost();
 </script>
@@ -18,12 +27,22 @@ const { post } = usePost();
   <div class="columns">
     <div class="main-column">
       <PostNotices />
+      <CodeBlock v-if="post.script" :script="post.script" />
       <PostGallery v-if="post.media.length" />
+      <SoundBlock v-if="post.sound" />
+      <ReviewBlock v-if="post.review" :review="post.review" />
+      <PostWinners v-if="post.bounty?.awards" />
+      <PostWorks v-if="post.model === 'Jam' && post.entries" title="Entries" />
       <PostText />
+      <VoteBlock v-if="post.vote" :vote="post.vote" />
+      <PostWorks v-if="post.model === 'Project'" title="Finished works" />
+      <LatestUpdate v-if="post.updates" />
+      <PlannedTodos v-if="post.todos" />
     </div>
     <aside class="side-column" aria-label="Files and details">
       <PostFiles v-if="post.files" />
       <HowToInstall v-if="post.files?.length" />
+      <BountyBox v-if="post.bounty" :bounty="post.bounty" />
       <PostNeeds />
       <AuthorBox />
       <PostCredits />
