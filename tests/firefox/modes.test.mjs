@@ -16,7 +16,7 @@ after(async () => {
 });
 
 test('our view replaces the page', async () => {
-  await ff.openReplaced('/?bgbui=settings');
+  await ff.open('/?bgbui=settings');
   const heading = await ff.inShadow('bgbui-view', 'h1');
   assert.equal(await heading.getText(), 'Settings');
   assert.equal(await ff.count('#PrimaryNav, #MainContent'), 0);

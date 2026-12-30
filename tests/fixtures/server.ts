@@ -19,6 +19,8 @@ export interface Hit {
   path: string;
   query: string;
   body: string;
+  /** Whether the login cookie came along. */
+  loggedIn: boolean;
 }
 export interface FakeSite {
   hits: Hit[];
@@ -81,11 +83,15 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     const method = req.method!;
     if (path === '/favicon.ico') return void res.writeHead(204).end();
     if (path === '/late.js') return send(res, 200, 'text/javascript', 'document.documentElement.dataset.late = "1"');
-    hits.push({ method, path, query: url.search, body });
+    hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? '') });
     if (isData) return data(res, path, method);
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'set-cookie': 'login=yes; Path=/; HttpOnly; SameSite=Strict',
+    });
     res.write(start);
     await sleep(150);
     res.end(end);

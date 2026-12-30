@@ -12,9 +12,10 @@ export async function startFirefox() {
   const file = join(mkdtempSync(join(tmpdir(), 'bettergbui-')), 'extension.xpi');
   execFileSync('python3', ['-I', '-m', 'zipfile', '-c', file, 'manifest.json', 'content-scripts', 'fonts'], { cwd: BUILD });
   const options = new firefox.Options().addArguments('-headless', '--width=1440', '--height=900');
+  // A page we replace never fires its load event in Firefox, so nothing may wait for that.
+  options.setPageLoadStrategy('none');
   const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).build();
   await driver.installAddon(file, true);
-  await driver.manage().setTimeouts({ pageLoad: 4000 });
 
   const inShadow = (host, selector) =>
     driver.wait(
@@ -26,12 +27,15 @@ export async function startFirefox() {
   return {
     driver,
     inShadow,
-    open: (path) => driver.get(SITE + path),
-    /** A stopped page never fires its load event in Firefox, so waiting for it always times out. */
-    openReplaced: (path) =>
-      driver.get(SITE + path).catch((error) => {
-        if (error.name !== 'TimeoutError') throw error;
-      }),
+    async open(path) {
+      await driver.executeScript(() => (document.documentElement.dataset.old = '1'));
+      await driver.get(SITE + path);
+      await driver.wait(
+        () => driver.executeScript(() => !document.documentElement.dataset.old && document.readyState === 'complete').catch(() => false),
+        5000,
+        `${path} did not open`,
+      );
+    },
     visible: async (selector) => (await driver.wait(until.elementLocated({ css: selector }), 5000)).isDisplayed(),
     count: async (selector) => (await driver.findElements({ css: selector })).length,
   };

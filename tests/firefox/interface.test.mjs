@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { SITE, startServer } from '../fixtures/server.ts';
+import { startFirefox } from './firefox.mjs';
+
+let site;
+let ff;
+
+before(async () => {
+  site = await startServer();
+  ff = await startFirefox();
+});
+after(async () => {
+  await ff?.driver.quit();
+  await site?.close();
+});
+
+test('from the avatar menu to a setting and back', async () => {
+  await ff.open('/mods/123');
+  await (await ff.inShadow('bgbui-bar', '[aria-label^="Your account"]')).click();
+  await (await ff.inShadow('bgbui-bar', 'a[href$="bgbui=settings"]')).click();
+  const find = await ff.inShadow('bgbui-view', 'input[type="search"]');
+  await find.sendKeys('gsa');
+  const result = await ff.inShadow('bgbui-view', 'a[href$="/members/settings/gsa/1000001"]');
+  assert.match(await result.getText(), /Called GSA on GameBanana/);
+  await result.click();
+  await ff.driver.wait(async () => (await ff.driver.getCurrentUrl()) === `${SITE}/members/settings/gsa/1000001`, 5000);
+  assert.equal(await ff.visible('#MainContent form'), true);
+  const back = await ff.inShadow('bgbui-side', '.back');
+  assert.equal(await back.getText(), 'Back to Creating');
+  await back.click();
+  const heading = await ff.inShadow('bgbui-view', 'h2');
+  assert.equal(await heading.getText(), 'Creating');
+});
+
+test('the login goes along with our requests, on both kinds of page', async () => {
+  for (const [path, host] of [
+    ['/mods/123', 'bgbui-bar'],
+    ['/?bgbui=status', 'bgbui-view'],
+  ]) {
+    site.reset();
+    await ff.open(path);
+    await ff.inShadow(host, 'a');
+    await ff.driver.wait(() => site.count('Member/UiConfig') > 0, 5000);
+    const asked = site.hits.filter((hit) => hit.path.startsWith('Member/'));
+    assert.deepEqual(asked.map((hit) => [hit.path, hit.loggedIn]), asked.map((hit) => [hit.path, true]));
+  }
+});
+
+test('nothing in a narrow window falls off the screen', async () => {
+  await ff.driver.manage().window().setRect({ width: 500, height: 800 });
+  await ff.open('/?bgbui=settings/profile');
+  await ff.inShadow('bgbui-view', '.rows a');
+  const { page, inner } = await ff.driver.executeScript(() => ({ page: document.documentElement.scrollWidth, inner: innerWidth }));
+  assert.ok(page <= inner, `${page} is wider than ${inner}`);
+});

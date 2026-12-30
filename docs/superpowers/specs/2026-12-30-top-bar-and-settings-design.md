@@ -97,7 +97,7 @@ A withheld submission puts a warning dot on the avatar and the number next to Ac
 
 Guests see Browse, Search, trending games instead of followed games, Log in, Sign up and View original page.
 
-Opening the messages menu marks messages as seen, and using "Activity feed" does the same for activity, as GameBanana's own icons do when you point at them. This is the only change to the account that our own code makes in this stage.
+Opening the messages menu marks messages as seen, and using "Activity feed" does the same for activity, as GameBanana's own icons do when you point at them. Notifications are only marked as seen when the user clicks one or chooses to mark them all. These are the only changes to the account that our own code makes in this stage.
 
 ### All pages
 
@@ -168,13 +168,12 @@ TypeScript, Vue for the interface, and WXT to build the Firefox and Chrome versi
 ## Risks
 
 - GameBanana's data feed is not a promised interface and can change. The fallback to the original page is what protects users.
-- In Firefox, a stopped page counts as complete, but its "load" event never fires. Check in a visible window whether the tab keeps showing a spinner. This has to be known before stage 2, which replaces many more pages.
-- Stopping the page was tested as a guest only. Checking it while logged in is the first task, because the Settings and account views depend on it.
-- The test account has no conversations and no shortcuts of its own, so the data for both is unknown. Until it is known, Messages links to GameBanana's own message pages, and "Your shortcuts" links to the Shortcuts setting for members who have that extra.
+- In Firefox, a stopped page counts as complete, but its "load" event never fires. The tab does not keep showing a spinner: Firefox no longer marked the tab as loading about 60 ms after our Settings and All pages views opened. This was measured without a visible window and on the made-up site.
+- Stopping the page while logged in works in Chromium on the real site. In Firefox it was only tested on the made-up site, where the login cookie goes along with our requests.
+- GameBanana has no separate page for a conversation, it only exists inside the menu we hide. Until we build our own, opening a conversation or "New message" shows the original page.
 
 ## Left to the builder
 
 - How the code is divided, how styling is isolated, and exact spacing.
 - The wording of short notices, as long as they say what happened and what to do.
-- Whether and how notifications are marked as seen. No request for it was found, so if none exists the bell follows GameBanana's own state.
 - The text of each notification, following what GameBanana's own menu shows.

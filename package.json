@@ -12,7 +12,7 @@
     "test": "vitest run",
     "build:test": "WXT_ORIGIN=http://localhost:47200 wxt build -b chrome --mode test && WXT_ORIGIN=http://localhost:47200 wxt build -b firefox --mode test",
     "test:e2e": "playwright test",
-    "test:firefox": "node --test \"tests/firefox/*.test.mjs\"",
+    "test:firefox": "node --test --test-concurrency=1 \"tests/firefox/*.test.mjs\"",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

@@ -6,6 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import guard from '../.claude/browser-guard.ts';
+import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
 const SITE = 'https://gamebanana.com';
 const root = join(import.meta.dirname, '..');
@@ -29,10 +30,19 @@ const context = await chromium.launchPersistentContext(profile, {
 const page = await context.newPage();
 await guard({ page });
 
+const writes = [];
+context.on('request', (request) => {
+  const { hostname, pathname } = new URL(request.url());
+  const isRead = ['GET', 'HEAD', 'OPTIONS'].includes(request.method());
+  if (!isRead && hostname.endsWith('gamebanana.com') && !pathname.startsWith('/cdn-cgi/')) {
+    writes.push(`${request.method()} ${pathname.replace(/\d{3,}/g, '{id}')}`);
+  }
+});
+
 const open = async (path) => {
   // A page we replace is stopped, so it never reports that it has loaded.
   await page.goto(SITE + path, { waitUntil: 'commit', timeout: 15_000 });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(2500);
 };
 /** Reads from the feed inside the page, and returns only what `pick` keeps. */
 const feed = (path, pick) =>
@@ -77,5 +87,30 @@ async function checkAccount() {
   const id = await feed('Member/UiConfig?_sUrl=%2F', (a) => (a._bIsLoggedIn ? a._idMemberRow : null));
   check('the login is recognised on a stopped page', Boolean(id));
   if (!id) return;
-  check('the settings list has items', await feed(`Member/${id}/SettingsPortal`, (a) => Object.values(a._aCategories).flat().length >= 60));
+
+  const known = Object.values(portal._aCategories).flat().map((item) => item._sUrl.replace('1000001', '{id}'));
+  const live = await feed(`Member/${id}/SettingsPortal`, (a) => Object.values(a._aCategories).flat().map((item) => item._sUrl));
+  const paths = live.map((url) => new URL(url, SITE).pathname.replace(String(id), '{id}'));
+  check('every item GameBanana has is known', paths.every((path) => known.includes(path)), paths.filter((path) => !known.includes(path)).join(', '));
+  check('every known item still exists', known.every((path) => paths.includes(path)), known.filter((path) => !paths.includes(path)).join(', '));
+
+  const view = page.locator('bgbui-view');
+  for (const [name, title] of [
+    ['settings', 'Account and security'],
+    ['activity', 'My activity'],
+    ['people', 'People'],
+    ['status', 'Account status'],
+    ['uploads', 'My uploads'],
+    ['all', 'All pages'],
+  ]) {
+    await open(`/?bgbui=${name}`);
+    const heading = await view.getByRole('heading', { name: title }).isVisible();
+    check(`our ${name} view shows`, heading && (await view.locator('li a').count()) > 0);
+  }
+
+  await open(`/members/settings/bio/${id}`);
+  check('the bar shows on a settings form', await page.locator('bgbui-bar').getByRole('button', { name: 'My games' }).isVisible());
+  check('our sections show beside it', await page.locator('bgbui-side').getByRole('link', { name: 'Back to Your profile' }).isVisible());
+  check('the form itself is there', (await page.locator('#MainContent form').count()) > 0);
+  check('nothing tried to change anything', writes.length === 0, writes.join(', '));
 }
