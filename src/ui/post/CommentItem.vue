@@ -104,7 +104,7 @@ async function translate(): Promise<void> {
         </p>
         <PostEditor v-if="part === 'edit'" :place="`edit/${comment.key}`" label="Edit this comment" send="Save" :start="start" :act="edit" @close="part = ''" />
         <RichText v-else-if="comment.text" :html="translated ? translation : comment.text" />
-        <p v-if="comment.pictures.length && part !== 'edit'" class="shots">
+        <p v-if="comment.pictures.length && part !== 'edit'" class="comment-shots">
           <a v-for="shot in comment.pictures" :key="shot.full" :href="shot.full" target="_blank" rel="noopener"><img :src="shot.small" alt="Picture with this comment" loading="lazy" /></a>
         </p>
         <CommentStamps v-if="comment.stamps.length" :comment="comment" />

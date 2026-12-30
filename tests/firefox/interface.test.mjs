@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { Key } from 'selenium-webdriver';
 import { SITE, startServer } from '../fixtures/server.ts';
 import { startFirefox } from './firefox.mjs';
 
@@ -68,4 +69,23 @@ test('a game, from its categories to a sound', async () => {
   await ff.inShadow('bgbui-view', '.playing input');
   await ff.driver.navigate().back();
   await ff.inShadow('bgbui-view', '.kids a[href$="/mods/cats/20"]');
+});
+
+test('a comment on a mod, written with shortcuts', async () => {
+  site.reset();
+  await ff.open('/mods/700');
+  await (await ff.inShadow('bgbui-view', '[data-jump="comments"]')).click();
+  await ff.inShadow('bgbui-view', '.thread .comment');
+  await (await ff.inShadow('bgbui-view', '.add-comment')).click();
+  await ff.inShadow('bgbui-view', '.sheet');
+  // As someone at a keyboard does it. Typing at an element would move the cursor each time.
+  const keys = () => ff.driver.actions();
+  await keys().sendKeys('Nice ').keyDown(Key.CONTROL).sendKeys('b').keyUp(Key.CONTROL).sendKeys('work').perform();
+  await (await ff.inShadow('bgbui-view', '.format-bar [aria-label="Spoiler"]')).click();
+  await keys().sendKeys('!').perform();
+  await (await ff.inShadow('bgbui-view', '.write .btn.main')).click();
+  await ff.driver.wait(() => site.hits.some((hit) => hit.method === 'POST'), 5000);
+  const sent = site.hits.filter((hit) => hit.method === 'POST');
+  assert.deepEqual(sent.map((hit) => hit.path), ['Mod/700/Post/Add']);
+  assert.equal(JSON.parse(sent[0].body)._sText, '<p>Nice <strong>work<span class="Spoiler">!</span></strong></p>');
 });

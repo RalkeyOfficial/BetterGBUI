@@ -1,4 +1,4 @@
-# The data behind the browsing pages
+# The data behind the browsing and post pages
 
 All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026-12-30. Requests of the top bar and the account are in `gamebanana-navigation.md`.
 
@@ -47,3 +47,39 @@ GameBanana's own button sends `POST Game/{id}/Subscription/Add`, or `DELETE Subs
 - `_sFile220Sfw` is a pixelated copy, for sensitive entries.
 - `_aPreviewContent.audio._sUrl` is the sample of a sound. `_aPreviewContent.identity` has the banner and icon of games, studios and clubs.
 - `_sInitialVisibility` is `show`, `warn` or `hide`. GameBanana covers `warn` and `hide`. The spotlight leaves it out for jams, studios and clubs, and GameBanana shows those.
+
+## Posts
+
+A post is anything with its own page: a mod, a sound, a question, a jam and so on. `{Model}` is GameBanana's name for the kind, such as `Mod`, `Wip`, `Tutorial` or `Thread`.
+
+| Request | Gives |
+| --- | --- |
+| `{Model}/{id}/ProfilePage` | The whole page except the lists below. Which fields it has depends on the kind and on the post |
+| `{Model}/{id}/Config` | `_aAccess`: what this visitor may do with the post |
+| `{Model}/{id}/DownloadPage` | How to install it, and the mod managers of the game |
+| `File/{id}` | `_aArchiveFileTree`: what is inside a file |
+| `{Model}/{id}/Posts?_sSort=popular\|newest&_nPage=` | Comments. `Post/{id}/Posts` gives the replies to one |
+| `Post/{id}/Stamps` | The stamps of a comment with who placed them |
+| `Util/Config/Stamps`, `Post/{id}/AccessorStamps` | Every stamp there is, and the ones this visitor can place |
+| `{Model}/{id}/AccessorCollections` | The visitor's own collections, for "Collect" |
+| `DirectMessage/RecipientSearch?_sUsername=&_bMinimalResponse=true` | Members by name, for mentions |
+
+- `_iPinLevel` of a comment is 4 for staff, 3 when the author pinned it, 2 for the best answer and 1 for a good example.
+- A removed comment stays in the list without its text only when it has replies.
+- An answer to a change has only the fields that changed.
+
+What members do on these pages. Everything here can be seen by others or changes the account, so never send one while testing without the developer's yes:
+
+| Action | Request |
+| --- | --- |
+| Like | `POST` or `DELETE {Model}/{id}/Like` |
+| Subscribe | `POST {Model}/{id}/Subscription/Add`, `DELETE Subscription/{row}` |
+| Thank | `POST {Model}/{id}/Thank/Add` with `_nPointsToDonate` |
+| Buddy | `POST` or `DELETE Member/Buddy/{id}/Request`, `DELETE Member/Buddy/{id}` |
+| Vote | `POST`, `PATCH` or `DELETE {Model}/{id}/Rating` with `_iRating`, for a poll `Poll/{id}/Vote` with `_iChoice`. `_bIsAnonymous` hides who it was |
+| Collect | `POST {Model}/{id}/AddToCollection`, `DELETE {Model}/{id}/RemoveFromCollection`, `POST Collection/Add` |
+| Comment, reply | `POST {Model}/{id}/Post/Add`, `POST Post/{id}` |
+| Change, remove, restore a comment | `PATCH Post/{id}`, `DELETE Post/{id}`, `PATCH Post/{id}/Untrash`. All three want the comment back as GameBanana gave it |
+| Stamp | `PATCH Post/{id}/Stamp` with every stamp of this visitor in `_aStampIds` |
+| Picture in a comment | `POST Post/ImageUpload` as a form |
+| Issue | `POST {Model}/{id}/Issue/Add`, `PATCH Issue/{id}` |

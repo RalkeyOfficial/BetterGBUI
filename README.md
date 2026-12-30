@@ -6,11 +6,12 @@ It is built in stages. So far it has:
 
 - A new top bar on every page, with clearly named menus that open on click.
 - New pages for finding things: home, games, a game with all its sections and categories, every list, search and the community.
+- New pages for mods and every other kind of post, with downloads, updates, issues, comments, stamps and everything else a member can do there. Comments have an editor with formatting, a source view and keyboard shortcuts.
 - One Settings page where you can search every setting by its new or its old name.
 - My activity, My uploads, People and Account status, instead of two separate Control Centers.
 - All pages, a searchable list of everything in GameBanana's menu and footer.
 
-Mod, post, profile and upload pages, and the settings forms, still have GameBanana's own look below the new bar. "View original page" in the account menu brings the untouched site back for the current tab.
+Profiles, the pages to upload and edit, and the settings forms still have GameBanana's own look below the new bar. "View original page" in the account menu brings the untouched site back for the current tab.
 
 BetterGBUI only talks to GameBanana. It has no analytics, and your GameBanana data stays in the tab you are using.
 

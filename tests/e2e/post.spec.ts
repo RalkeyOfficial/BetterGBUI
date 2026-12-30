@@ -77,6 +77,34 @@ test('how to install can fail without the rest', async ({ page, server }) => {
   await expect(part(page, 'How to install')).toBeVisible();
 });
 
+test('a picture fills the width of the page, with its caption below', async ({ page }) => {
+  await open(page);
+  await gallery(page).getByRole('button', { name: 'Next picture' }).click();
+  const whole = (await gallery(page).boundingBox())!;
+  const picture = (await gallery(page).locator('.shot-view img').boundingBox())!;
+  const caption = (await gallery(page).getByText('The first level').boundingBox())!;
+  expect(Math.round(picture.width)).toBe(Math.round(whole.width));
+  expect(caption.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+});
+
+for (const width of [1440, 390])
+  test(`the words on a small covered tile stay clear of its kind at ${width}`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height: 900 });
+    give(server, {}, 'Tutorial', 5);
+    await open(page, '/tuts/5');
+    const tile = view(page).locator('.shot:has(.cover):has(.kind)').first();
+    await view(page).locator('.near-mark').first().evaluate((el) => el.scrollIntoView());
+    await tile.scrollIntoViewIfNeeded();
+    const [top, words, kind] = await tile.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector('.cover')!);
+      const said = range.getBoundingClientRect();
+      return [said.top - el.getBoundingClientRect().top, said.bottom, el.querySelector('.kind')!.getBoundingClientRect().top];
+    });
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(words).toBeLessThanOrEqual(kind!);
+  });
+
 test('the pictures turn by button, thumb and key, and open at full size', async ({ page }) => {
   await open(page);
   const shown = gallery(page).locator('.shot-view');

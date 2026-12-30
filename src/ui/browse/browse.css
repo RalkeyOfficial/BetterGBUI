@@ -549,6 +549,12 @@
   margin-bottom: 4px;
 }
 
+.cover:has(~ .kind) {
+  padding-bottom: 26px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
 .kind {
   position: absolute;
   bottom: 6px;

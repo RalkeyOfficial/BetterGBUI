@@ -1,5 +1,6 @@
 // Checks that the live site still has what the extension relies on. It only reads, and prints no personal data.
 // node scripts/check-live.mjs            as a guest
+// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `lists`, for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
 import { chromium } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
@@ -12,6 +13,7 @@ const SITE = 'https://gamebanana.com';
 const root = join(import.meta.dirname, '..');
 const extension = join(root, '.output/chrome-mv3');
 const withAccount = process.argv.includes('--account');
+const only = ['posts', 'lists'].find((part) => process.argv.includes(part));
 
 let failed = 0;
 function check(name, passed, detail = '') {
@@ -56,7 +58,11 @@ const feed = (path, pick) =>
 
 try {
   if (withAccount) await checkAccount();
-  else await checkGuest();
+  else {
+    if (only !== 'posts') await checkGuest();
+    if (only !== 'lists') await checkPosts();
+    check('nothing tried to change anything', writes.length === 0, writes.join(', '));
+  }
 } catch (error) {
   check('the check itself', false, error.message.split('\n')[0]);
 } finally {
@@ -84,9 +90,7 @@ async function checkGuest() {
   const sorts = await feed('Mod/ListFilterConfig', (a) => a._aSorts.map((s) => s._sAlias));
   for (const sort of ['Newest', 'LatestUpdated', 'MostLiked', 'MostDownloaded', 'MostViewed']) check(`mods can be ordered by ${sort}`, sorts.includes(`Generic_${sort}`));
 
-  // Every page has to show at least this many of these. A part that fails says "could not be loaded".
-  const view = page.locator('bgbui-view');
-  for (const [path, selector, least] of [
+  await checkPages([
     ['/', '.picks .tile', 12],
     ['/', '.game-rows a', 18],
     ['/', '.stories .story', 5],
@@ -111,15 +115,49 @@ async function checkGuest() {
     ['/discussions', '.story', 10],
     ['/polls', '.story', 15],
     ['/clubs', '.banner-link', 15],
-  ]) {
+  ]);
+}
+
+/** One of every kind of post, with what only that kind has. */
+async function checkPosts() {
+  await checkPages([
+    ['/mods/440088', '.post-head h1', 1],
+    ['/mods/440088', '.files > li', 4],
+    ['/mods/440088', '.comments .comment', 14],
+    ['/mods/440088', '.near .tile', 4],
+    ['/mods/updates/440088', '.log > li', 5],
+    ['/mods/todos/440088', '.task', 10],
+    ['/mods/issues/434773', '.issue', 5],
+    ['/mods/likes/440088', '.people li', 10],
+    ['/mods/license/440088', '.terms', 1],
+    ['/sounds/86904', '.files > li', 1],
+    ['/scripts/13646', '.code-head', 1],
+    ['/wips/63553', '.post-head h1', 1],
+    ['/tuts/18849', '.prose', 1],
+    ['/questions/97368', '.comments .comment', 5],
+    ['/requests/70559', '.comments .comment', 5],
+    ['/reviews/249', '.prose', 1],
+    ['/polls/5435', '.vote-choice', 2],
+    ['/ideas/7530', '.vote-choice', 2],
+    ['/threads/226677', '.comments .comment', 5],
+    ['/jams/60', '.near .tile, .works .tile', 4],
+    ['/projects/35468', '.works .tile', 2],
+  ]);
+}
+
+/** Every page has to show at least this many of these. A part that fails says "could not be loaded". */
+async function checkPages(pages) {
+  const view = page.locator('bgbui-view');
+  for (const [path, selector, least] of pages) {
     if (!page.url().endsWith(path)) await open(path);
+    if (selector.startsWith('.comments')) await view.locator('.comments').scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => {});
+    if (selector.startsWith('.near')) await view.locator('.near-mark').first().scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => {});
     await view.locator(selector).nth(least - 1).waitFor({ state: 'attached', timeout: 6000 }).catch(() => {});
     const found = await view.locator(selector).count();
     check(`${path} has ${selector}`, found >= least, `${found} of ${least}`);
     const failures = await view.getByText('could not be loaded').count();
     if (failures) check(`${path} loads everything`, false, `${failures} parts failed`);
   }
-  check('nothing tried to change anything', writes.length === 0, writes.join(', '));
 }
 
 async function checkAccount() {
