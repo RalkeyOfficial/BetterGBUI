@@ -31,14 +31,16 @@ async function loadItems() {
 
 /** All pages needs no data. Everything else shares one list, fetched once. */
 async function prepare() {
+  const wanted = view.value;
   failed.value = false;
   try {
-    if (view.value.name !== 'all') await (loading ??= loadItems());
+    if (wanted.name !== 'all') await (loading ??= loadItems());
     await nextTick();
     shown = true;
     emit('ready');
   } catch (error) {
     loading = undefined;
+    if (view.value !== wanted) return;
     // The first view gives way to the original page. Later ones are not worth losing this page for.
     if (shown) failed.value = true;
     else emit('failed', error);

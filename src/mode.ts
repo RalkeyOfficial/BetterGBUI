@@ -28,12 +28,12 @@ export function parseView(url: URL): View | null {
   return { name, section: SECTION_KEYS.find((s) => s === second) ?? 'account' };
 }
 
-/** GameBanana's own page for an address, which for our views is the closest one it has. */
-export function originalHref(url: URL, memberId: number | null): string {
+/** GameBanana's own page for an address, which for our views is the closest one it has. No visitor means we do not know who it is. */
+export function originalHref(url: URL, visitor: { id: number | null } | null): string {
   const view = parseView(url);
   if (!view || url.pathname !== '/') return url.href;
-  if (view.name === 'all') return gb('/');
-  return gb(memberId ? `/members/settings/${memberId}` : '/members/account/login');
+  if (view.name === 'all' || !visitor) return gb('/');
+  return gb(visitor.id ? `/members/settings/${visitor.id}` : '/members/account/login');
 }
 
 export function decideMode(url: URL, store: Storage): Mode {

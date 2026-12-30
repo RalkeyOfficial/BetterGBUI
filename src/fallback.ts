@@ -2,13 +2,13 @@ import { fallBackOnce, originalHref } from './mode';
 import { gb } from './origin';
 
 /** Leaves for GameBanana's own version of this page. Back then skips the page that failed. */
-export function openOriginalAfterFailure(memberId: number | null): void {
-  const url = new URL(location.href);
-  const inAddress = url.pathname.match(/^\/members\/settings\/(\d+)/)?.[1];
-  const href = originalHref(url, memberId ?? (inAddress ? Number(inAddress) : null));
+export function openOriginalAfterFailure(visitor: { id: number | null } | null): void {
+  const href = originalHref(new URL(location.href), visitor);
   try {
     fallBackOnce(href, sessionStorage);
-    location.replace(href);
+    // Replacing an address with itself only scrolls when it has a hash.
+    if (href === location.href) location.reload();
+    else location.replace(href);
   } catch {
     // Without storage the original address would bring us right back here.
     location.replace(gb('/'));

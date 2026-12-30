@@ -31,6 +31,7 @@ export const ALL_PAGES: { title: string; links: NavLink[] }[] = [
       ['Generators', '/generators'],
       ['Models', '/models'],
       ['Reviews', '/reviews'],
+      ['Add a submission', '/add'],
     ]),
   },
   {

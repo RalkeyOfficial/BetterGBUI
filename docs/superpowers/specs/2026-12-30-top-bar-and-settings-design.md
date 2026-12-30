@@ -97,7 +97,7 @@ A withheld submission puts a warning dot on the avatar and the number next to Ac
 
 Guests see Browse, Search, trending games instead of followed games, Log in, Sign up and View original page.
 
-Opening the messages menu marks messages as seen, and using "Activity feed" does the same for activity, as GameBanana's own icons do when you point at them. Notifications are only marked as seen when the user clicks one or chooses to mark them all. These are the only changes to the account that our own code makes in this stage.
+Opening the messages menu marks messages as seen, and using "Activity feed" does the same for activity, as GameBanana's own icons do when you point at them. Notifications are only marked as seen when the user presses "New" on one or "Mark all as seen". Opening a notification does not mark it. These are the only changes to the account that our own code makes in this stage.
 
 ### All pages
 

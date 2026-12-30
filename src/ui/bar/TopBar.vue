@@ -36,7 +36,7 @@ refreshAccount().catch(() => {});
           </a>
           <BellMenu :account="account" />
           <MessagesMenu :account="account" />
-          <AvatarMenu :account="account" />
+          <AvatarMenu :key="account.id ?? 0" :account="account" />
         </template>
         <template v-else>
           <a class="text-link" :href="gb('/members/account/login')">Log in</a>

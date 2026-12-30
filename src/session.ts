@@ -72,7 +72,7 @@ export const cachedAccount = (): Account | null => read<Account>(ACCOUNT);
 
 export async function loadAccount(path: string): Promise<Account> {
   const account = toAccount(await apiGet<UiConfig>(`Member/UiConfig?_sUrl=${encodeURIComponent(path)}`));
-  if (!account.loggedIn) clearAccount();
+  if (cachedAccount()?.id !== account.id) clearAccount();
   rememberAccount(account);
   return account;
 }

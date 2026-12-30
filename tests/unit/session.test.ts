@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import guest from '../fixtures/api/Member/UiConfig.guest.json';
 import member from '../fixtures/api/Member/UiConfig.json';
-import { cachedAccount, clearAccount, loadAccount, withheldCount } from '../../src/session';
+import { cachedAccount, clearAccount, isStaff, loadAccount, withheldCount } from '../../src/session';
 import { json, stubFetch } from './fetch';
 
 beforeEach(() => sessionStorage.clear());
@@ -56,6 +56,24 @@ test('a guest answer replaces a cached member', async () => {
   await loadAccount('/');
   expect(cachedAccount()).toMatchObject({ loggedIn: false, id: null, games: [] });
   expect(cachedAccount()!.trending).toHaveLength(2);
+});
+
+test('another member starts without what the tab knew about the last one', async () => {
+  stubFetch({
+    'Member/UiConfig': json(member),
+    'Member/Reminders/Summary': json({ _nWithheldSubmissions: 7 }),
+    'Member/Navigator/Manage': json({}),
+    'Member/Navigator/Admin': json({}),
+  });
+  await loadAccount('/');
+  expect([await withheldCount(), await isStaff()]).toEqual([7, true]);
+  await loadAccount('/');
+  expect(sessionStorage.getItem('bgbui:withheld')).not.toBeNull();
+  stubFetch({ 'Member/UiConfig': json({ ...member, _idMemberRow: 1000002 }) });
+  await loadAccount('/');
+  expect(cachedAccount()!.id).toBe(1000002);
+  expect(sessionStorage.getItem('bgbui:withheld')).toBeNull();
+  expect(sessionStorage.getItem('bgbui:staff')).toBeNull();
 });
 
 test('the withheld count is fetched once in five minutes', async () => {

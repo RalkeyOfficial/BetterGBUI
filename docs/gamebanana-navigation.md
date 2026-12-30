@@ -46,7 +46,7 @@ All of it is in All pages. Links marked with * are in Browse too.
 | Activity logs | `/members/public/logs/awards`, `/medals`, `/members/public/logs/points`, `/members/public/logs/unlocks` |
 | GameBanana | Ripe `/ripe`, Checkpoint `https://checkpoint.cc`, version `/blogs/{latest}` |
 
-Add (`/add`) is the Upload button. `/mods` is not in GameBanana's own menu; we add it because browsing mods is the main thing people do.
+Add (`/add`) is the Upload button, and in All pages for guests, who do not get that button. `/mods` is not in GameBanana's own menu; we add it because browsing mods is the main thing people do.
 
 ## Footer
 

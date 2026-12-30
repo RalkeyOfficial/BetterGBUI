@@ -32,7 +32,7 @@ export function markSeen(kind: keyof Account['unseen'], path: string, body?: obj
 /** Shows GameBanana's own pages in this tab, starting with the one closest to this one. */
 export function openOriginal(): void {
   showOriginal(sessionStorage);
-  const href = originalHref(new URL(location.href), account.value?.id ?? null);
+  const href = originalHref(new URL(location.href), account.value);
   if (href === location.href) location.reload();
   else location.assign(href);
 }

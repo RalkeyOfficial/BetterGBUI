@@ -68,6 +68,42 @@ test('using the activity feed marks it as seen', async ({ page, server }) => {
   expect(server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(1);
 });
 
+test('only opening the activity feed marks it, not its context menu', async ({ page, server }) => {
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await link(page, 'Activity feed').click({ button: 'right' });
+  await page.waitForTimeout(300);
+  expect(server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(0);
+  const opened = page.context().waitForEvent('page');
+  await link(page, 'Activity feed').click({ button: 'middle' });
+  await (await opened).close();
+  await expect.poll(() => server.count('Member/Activity/MarkAsSeen', 'PATCH')).toBe(1);
+});
+
+test('new activity alone also shows on the bell', async ({ page, server }) => {
+  server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aNavigator: { _bHasUnseenActivities: true } } });
+  await page.goto('/mods/123');
+  await button(page, 'Notifications, new').click();
+  await expect(link(page, 'Activity feed')).toContainText('New');
+});
+
+test('another member sees nothing of the last one', async ({ page, server }) => {
+  server.set('Member/Navigator/Manage', { body: { _aGames: [] } });
+  server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 7 } });
+  await page.goto('/mods/123');
+  await button(page, 'Your account, 7 withheld submissions').click();
+  await expect(button(page, 'Staff tools')).toBeVisible();
+  server.reset();
+  server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _idMemberRow: 1000002 }, delayMs: 300 });
+  server.set('Member/Reminders/Summary', { body: { _nWithheldSubmissions: 0 } });
+  await page.goto('/mods/124');
+  await expect(button(page, /^Your account$/)).toBeVisible();
+  await button(page, /^Your account$/).click();
+  await expect(link(page, 'Your profile')).toHaveAttribute('href', `${SITE}/members/1000002`);
+  await page.waitForTimeout(300);
+  await expect(button(page, 'Staff tools')).toHaveCount(0);
+});
+
 test('nothing new means nothing to mark', async ({ page, server }) => {
   server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aNavigator: {} } });
   await page.goto('/mods/123');

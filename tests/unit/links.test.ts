@@ -20,7 +20,7 @@ test('browse is short', () =>
 
 test('no link from the menu or footer is lost', () => {
   const listed = [...`${section('Hamburger menu')}${section('Footer')}`.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-  const elsewhere = ['/add', '/blogs/{latest}', '/members/public/leaderboards/'];
+  const elsewhere = ['/blogs/{latest}', '/members/public/leaderboards/'];
   const boards = 'https://gamebanana.com/members/public/leaderboards/';
   const wanted = listed
     .filter((path) => !elsewhere.includes(path))

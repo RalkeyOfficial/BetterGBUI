@@ -46,9 +46,12 @@ test('storage that is blocked counts as no flags', () => {
 });
 
 test('each view has an original', () => {
-  expect(originalHref(url('/?bgbui=people'), 1000001)).toBe(`${SITE}/members/settings/1000001`);
-  expect(originalHref(url('/?bgbui=all'), 1000001)).toBe(`${SITE}/`);
-  expect(originalHref(url('/?bgbui=settings'), null)).toBe(`${SITE}/members/account/login`);
+  const member = { id: 1000001 };
+  const guest = { id: null };
+  expect(originalHref(url('/?bgbui=people'), member)).toBe(`${SITE}/members/settings/1000001`);
+  expect(originalHref(url('/?bgbui=all'), member)).toBe(`${SITE}/`);
+  expect(originalHref(url('/?bgbui=settings'), guest)).toBe(`${SITE}/members/account/login`);
+  expect(originalHref(url('/?bgbui=settings'), null)).toBe(`${SITE}/`);
   expect(originalHref(url('/members/settings/1000001'), null)).toBe(`${SITE}/members/settings/1000001`);
   expect(originalHref(url('/mods/123'), null)).toBe(`${SITE}/mods/123`);
 });

@@ -48,7 +48,7 @@ const markAll = () => mark(rows.value as Row[], 'Member/PersonalNotifications/Ma
 </script>
 
 <template>
-  <MenuButton label="Notifications" icon="bell" icon-only :dot="account.unseen.notifications ? 'new' : undefined" dot-label="new" @open="load">
+  <MenuButton label="Notifications" icon="bell" icon-only :dot="account.unseen.notifications || account.unseen.activity ? 'new' : undefined" dot-label="new" @open="load">
     <p v-if="rows === 'loading'" class="panel-text">Loading notifications...</p>
     <MenuError v-else-if="rows === 'failed'" what="Notifications" />
     <p v-else-if="!rows.length" class="panel-text">No notifications.</p>
@@ -71,7 +71,7 @@ const markAll = () => mark(rows.value as Row[], 'Member/PersonalNotifications/Ma
     <a
       :href="gb('/activity')"
       @click="markSeen('activity', 'Member/Activity/MarkAsSeen')"
-      @auxclick="markSeen('activity', 'Member/Activity/MarkAsSeen')"
+      @auxclick.middle="markSeen('activity', 'Member/Activity/MarkAsSeen')"
     >
       Activity feed
       <span v-if="account.unseen.activity" class="tag">New</span>

@@ -41,7 +41,7 @@ async function replaced(ctx: ContentScriptContext, view: View) {
     console.error('BetterGBUI:', error);
     if (settled) return;
     onReady();
-    openOriginalAfterFailure(account.value?.id ?? null);
+    openOriginalAfterFailure(account.value);
   };
   const timer = setTimeout(() => onFailed(new Error('no data in time')), 10_000);
   try {

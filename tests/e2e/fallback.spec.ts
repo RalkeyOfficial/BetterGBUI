@@ -37,6 +37,31 @@ test("a failure on GameBanana's own settings address does not loop", async ({ pa
   expect(server.count(CONTROL_CENTER)).toBe(2);
 });
 
+test('an address with a hash falls back too', async ({ page, server }) => {
+  server.set(PORTAL, { status: 500 });
+  await page.goto(`${CONTROL_CENTER}#x`, { waitUntil: 'commit' });
+  await expect(notice(page)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(server.count(CONTROL_CENTER)).toBe(2);
+});
+
+test('a member is not sent to the login page when the feed is down', async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await page.goto('/?bgbui=settings', { waitUntil: 'commit' });
+  await expect(notice(page)).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/`);
+});
+
+test('a page that failed does not take the next one with it', async ({ page, server }) => {
+  server.set(PORTAL, { status: 500, delayMs: 1000 });
+  await page.goto('/?bgbui=settings', { waitUntil: 'commit' });
+  await bar(page).getByRole('button', { name: 'Browse' }).click();
+  await bar(page).getByRole('link', { name: 'All pages' }).click();
+  await page.waitForTimeout(1300);
+  await expect(view(page).getByRole('link', { name: 'Site rules' })).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/?bgbui=all`);
+});
+
 test('no answer within ten seconds opens the original', async ({ page, server }) => {
   test.setTimeout(25_000);
   // Each answer is within its own limit. Together they are not.
