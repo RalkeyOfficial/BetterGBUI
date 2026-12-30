@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { type Category, categoryPath, type GamePage, loadArtwork, loadCategories, loadCategory, loadGame } from '../../api/games';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
@@ -29,12 +29,21 @@ interface Shown {
   tab: string;
   path: Category[];
   roots: Category[];
+  /** The whole path, when finding it takes long. */
+  later?: Promise<Category[] | null>;
 }
+/** How long a page waits for the way to its category. In a wide tree finding it takes many requests. */
+const PATIENCE = 1200;
 
 const address = useAddress();
 const shown = shallowRef<Shown | null>(null);
 const artwork = ref('');
+const top = useTemplateRef('top');
 let turn = 0;
+onBeforeUnmount(() => turn++);
+
+/** Whether the keyboard is at the line that says the page is loading. */
+const focused = () => !shown.value && !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
 
 async function find(view: GameViewName): Promise<Shown> {
   const rootsOf = async (game: GamePage, model: string) =>
@@ -49,7 +58,9 @@ async function find(view: GameViewName): Promise<Shown> {
   if (!category.game) return { game: null, tab: model, path: alone, roots: [] };
   const game = await loadGame(category.game.id);
   const roots = await rootsOf(game, model);
-  return { game, tab: model, roots, path: (await categoryPath(model, id, roots).catch(() => null)) ?? alone };
+  const later = categoryPath(model, id, roots).catch(() => null);
+  const path = await Promise.race([later, new Promise<undefined>((resolve) => setTimeout(resolve, PATIENCE))]);
+  return { game, tab: model, roots, path: path ?? alone, later: path === undefined ? later : undefined };
 }
 
 watch(
@@ -62,9 +73,13 @@ watch(
       if (mine !== turn) return;
       if (found.game?.id !== shown.value?.game?.id) {
         artwork.value = '';
-        if (found.game) loadArtwork(found.game.id).then((src) => mine === turn && (artwork.value = src));
+        const id = found.game?.id;
+        if (id) loadArtwork(id).then((src) => shown.value?.game?.id === id && (artwork.value = src));
       }
+      const waited = focused();
       shown.value = found;
+      if (waited) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
+      found.later?.then((path) => path && mine === turn && (shown.value = { ...found, path }));
       document.title = [found.path.at(-1)?.name ?? (found.tab === 'Mod' ? '' : gameTabName(found.tab)), found.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
       if (!isSectionTab(found.tab) && ['start', 'about'].includes(found.tab)) settle();
     } catch (error) {
@@ -99,7 +114,8 @@ const replyModels = computed(() => REPLY_MODELS.filter((m) => m === 'Mod' || sho
 </script>
 
 <template>
-  <div v-if="shown">
+  <div v-if="!shown" ref="top"><p class="nothing" role="status" data-focus tabindex="-1">Loading…</p></div>
+  <div v-else ref="top">
     <Artwork v-if="artwork" :key="artwork" :src="artwork" tall />
     <Crumbs :steps="crumbs" />
     <template v-if="shown.game">

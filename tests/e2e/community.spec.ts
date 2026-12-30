@@ -83,3 +83,39 @@ for (const width of [1440, 900, 360]) {
     }
   });
 }
+
+test('a sensitive banner is only shown after a click', async ({ page, server }) => {
+  await open(page, '/studios');
+  await expect.poll(() => server.count('/pictures/banner-Studio-2.png')).toBe(1);
+  const show = view(page).getByRole('button', { name: 'Sensitive content, show the picture of Studio 3' });
+  await expect(show).toBeVisible();
+  await expect(view(page).getByRole('link', { name: /Studio 3/ }).first()).toHaveAttribute('href', `${SITE}/studios/3`);
+  expect(server.count('/pictures/banner-Studio-3.png')).toBe(0);
+  await show.click();
+  await expect.poll(() => server.count('/pictures/banner-Studio-3.png')).toBe(1);
+  await expect(show).toHaveCount(0);
+});
+
+test('studios and clubs in the spotlight, which GameBanana does not mark, are not covered', async ({ page, server }) => {
+  await open(page, '/?bgbui=community');
+  await expect(view(page).getByRole('link', { name: /Studio 50/ })).toBeVisible();
+  await view(page).getByRole('link', { name: /Studio 50/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => server.count('/pictures/banner-Studio-50.png')).toBe(1);
+});
+
+test('narrowed down replies keep their title', async ({ page }) => {
+  await open(page, '/discussions');
+  await expect(page).toHaveTitle('Latest replies - GameBanana');
+  await view(page).getByRole('navigation', { name: 'Section' }).getByRole('link', { name: 'Bugs' }).click();
+  await expect(items(page).first()).toContainText('Bug 1');
+  await expect(page).toHaveTitle('Latest replies - GameBanana');
+});
+
+test('a reply without a date says nothing about it', async ({ page, server }) => {
+  server.set('Util/Generic/Discussions', {
+    body: { _aRecords: [{ _aPost: { _idRow: 1, _sText: 'Hi' }, _aSubmission: { _idRow: 1, _sModelName: 'Mod', _sName: 'Old', _sProfileUrl: `${SITE}/mods/1`, _sInitialVisibility: 'show' } }] },
+  });
+  await open(page, '/discussions');
+  await expect(items(page).first()).toContainText('Old');
+  await expect(items(page).first()).not.toContainText('ago');
+});

@@ -14,6 +14,7 @@ const view = shallowRef<View | null>(null);
 const address = shallowRef(new URL(location.href));
 let pages = 1;
 let back: Spot | null = null;
+let stopReturning = () => {};
 
 const SITE = 'GameBanana';
 
@@ -34,7 +35,8 @@ export function titleOf(view: View): string {
     case 'category':
       return SITE;
     case 'community':
-      return `Community - ${SITE}`;
+      if (view.tab === 'spotlight') return `Community - ${SITE}`;
+      return `${view.tab === 'replies' ? 'Latest replies' : sectionOf(view.tab).name} - ${SITE}`;
     case 'settings':
       return `${PLACES[view.section].title} - Settings`;
     default:
@@ -59,19 +61,32 @@ function saveSpot(): void {
   history.replaceState({ y: Math.round(window.scrollY), pages } satisfies Spot, '');
 }
 
+const LONGEST = 30_000;
+const FILLING = 4000;
+
 /** Goes back to where the visitor was, and stays there while the page above it is still filling up. */
 function returnTo(spot: Spot | null): void {
+  stopReturning();
   back = spot;
   if (!spot?.y) return;
-  const go = () => window.scrollTo(0, spot.y);
+  let arrived = false;
+  let timer = setTimeout(() => stop(), LONGEST);
+  const go = () => {
+    window.scrollTo(0, spot.y);
+    if (arrived || Math.abs(window.scrollY - spot.y) > 1) return;
+    arrived = true;
+    clearTimeout(timer);
+    timer = setTimeout(stop, FILLING);
+  };
   const stop = () => {
+    clearTimeout(timer);
     observer.disconnect();
     for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.removeEventListener(type, stop, true);
   };
   const observer = new ResizeObserver(go);
   observer.observe(document.body);
   for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.addEventListener(type, stop, true);
-  setTimeout(stop, 4000);
+  stopReturning = stop;
 }
 
 function show(next: View, url: URL): void {
@@ -104,6 +119,7 @@ export function goTo(href: string): void {
     saveSpot();
     history.pushState(null, '', url);
   }
+  stopReturning();
   back = null;
   pages = 1;
   show(next, url);
@@ -117,6 +133,7 @@ export function setQuery(change: Record<string, string | null>): void {
     if (value === null || value === '') url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   }
+  stopReturning();
   back = null;
   pages = 1;
   history.replaceState(null, '', url);

@@ -9,7 +9,7 @@ const withEmpty = ref(false);
 
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
-import { allCategories, type Category, loadCategories } from '../../api/games';
+import { allCategories, type Category, loadCategories, rememberPath } from '../../api/games';
 import { viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
@@ -60,6 +60,9 @@ const known = shallowRef<Category[][]>([]);
 watch(levels.data, (now) => now && (known.value = now), { immediate: true });
 const kids = computed(() => known.value[open.value.length] ?? []);
 
+watch(kids, (now) => now.forEach((kid) => rememberPath(props.model, [...open.value, kid])), { immediate: true });
+watch(open, (now) => now.forEach((_, i) => rememberPath(props.model, now.slice(0, i + 1))), { immediate: true });
+
 const href = (path: Category[]) =>
   viewHref(path.length ? { name: 'category', model: props.model, id: path.at(-1)!.id } : { name: 'game', id: props.game, tab: props.model });
 
@@ -79,15 +82,20 @@ watch(
     everything.value = [];
   },
 );
-// From the top it looks through every level, which GameBanana only gives piece by piece.
-watch(text, async (now) => {
-  if (!now || here.value || searching.value || everything.value.length) return;
+/** From the top it looks through every level, which GameBanana only gives piece by piece. */
+const deep = computed(() => text.value.length > 1 && !here.value);
+watch(deep, async (now) => {
+  if (!now || searching.value || everything.value.length) return;
   searching.value = true;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  if (!deep.value) return void (searching.value = false);
   const { model, game } = props;
   try {
     const roots = await loadCategories(model, { game }, 'a_to_z', true);
     await allCategories(model, roots, (paths) => {
-      if (model === props.model && game === props.game) everything.value = [...everything.value, ...paths];
+      if (model !== props.model || game !== props.game) return;
+      paths.forEach((path) => rememberPath(model, path));
+      everything.value = [...everything.value, ...paths];
     });
   } catch {
     everything.value = kids.value.map((category) => [category]);
@@ -126,7 +134,7 @@ const valueOf = (event: Event) => (event.target as HTMLSelectElement).value;
       <input v-model="wanted" type="search" :placeholder="here ? `Find in ${here.name}` : 'Find a category'" :aria-label="here ? `Find in ${here.name}` : 'Find a category'" autocomplete="off" />
     </form>
     <PartFailed v-if="levels.failed.value" what="The categories" @retry="levels.retry" />
-    <div v-else-if="text && !here" class="kids found">
+    <div v-else-if="deep" class="kids found">
       <a v-for="way in found" :key="way.at(-1)!.id" :href="href(way)">
         <img v-if="way.at(-1)!.icon" :src="way.at(-1)!.icon" alt="" loading="lazy" />
         <span>{{ way.at(-1)!.name }}<em v-if="way.length > 1">{{ way.slice(0, -1).map((c) => c.name).join(', ') }}</em></span>

@@ -109,3 +109,17 @@ for (const width of [1440, 900, 360]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('options keep what was typed but not searched for yet', async ({ page }) => {
+  await open(page, '/search');
+  const term = view(page).getByRole('searchbox', { name: 'Search term' });
+  await term.fill('sonic');
+  await view(page).getByLabel('Section', { exact: true }).selectOption('Sound');
+  await view(page).getByRole('button', { name: 'Options' }).click();
+  await view(page).getByLabel('Order').selectOption('Newest');
+  await view(page).getByLabel('Credits').uncheck();
+  await expect(page).toHaveURL(/_sOrder=date/);
+  await expect(page).toHaveURL(/_csvFields/);
+  await expect(term).toHaveValue('sonic');
+  await expect(view(page).getByLabel('Section', { exact: true })).toHaveValue('Sound');
+});

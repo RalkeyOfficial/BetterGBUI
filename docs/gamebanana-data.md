@@ -16,7 +16,7 @@ All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026
 
 Lists answer with `_aRecords` and `_aMetadata` (`_nRecordCount`, `_nPerpage`, `_bIsComplete`).
 
-- `_aFilters[Generic_Name]` needs an operator: `contains,`, `equals,`, `starts_with,` or `ends_with,` before the text. A comma in the text means "or".
+- `_aFilters[Generic_Name]` needs an operator: `contains,`, `equals,`, `starts_with,` or `ends_with,` before the text. The text ends at a comma. In all but `equals`, `_` is any one character and `%` any number, so `_` can stand in for a comma. `_sName` of a `Subfeed` takes a comma as it is.
 - `Generic_WasFeatured` and the other yes or no filters only take `true`.
 - `Generic_LatestUpdated` leaves out entries that were never updated.
 - A category filter includes everything below that category.

@@ -135,3 +135,76 @@ test('the list works without its filters', async ({ page, server }) => {
   await view(page).getByRole('button', { name: 'Filters' }).click();
   await expect(view(page).getByText('The other filters could not be loaded.')).toBeVisible();
 });
+
+test('how a name has to match can be chosen before typing', async ({ page, server }) => {
+  await open(page, '/mods');
+  await view(page).getByRole('button', { name: 'Filters' }).click();
+  await view(page).getByRole('combobox', { name: 'Name' }).selectOption('Starts with');
+  const field = view(page).getByRole('searchbox', { name: 'Search mods' });
+  await field.fill('mod 1');
+  await expect(tiles(page)).toHaveCount(11);
+  expect(asked(server, 'Mod/Index').at(-1)!.get('_aFilters[Generic_Name]')).toBe('starts_with,mod 1');
+  await field.fill('mod 2');
+  await field.press('Enter');
+  await expect.poll(() => asked(server, 'Mod/Index').at(-1)!.get('_aFilters[Generic_Name]')).toBe('starts_with,mod 2');
+});
+
+test('a name with a comma finds only that name', async ({ page }) => {
+  await open(page, '/mods');
+  await view(page).getByRole('searchbox', { name: 'Search mods' }).fill('2, but blue');
+  await expect(tiles(page)).toHaveCount(1);
+  await expect(page).toHaveURL(/contains%2C2%2C\+but\+blue/);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(tiles(page)).toHaveCount(1);
+  await expect(view(page).getByRole('searchbox', { name: 'Search mods' })).toHaveValue('2, but blue');
+});
+
+test('Back twice does not scroll the wrong page', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page, '/games');
+  await view(page).getByRole('link', { name: 'Sonic Frontiers' }).or(view(page).getByRole('link', { name: 'Game 1', exact: true })).first().click();
+  await expect(tiles(page).first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(900);
+  await view(page).getByRole('link', { name: /^Questions/ }).first().evaluate((a: HTMLElement) => a.click());
+  await expect(page).toHaveURL(/questions/);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(900);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(page).toHaveURL(`${SITE}/games`);
+  await expect(view(page).getByRole('heading', { name: 'Games' })).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('Back also finds the place when answers are slow', async ({ page, server }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page, '/mods');
+  await expect(tiles(page)).toHaveCount(15);
+  await toEnd(page);
+  await expect(tiles(page).nth(20)).toBeAttached();
+  await tiles(page).nth(20).scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => window.scrollY);
+  await tiles(page).nth(20).getByRole('link', { name: /Mod 21/ }).click();
+  await expect(page).toHaveURL(`${SITE}/mods/21`);
+  server.set('Mod/Index', { delayMs: 4500 });
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(tiles(page).nth(20)).toBeVisible({ timeout: 8000 });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+});
+
+test('a sound stops when the list no longer has it', async ({ page }) => {
+  await open(page, '/sounds');
+  await view(page).getByRole('button', { name: 'Play Sound 1', exact: true }).click();
+  await expect(view(page).getByRole('slider', { name: 'Position' })).toBeVisible();
+  await view(page).getByRole('searchbox').fill('sound 20');
+  await expect(view(page).getByRole('listitem')).toHaveCount(1);
+  await view(page).getByRole('searchbox').fill('');
+  await expect(view(page).getByRole('button', { name: 'Play Sound 1', exact: true })).toBeVisible();
+  await expect(view(page).getByRole('slider', { name: 'Position' })).toHaveCount(0);
+});
+
+test('what is written on a picture is also said', async ({ page }) => {
+  await open(page, '/');
+  await expect(view(page).getByRole('link', { name: /Mod 201.*Today/ })).toBeVisible();
+});

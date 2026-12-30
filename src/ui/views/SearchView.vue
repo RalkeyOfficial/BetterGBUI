@@ -66,8 +66,9 @@ const artwork = ref('');
 watch(
   asked,
   async ({ term, model, game }, before) => {
-    form.term = term;
-    form.model = model;
+    // What is typed but not searched for yet stays when only an option changes.
+    if (term !== before?.term) form.term = term;
+    if (model !== before?.model) form.model = model;
     if (game === before?.game) return;
     form.game = null;
     artwork.value = '';
@@ -205,7 +206,7 @@ function toggleField(field: string, on: boolean) {
           <h2>Games</h2>
           <a class="link push" :href="hrefOf({ _sModelName: 'Game' })">All {{ full(countOf('Game')) }} games</a>
         </div>
-        <div class="covers six"><GameTile v-for="game in games" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" /></div>
+        <div class="covers six"><GameTile v-for="game in games" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" :sensitive="game.covered ? game.key : undefined" /></div>
       </section>
       <section class="block" aria-label="Results">
         <div v-if="games.length" class="head"><h2>Everything</h2></div>

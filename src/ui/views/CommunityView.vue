@@ -47,11 +47,9 @@ const row = useTemplateRef('row');
 const center = () => row.value && centerCurrent(row.value);
 onMounted(center);
 watch(tab, async (now) => {
-  document.title = `${now === 'spotlight' ? 'Community' : nameOf(now)} - GameBanana`;
   await nextTick();
   center();
 });
-if (section.value || tab.value === 'replies') document.title = `${nameOf(tab.value)} - GameBanana`;
 </script>
 
 <template>

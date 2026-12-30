@@ -63,7 +63,8 @@ const count = (value: unknown): number => {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? number : 0;
 };
-const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : '');
+/** An address that is safe to link to, or nothing. */
+export const link = (value: unknown): string => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : '');
 /** The address of a picture. GameBanana's stand-ins say nothing, so they count as none. */
 export const picture = (value: unknown): string => (/\/static\/img\/default|\/_\.gif$/i.test(String(value)) ? '' : link(value));
 const lastNumber = (url: string): number => Number(/\/(\d+)$/.exec(url)?.[1] ?? 0);
@@ -85,6 +86,9 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     return name && picture(shot._sBaseUrl) ? `${shot._sBaseUrl}/${name}` : null;
   };
   const identity = record._aPreviewContent?.identity;
+  const mark = record._sInitialVisibility;
+  // The spotlight leaves the mark out for all studios and clubs. Their own lists do have it.
+  const unmarked = mark == null && (model === 'Studio' || model === 'Club');
   return {
     key: model + id,
     id,
@@ -97,7 +101,7 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     avatar: picture(record._aSubmitter?._sAvatarUrl),
     game: toEntryGame(record._aGame),
     category: text(record._aSubCategory?._sName ?? record._aRootCategory?._sName),
-    covered: record._sInitialVisibility !== 'show',
+    covered: mark !== 'show' && !unmarked,
     picture: file('_sFile530', '_sFile220', '_sFile'),
     large: file('_sFile', '_sFile530', '_sFile220'),
     blurred: file('_sFile220Sfw'),

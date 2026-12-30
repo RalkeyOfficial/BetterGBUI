@@ -1,5 +1,5 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
-import { openOriginalAfterFailure, watchBar } from '../src/fallback';
+import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src/fallback';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
@@ -22,6 +22,7 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   main(ctx) {
     if (document.contentType !== 'text/html') return;
+    if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
     if (mode.kind === 'replaced') return replaced(ctx, mode.view);
     if (mode.kind === 'framed') return framed(ctx);

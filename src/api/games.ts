@@ -1,5 +1,5 @@
 import { ApiError, apiGet, apiSend } from './client';
-import { type Entry, type EntryGame, picture, toEntries, toEntryGame } from './entries';
+import { type Entry, type EntryGame, link, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
 import { plainText } from '../nav/html';
 
@@ -77,7 +77,7 @@ const toCategory = (c: any): Category => ({
 const toPerson = (m: any): Person => ({
   id: m._aMember?._idRow,
   name: m._aMember?._sName ?? '',
-  url: m._aMember?._sProfileUrl ?? '',
+  url: link(m._aMember?._sProfileUrl),
   avatar: picture(m._aMember?._sAvatarUrl),
   role: m._sLevel ?? '',
 });
@@ -98,7 +98,9 @@ function toGame(game: any): GamePage {
     sections: list(game._aSections).map((s) => ({ model: s._sModelName, name: s._sPluralTitle, count: s._nItemCount ?? 0 })),
     categories: list(game._aModRootCategories).map(toCategory),
     managers: list(game._aManagers).filter((m) => m._aMember).map(toPerson),
-    installers: list(game._aModInstallers).map((i) => ({ name: i._sInstallerName, url: i._sInstallerUrl, icon: picture(i._sIconUrl) })),
+    installers: list(game._aModInstallers)
+      .map((i) => ({ name: i._sInstallerName, url: link(i._sInstallerUrl), icon: picture(i._sIconUrl) }))
+      .filter((i) => i.url),
     welcome: game._sWelcomeMessage ?? '',
   };
 }
@@ -151,8 +153,14 @@ export const loadCategory = once(async (path): Promise<CategoryPage> => {
   return { name: plainText(category._sName), about: plainText(category._sText), game: toEntryGame(category._aGame) };
 });
 
+const ways = new Map<string, Category[]>();
+/** Keeps the way to a category that is on screen, so that opening it needs no search. */
+export const rememberPath = (model: string, path: Category[]): void => void (path.length && ways.set(model + path.at(-1)!.id, path));
+
 /** Finds a category below the given ones. GameBanana does not say where a category belongs. */
 export async function categoryPath(model: string, id: number, roots: Category[]): Promise<Category[] | null> {
+  const known = ways.get(model + id);
+  if (known) return known;
   let level = roots.map((category) => [category]);
   for (let depth = 1; depth <= 3 && level.length; depth++) {
     const found = level.find((path) => path.at(-1)!.id === id);

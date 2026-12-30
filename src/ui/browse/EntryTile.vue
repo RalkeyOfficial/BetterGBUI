@@ -53,7 +53,7 @@ const place = computed(() => {
       <span v-if="label" class="kind">{{ label }}</span>
     </component>
     <a class="info" :href="entry.url">
-      <strong>{{ entry.name }}</strong>
+      <strong>{{ entry.name }}</strong><span v-if="label && !covered" class="sr">, {{ label }}, </span>
       <span class="by"><span>{{ place }}</span><span v-if="entry.by">, by {{ entry.by }}</span></span>
     </a>
     <EntryNumbers :entry="entry" :added="added" />

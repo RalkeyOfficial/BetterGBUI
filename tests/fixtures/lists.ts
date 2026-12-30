@@ -36,7 +36,7 @@ export function record(model: string, id: number, more: object = {}): any {
     _idRow: id,
     _sModelName: model,
     _sSingularTitle: model === 'Wip' ? 'WiP' : model,
-    _sName: `${model} ${id}`,
+    _sName: id === 12 ? `${model} 12, but blue` : `${model} ${id}`,
     _sProfileUrl: `${SITE}/${slug(model)}/${id}`,
     _tsDateAdded: NOW - id * DAY,
     _tsDateUpdated: id % 2 ? NOW - 3600 * id : 0,
@@ -59,10 +59,10 @@ export function record(model: string, id: number, more: object = {}): any {
 
 const about = (total: number, page: number, size: number) => ({ _nRecordCount: total, _nPerpage: size, _bIsComplete: page * size >= total });
 
-function list(models: string[], query: URLSearchParams, name = '', more: object = {}) {
+function list(models: string[], query: URLSearchParams, name: string | RegExp = '', more: object = {}) {
   const page = Number(query.get('_nPage') ?? 1);
   const all = Array.from({ length: TOTAL }, (_, i) => record(models[i % models.length]!, i + 1, more)).filter((r) =>
-    r._sName.toLowerCase().includes(name.toLowerCase()),
+    typeof name === 'string' ? r._sName.toLowerCase().includes(name.toLowerCase()) : name.test(r._sName),
   );
   return { _aMetadata: about(all.length, page, PER_PAGE), _aRecords: all.slice((page - 1) * PER_PAGE, page * PER_PAGE) };
 }
@@ -142,8 +142,8 @@ const picks = ['today', 'yesterday', '3day', 'week', 'month', 'alltime'].flatMap
 );
 const spotlight = {
   _aContent: ['Question', 'Blog', 'Idea', 'Thread', 'Question', 'Blog', 'Idea', 'Thread', 'News', 'Poll'].map((model, i) => record(model, 300 + i)),
-  _aStudios: [record('Studio', 50, { _sModelName: undefined, _sSingularTitle: undefined, _sType: 'New' })],
-  _aClubs: [record('Club', 60, { _sModelName: undefined, _sSingularTitle: undefined, _sType: 'Active' })],
+  _aStudios: [record('Studio', 50, { _sInitialVisibility: undefined, _sModelName: undefined, _sSingularTitle: undefined, _sType: 'New' })],
+  _aClubs: [record('Club', 60, { _sInitialVisibility: undefined, _sModelName: undefined, _sSingularTitle: undefined, _sType: 'Active' })],
 };
 const set = (from: number) =>
   Array.from({ length: 6 }, (_, i) => ({ ...game(from + i), _sBannerUrl: picture(`game-${from + i}`), _aModCounts: { Mod: (i + 1) * 100 } }));
@@ -179,7 +179,14 @@ const search = (query: URLSearchParams) => {
   return answer;
 };
 
-const nameFilter = (query: URLSearchParams) => (query.get('_aFilters[Generic_Name]') ?? '').split(',').slice(1).join(',');
+/** Like GameBanana's: the text ends at a comma, and an underscore is any character. */
+function nameFilter(query: URLSearchParams): RegExp {
+  const [match, text = ''] = (query.get('_aFilters[Generic_Name]') ?? '').split(',');
+  const pattern = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (match === 'equals') return new RegExp(`^${pattern}$`, 'i');
+  const any = pattern.replaceAll('_', '.');
+  return new RegExp(`${match === 'starts_with' ? '^' : ''}${any}${match === 'ends_with' ? '$' : ''}`, 'i');
+}
 
 /** The answer to a request, or nothing when it is not about a list, a game or a category. */
 export function answer(path: string, query: URLSearchParams, method: string): unknown {

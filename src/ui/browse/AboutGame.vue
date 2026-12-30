@@ -42,7 +42,7 @@ const level = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
       <section v-if="game.managers.length">
         <h2>Managers</h2>
         <div class="people">
-          <a v-for="person in game.managers" :key="person.id" :href="person.url">
+          <a v-for="person in game.managers" :key="person.id" :href="person.url || undefined">
             <img v-if="person.avatar" :src="person.avatar" alt="" /><span v-else class="face"><Icon name="user" /></span><span><b>{{ person.name }}</b><small>{{ level(person.role) }}</small></span>
           </a>
         </div>

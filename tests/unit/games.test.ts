@@ -84,3 +84,17 @@ test('following and unfollowing', async () => {
   expect(await subscribe(7, 5)).toEqual({ subscription: null, subscribers: 12 });
   expect(fetch.mock.calls[1]![1]!.method).toBe('DELETE');
 });
+
+test('links that are no web address are left out', async () => {
+  stubFetch({
+    'Game/10/ProfilePage': json({
+      _idRow: 10,
+      _sName: 'Odd',
+      _aModInstallers: [{ _sInstallerName: 'Bad', _sInstallerUrl: 'javascript:alert(1)' }, { _sInstallerName: 'Good', _sInstallerUrl: 'https://gamebanana.com/tools/1' }],
+      _aManagers: [{ _aMember: { _idRow: 1, _sName: 'Bad', _sProfileUrl: 'javascript:alert(1)' } }],
+    }),
+  });
+  const game = await loadGame(10);
+  expect(game.installers).toMatchObject([{ name: 'Good', url: 'https://gamebanana.com/tools/1' }]);
+  expect(game.managers).toMatchObject([{ name: 'Bad', url: '' }]);
+});

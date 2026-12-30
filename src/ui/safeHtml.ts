@@ -2,6 +2,7 @@ import { gb } from '../origin';
 
 const KEEP = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'CODE', 'PRE', 'H3']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'MATH', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'TEXTAREA', 'SELECT']);
+const BLOCKS = new Set(['DIV', 'TR', 'SECTION', 'ARTICLE', 'DL', 'DD', 'DT', 'CENTER', 'DETAILS', 'SUMMARY', 'FIGURE']);
 
 function copy(from: Node, to: Node): void {
   for (const node of from.childNodes) {
@@ -16,6 +17,9 @@ function copy(from: Node, to: Node): void {
     else if (tag === 'A') made = safeLink(element.getAttribute('href'));
     if (made) to.appendChild(made);
     copy(element, made ?? to);
+    // Without its element, text would run into what comes next.
+    if (BLOCKS.has(tag)) to.appendChild(document.createElement('br'));
+    if (/^T[DH]$/.test(tag)) to.appendChild(document.createTextNode(' '));
   }
 }
 

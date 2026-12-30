@@ -98,24 +98,25 @@ watch(
 );
 
 const text = ref(name.value.text);
+const match = ref(name.value.match);
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(name, (now) => {
   if (now.text.trim() !== text.value.trim()) text.value = now.text;
+  if (now.text) match.value = now.match;
 });
-function setName(match: string) {
+function setName() {
   clearTimeout(timer);
   const wanted = text.value.trim();
-  setQuery({ [filterKey(NAME)]: wanted && `${match},${wanted}` });
+  setQuery({ [filterKey(NAME)]: wanted && `${match.value},${wanted}` });
 }
 function onType() {
   clearTimeout(timer);
-  timer = setTimeout(() => setName(name.value.match), 350);
+  timer = setTimeout(setName, 350);
 }
 onBeforeUnmount(() => clearTimeout(timer));
 
-const match = ref(name.value.match);
 function setMatch() {
-  if (text.value.trim()) setName(match.value);
+  if (text.value.trim()) setName();
 }
 
 const setFilter = (key: string, value: string) => setQuery({ [filterKey(key)]: value });
@@ -143,7 +144,7 @@ const label = computed(() => `Search ${props.what ?? sectionOf(props.model).name
         >
           <input type="checkbox" :checked="!mixed" @change="setMixed" />Mods only
         </label>
-        <form class="field" role="search" @submit.prevent="setName(name.match)">
+        <form class="field" role="search" @submit.prevent="setName">
           <Icon name="search" />
           <input v-model="text" type="search" :placeholder="label" :aria-label="label" autocomplete="off" @input="onType" />
         </form>

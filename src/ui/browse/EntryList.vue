@@ -37,10 +37,10 @@ const what = computed(() => (props.model && !['Game', 'Member'].includes(props.m
   <div :class="{ stale: list.stale.value }" :aria-busy="list.state.value === 'loading'">
     <slot v-if="!items.length && list.state.value === 'done'"><p class="nothing">Nothing here yet.</p></slot>
     <div v-else-if="look === 'games'" class="covers">
-      <GameTile v-for="game in items" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" />
+      <GameTile v-for="game in items" :key="game.key" :name="game.name" :url="game.url" :banner="game.banner" :icon="game.icon" :sensitive="game.covered ? game.key : undefined" />
     </div>
     <div v-else-if="look === 'people'" class="people">
-      <a v-for="member in items" :key="member.key" :href="member.url"><img v-if="member.icon || member.avatar" :src="member.icon || member.avatar" alt="" loading="lazy" /><span v-else class="face"><Icon name="user" /></span><b>{{ member.name }}</b></a>
+      <a v-for="member in items" :key="member.key" :href="member.url"><img v-if="!member.covered && (member.icon || member.avatar)" :src="member.icon || member.avatar" alt="" loading="lazy" /><span v-else class="face"><Icon name="user" /></span><b>{{ member.name }}</b></a>
     </div>
     <ul v-else-if="look === 'banners'" class="banners"><EntryBanner v-for="entry in items" :key="entry.key" :entry="entry" /></ul>
     <ul v-else-if="look === 'stories'" class="stories"><EntryStory v-for="entry in items" :key="entry.key" :entry="entry" long /></ul>

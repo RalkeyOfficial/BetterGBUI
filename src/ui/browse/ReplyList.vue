@@ -53,7 +53,7 @@ watch(list.state, (state) => {
       <a :href="reply.entry.url">
         <strong>{{ reply.entry.name }}</strong>
         <span v-if="!reply.entry.covered" class="excerpt"><b>{{ reply.who }}</b> {{ reply.said || 'posted a picture' }}</span>
-        <small>{{ [reply.entry.kind, reply.entry.game?.name].filter(Boolean).join(', ') }}, {{ ago(reply.at) }} ago</small>
+        <small>{{ [reply.entry.kind, reply.entry.game?.name, reply.at && `${ago(reply.at)} ago`].filter(Boolean).join(', ') }}</small>
       </a>
     </li>
   </ul>

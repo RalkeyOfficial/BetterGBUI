@@ -55,8 +55,18 @@ async function page<T extends { key: string | number }>(path: string, params: Pa
 
 const entry = (record: unknown): Entry | null => toEntry(record);
 
+/** GameBanana ends the text at a comma. An underscore stands for any character there, except in an exact match. */
+function nameFilter(value: string): string {
+  const [match, ...text] = value.split(',');
+  if (text.length < 2) return value;
+  return `${match === 'equals' ? 'starts_with' : match},${text.join('_')}`;
+}
+
 export function sectionList(model: string, query: Query, fixed: Record<string, string | number> = {}): ListSource<Entry> {
-  const filters = Object.entries({ ...query.filters, ...fixed }).map(([name, value]) => [filterKey(name), value]);
+  const filters = Object.entries({ ...query.filters, ...fixed }).map(([name, value]) => [
+    filterKey(name),
+    name === 'Generic_Name' ? nameFilter(String(value)) : value,
+  ]);
   return (number) =>
     page(
       `${model}/Index`,

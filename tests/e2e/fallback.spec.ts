@@ -123,3 +123,20 @@ test('a bar without the feed still browses, and offers the original', async ({ p
   await bar(page).getByRole('button', { name: 'View original page' }).click();
   await expect(page.locator('#PrimaryNav')).toBeVisible();
 });
+
+test('a full storage does not make a failing page load over and over', async ({ page, server }) => {
+  await page.goto('/mods/123', { waitUntil: 'commit' });
+  await page.evaluate(() => {
+    for (let size = 1 << 20; size; size >>= 1)
+      try {
+        for (let i = 0; ; i++) sessionStorage.setItem(`x${size}-${i}`, 'x'.repeat(size));
+      } catch {}
+  });
+  server.set('Mod/Index', { status: 500 });
+  server.set('Util/Homepage/Submissions', { status: 500 });
+  await page.goto('/mods', { waitUntil: 'commit' });
+  await expect(notice(page)).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(server.count('/mods')).toBe(2);
+  expect(server.count('/')).toBe(0);
+});

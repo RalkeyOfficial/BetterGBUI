@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { gamePage } from '../fixtures/lists.ts';
+import { gamePage, record } from '../fixtures/lists.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { asGuest, expect, SITE, test } from './extension';
 
@@ -266,3 +266,75 @@ for (const width of [1440, 900, 360]) {
     expect(panel.y).toBeGreaterThan(56);
   });
 }
+
+test('a category below many others shows its mods before its way is known', async ({ page, server }) => {
+  const sibling = (id: number) => ({ _idRow: id, _sName: `Group ${id}`, _nItemCount: 5, _nCategoryCount: 2, _sIconUrl: '' });
+  server.set('Mod/Categories', (query) =>
+    query.has('_idGameRow') ? {} : { delayMs: 700, body: query.get('_idCategoryRow') === '20' ? [{ ...sibling(30), _sName: 'Classic Sonic' }] : [] },
+  );
+  server.set('Game/1/ProfilePage', { body: gamePage(1, { _aModRootCategories: [...Array.from({ length: 20 }, (_, i) => sibling(100 + i)), sibling(20)] }) });
+  await open(page, '/mods/cats/30');
+  await expect(tiles(page).first()).toBeVisible({ timeout: 3500 });
+  await expect(view(page).getByRole('navigation', { name: 'Breadcrumbs' })).toContainText('Group 20', { timeout: 6000 });
+});
+
+test('a category that was clicked is there at once', async ({ page, server }) => {
+  await open(page, '/mods/cats/20');
+  await expect(view(page).getByRole('link', { name: /Classic Sonic/ })).toBeVisible();
+  const before = server.count('Mod/Categories');
+  await view(page).getByRole('link', { name: /Classic Sonic/ }).click();
+  await expect(view(page).getByRole('navigation', { name: 'Breadcrumbs' })).toContainText('Classic Sonic');
+  await page.waitForTimeout(300);
+  expect(server.count('Mod/Categories')).toBe(before);
+});
+
+test('opening a game says that it loads and keeps the keyboard in place', async ({ page, server }) => {
+  server.set('Game/2/ProfilePage', { delayMs: 700, body: gamePage(2) });
+  await open(page, '/games/1');
+  await expect(tiles(page).first()).toBeVisible();
+  await crumbs(page).first().click();
+  await view(page).getByRole('link', { name: 'Game 2', exact: true }).first().click();
+  await expect(view(page).getByRole('status').getByText('Loading')).toBeVisible();
+  await expect(view(page).getByRole('heading', { name: 'Half-Life 2' })).toBeFocused();
+});
+
+test('a game that was left behind does not name the next page', async ({ page, server }) => {
+  server.set('Game/1/ProfilePage', { delayMs: 800, body: gamePage(1) });
+  await open(page, '/games');
+  await view(page).getByRole('link', { name: 'Game 1', exact: true }).first().click();
+  await expect(page).toHaveURL(`${SITE}/games/1`);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(page).toHaveTitle('Games - GameBanana');
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveTitle('Games - GameBanana');
+});
+
+test('slow artwork still comes after another tab was opened', async ({ page, server }) => {
+  server.set('Member/UiConfig', (query) => (query.get('_sUrl') === '/games/1' ? { delayMs: 900 } : {}));
+  await open(page, '/games/1');
+  await tabs(page).getByRole('link', { name: 'Questions' }).click();
+  await expect(page).toHaveURL(`${SITE}/questions/games/1`);
+  await expect(view(page).locator('.artwork')).toBeVisible();
+});
+
+test('a winner without a category or maker says nothing about them', async ({ page, server }) => {
+  server.set('Game/1/TopSubs', {
+    body: [record('Mod', 1, { _sPeriod: 'today', _aSubmitter: null, _aRootCategory: null }), record('Mod', 2, { _sPeriod: 'today', _aRootCategory: null })],
+  });
+  await open(page, '/games/1');
+  await expect(best(page).getByRole('link', { name: /Mod 2/ })).toContainText('by Maker 2');
+  await expect(best(page)).not.toContainText(', by');
+  await expect(best(page).getByRole('link', { name: /Mod 1/ })).not.toContainText('by');
+});
+
+test('categories are only looked up after a pause', async ({ page, server }) => {
+  await open(page, '/games/1');
+  const field = view(page).getByRole('searchbox', { name: 'Find a category' });
+  await expect(field).toBeVisible();
+  const before = server.count('Mod/Categories');
+  await field.pressSequentially('c');
+  await page.waitForTimeout(500);
+  expect(server.count('Mod/Categories')).toBe(before);
+  await field.pressSequentially('lassic');
+  await expect(view(page).getByRole('link', { name: /Classic Sonic/ })).toBeVisible();
+});

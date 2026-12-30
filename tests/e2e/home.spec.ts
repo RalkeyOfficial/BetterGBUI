@@ -145,3 +145,12 @@ for (const width of [1440, 900, 360]) {
     }
   });
 }
+
+test('a sensitive game is covered', async ({ page, server }) => {
+  await open(page, '/games');
+  const show = view(page).getByRole('button', { name: 'Sensitive content, show the picture of Game 3' });
+  await expect(show).toBeVisible();
+  expect(server.count('/pictures/banner-Game-3.png')).toBe(0);
+  await show.click();
+  await expect.poll(() => server.count('/pictures/banner-Game-3.png')).toBe(1);
+});

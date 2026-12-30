@@ -81,3 +81,15 @@ test('search', async () => {
   expect(asked(fetch)[1]).toEqual({ _sSearchString: 'a & b', _sOrder: 'date', _csvFields: 'name,owner', _nPage: '1', _sModelName: 'Mod', _idGameRow: '7' });
   expect(result.sections).toEqual([{ model: 'Mod', name: 'Mods', count: 4 }]);
 });
+
+test.each([
+  ['contains,Sonic, but blue', 'contains,Sonic_ but blue'],
+  ['ends_with,a,b,c', 'ends_with,a_b_c'],
+  // An exact match takes no wildcard, so this is as close as it gets.
+  ['equals,Sonic, but blue', 'starts_with,Sonic_ but blue'],
+  ['equals,Sonic', 'equals,Sonic'],
+])('GameBanana ends a name at a comma: %s', async (typed, sent) => {
+  const fetch = stubFetch({ 'Mod/Index': json(page([])) });
+  await sectionList('Mod', { sort: '', filters: { Generic_Name: typed } })(1);
+  expect(asked(fetch)[1]['_aFilters[Generic_Name]']).toBe(sent);
+});

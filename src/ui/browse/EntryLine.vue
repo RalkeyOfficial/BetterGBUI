@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount } from 'vue';
 import type { Entry } from '../../api/entries';
 import { ago, full, isRecent, short } from '../format';
 import Icon from '../Icon.vue';
-import { player, seekTo, setVolume, toggleSound } from './player';
+import { player, seekTo, setVolume, stopSound, toggleSound } from './player';
 
 const props = defineProps<{ entry: Entry; withGame?: boolean; added?: boolean }>();
 
@@ -12,6 +12,8 @@ const about = computed(() =>
 );
 const settled = computed(() => /^(solved|answered|completed|closed|resolved)/i.test(props.entry.state));
 const chosen = computed(() => player.key === props.entry.key);
+// Its controls go with it.
+onBeforeUnmount(() => chosen.value && stopSound());
 const time = computed(() => (!props.added && props.entry.updated) || props.entry.added);
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const valueOf = (event: Event) => Number((event.target as HTMLInputElement).value);
