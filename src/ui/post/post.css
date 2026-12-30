@@ -85,6 +85,10 @@
     display: none;
   }
 
+  .acts .danger {
+    color: var(--danger);
+  }
+
   .n:is(.btn *, .trigger *) {
     color: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -239,6 +243,39 @@
   .hold {
     display: grid;
     gap: 10px;
+
+    > .fixed > :not(:first-child) {
+      opacity: 0.6;
+    }
+  }
+
+  .tips {
+    display: grid;
+    gap: 12px;
+    margin-top: 10px;
+
+    > li {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 12px;
+    }
+
+    > .done > div {
+      opacity: 0.6;
+    }
+
+    small {
+      color: var(--muted);
+    }
+  }
+
+  .log-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 16px;
   }
 
   .gate {

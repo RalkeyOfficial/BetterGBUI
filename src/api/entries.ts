@@ -101,7 +101,7 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     // The one who added a game did not name it.
     look: model === 'Game' ? null : toLook(record._aSubmitter?._aSubjectShaper),
     url,
-    by: nameFrom(record._aSubmitter?._sName),
+    by: record._bIsOwnedByAccessor === true ? 'you' : nameFrom(record._aSubmitter?._sName),
     byUrl: link(record._aSubmitter?._sProfileUrl),
     avatar: picture(record._aSubmitter?._sAvatarUrl),
     game: toEntryGame(record._aGame),

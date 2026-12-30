@@ -6,7 +6,7 @@ import Crumbs from '../browse/Crumbs.vue';
 import MadeTitle from '../browse/MadeTitle.vue';
 import { amount, full, longAgo, short } from '../format';
 import Icon from '../Icon.vue';
-import { usePost } from './context';
+import { usePost, WITHOUT_LIKES } from './context';
 import MemberName from './MemberName.vue';
 import PostActions from './PostActions.vue';
 import TimeAgo from './TimeAgo.vue';
@@ -47,6 +47,10 @@ const comments = computed(() => post.commentsMode !== 'hidden');
         <span v-if="post.files" :title="full(post.downloads)"><Icon name="download" />{{ short(post.downloads) }} {{ post.downloads === 1 ? 'download' : 'downloads' }}</span>
         <span :title="full(post.views)"><Icon name="eye" />{{ short(post.views) }} {{ post.views === 1 ? 'view' : 'views' }}</span>
         <button v-if="comments" type="button" data-jump="comments"><Icon name="message-square" />{{ short(post.comments) }} {{ post.comments === 1 ? 'comment' : 'comments' }}</button>
+        <template v-if="post.own">
+          <span v-if="!WITHOUT_LIKES.includes(post.model)"><Icon name="heart" />{{ short(post.likes) }} {{ post.likes === 1 ? 'like' : 'likes' }}</span>
+          <span><Icon name="bell" />{{ short(post.subscribers) }} {{ post.subscribers === 1 ? 'subscriber' : 'subscribers' }}</span>
+        </template>
         <span v-if="post.votes"><Icon name="check" />{{ amount(post.votes, 'vote') }}</span>
         <span v-if="featured" class="star" :title="featured.all"><Icon name="star" />{{ featured.text }}</span>
       </p>

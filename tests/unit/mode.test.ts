@@ -59,6 +59,8 @@ test.each([
   '/mods/cats/',
   '/mods/123/extra',
   '/mods/edit/123',
+  '/mods/updates/123?bgbui=original',
+  '/requests/123?bgbui=original#BoostBountyFormModule',
   '/mods/embeddables/123',
   '/mods/toString/123',
   '/mods/updates/abc',

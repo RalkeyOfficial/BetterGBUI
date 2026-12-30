@@ -103,7 +103,16 @@ export interface Post {
   complete: boolean;
   isPrivate: boolean;
   trashed: { reason: string } | null;
-  withheld: { at: number; hard: boolean; rules: { name: string; text: string; fix: string }[] } | null;
+  withheld: {
+    at: number;
+    /** Hidden from others, and not only harder to find. */
+    hard: boolean;
+    by: Member | null;
+    /** HTML. */
+    notes: string;
+    review: 'waiting' | 'failed' | null;
+    rules: { name: string; text: string; fix: string; fixed: boolean }[];
+  } | null;
   visibility: 'show' | 'warn' | 'hide';
   ratings: string[];
   /** HTML. */
@@ -342,7 +351,10 @@ export function toPost(post: any, model: string): Post {
         ? {
             at: count(hold?._tsDateWithheld),
             hard: hold?._sType === 'hardhold',
-            rules: list(hold?._aRulesViolated).map((r) => ({ name: text(r?._sCode) || nameFrom(r?._sName), text: html(r?._sText), fix: html(r?._sFixInstructions) })),
+            by: toMember(hold?._aWithholder),
+            notes: html(hold?._sNotes),
+            review: hold?._bIsInReview === true ? 'waiting' : hold?._bHasFailedReview === true ? 'failed' : null,
+            rules: list(hold?._aRulesViolated).map((r) => ({ name: text(r?._sCode) || nameFrom(r?._sName), text: html(r?._sText), fix: html(r?._sFixInstructions), fixed: r?._bIsAddressed === true })),
           }
         : null,
     visibility: seen,

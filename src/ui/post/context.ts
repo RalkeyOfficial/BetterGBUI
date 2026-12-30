@@ -21,7 +21,13 @@ export const kindOf = (model: string): string => {
 /** Whether to offer something. GameBanana has the last word, so what is not known yet is offered. */
 export const may = (rights: Rights | null, right: string): boolean => !isMember.value || !rights || rights[right] === true;
 
+/** Whether GameBanana says that one of these is allowed. */
+export const has = (rights: Rights | null, ...any: string[]): boolean => any.some((right) => rights?.[right] === true);
+
 export const isMember: ComputedRef<boolean> = computed(() => account.value?.loggedIn === true);
+
+/** These have votes or scores instead. */
+export const WITHOUT_LIKES = ['Poll', 'Idea', 'Review'];
 
 const AUTHORS: Record<string, string> = { Question: 'Asker', Request: 'Requester', Jam: 'Jam boss', Review: 'Reviewer', News: 'Reporter' };
 export const authorWord = (model: string): string => AUTHORS[model] ?? 'Author';

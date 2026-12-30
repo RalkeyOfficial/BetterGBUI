@@ -7,16 +7,15 @@ import { short } from '../format';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import CollectMenu from './CollectMenu.vue';
-import { isMember, may, usePost } from './context';
+import { isMember, may, usePost, WITHOUT_LIKES } from './context';
 import FollowButton from './FollowButton.vue';
+import OwnerActions from './OwnerActions.vue';
 import OwnershipForm from './OwnershipForm.vue';
 import { copy } from './toast';
 import { useAct } from './useAct';
 
 const { post, rights } = usePost();
 
-/** These have votes or scores instead. */
-const WITHOUT_LIKES = ['Poll', 'Idea', 'Review'];
 const refused = ref('');
 const claiming = ref(false);
 const like = useAct(async () => {
@@ -50,18 +49,15 @@ const shares = computed(() => {
       <Icon name="heart" class="full" />{{ post.liked ? 'Liked' : 'Like' }}<span class="n">{{ short(post.likes) }}</span>
     </button>
     <FollowButton v-if="!post.own" :model="post.model" :id="post.id" :subscription="post.subscription" :subscribers="post.subscribers" @change="Object.assign(post, $event)" @failed="refused = $event" />
+    <OwnerActions />
     <CollectMenu />
     <MenuButton label="More" icon="ellipsis" icon-only fixed>
       <button type="button" @click="copy(post.url, 'The link is copied.')"><Icon name="link" />Copy link</button>
       <a v-for="share in shares" :key="share.to" :href="share.href" target="_blank" rel="noopener"><Icon name="share-2" />Share on {{ share.to }}</a>
       <hr />
-      <template v-if="post.own">
-        <a :href="gb(`/${slug}/edit/${post.id}`)"><Icon name="pencil" />Edit</a>
-        <a :href="gb(`/${slug}/admin/permits/${post.id}`)"><Icon name="settings" />Manage</a>
-      </template>
       <a v-if="post.embeds" :href="gb(`/${slug}/embeddables/${post.id}`)"><Icon name="code" />Embed</a>
       <button v-if="isMember && !post.own" type="button" @click="claiming = true"><Icon name="user-plus" />Request ownership</button>
-      <a v-if="!post.own" :href="gb(`/support/add?s=${post.model}.${post.id}`)"><Icon name="flag" />Report</a>
+      <a :href="gb(`/support/add?s=${post.model}.${post.id}`)"><Icon name="flag" />Report</a>
     </MenuButton>
     <p v-if="refused" role="alert" class="bad">{{ refused }}</p>
     <OwnershipForm v-if="claiming" @close="claiming = false" />

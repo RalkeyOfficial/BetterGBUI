@@ -2,15 +2,18 @@
 import { computed, ref } from 'vue';
 import type { Post } from '../../api/post';
 import { giverList } from '../../api/postLists';
+import { sectionOf } from '../../nav/sections';
+import { original } from '../../origin';
 import { useList } from '../browse/useList';
 import { full } from '../format';
 import Icon from '../Icon.vue';
-import { usePost } from './context';
+import { has, usePost } from './context';
 import ListMore from './ListMore.vue';
 import PersonLine from './PersonLine.vue';
 
 defineProps<{ bounty: NonNullable<Post['bounty']> }>();
-const { post } = usePost();
+const { post, rights } = usePost();
+const page = computed(() => original(`/${sectionOf(post.model).slug}/${post.id}`));
 
 const FEW = 4;
 const all = ref(false);
@@ -28,6 +31,10 @@ function open(): void {
     <h2>Points to win</h2>
     <p class="score">{{ full(bounty.total) }}</p>
     <p class="muted">{{ bounty.left ? `${full(bounty.left)} still to give out.` : 'All given out.' }}</p>
+    <p v-if="has(rights, 'Bounty_Boost', 'Bounty_Award')" class="log-acts">
+      <a v-if="has(rights, 'Bounty_Award')" class="btn" :href="`${page}#AwardBountyFormModule`"><Icon name="award" />Hand out points</a>
+      <a v-if="has(rights, 'Bounty_Boost')" class="btn" :href="`${page}#BoostBountyFormModule`"><Icon name="hand-coins" />Add points</a>
+    </p>
     <template v-if="list.state.value !== 'done' || shown.length">
       <h3>Given by</h3>
       <ul class="person-lines"><PersonLine v-for="giver in shown" :key="giver.key" :who="giver.who">{{ full(giver.points) }}</PersonLine></ul>

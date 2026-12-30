@@ -6,11 +6,11 @@ import { sectionOf } from '../../nav/sections';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
-import { usePost } from './context';
+import { has, usePost } from './context';
 import { openTodos } from './openTodos';
 
 const props = defineProps<{ tab: PostTab }>();
-const { post } = usePost();
+const { post, rights } = usePost();
 
 /** The kinds of posts GameBanana keeps a list of issues for. */
 const WITH_ISSUES = ['Mod', 'Sound', 'Wip', 'Tool'];
@@ -27,9 +27,9 @@ const hrefOf = (tab: PostTab) => viewHref({ name: 'post', model: post.model, id:
 const tabs = computed(() =>
   [
     { tab: 'overview' as const, name: 'Overview', count: '', there: true },
-    { tab: 'updates' as const, name: 'Updates', count: post.updates ? short(post.updates) : '', there: post.updates > 0 },
+    { tab: 'updates' as const, name: 'Updates', count: post.updates ? short(post.updates) : '', there: post.updates > 0 || has(rights.value, 'Update_Add') },
     { tab: 'issues' as const, name: 'Issues', count: post.issues ? short(post.issues) : '', there: WITH_ISSUES.includes(post.model) },
-    { tab: 'todos' as const, name: 'Todos', count: done.value === null ? short(post.todos) : `${done.value}/${post.todos}`, there: post.todos > 0 },
+    { tab: 'todos' as const, name: 'Todos', count: !post.todos ? '' : done.value === null ? short(post.todos) : `${done.value}/${post.todos}`, there: post.todos > 0 || has(rights.value, 'Todo_Add') },
     { tab: 'license' as const, name: 'License', count: '', there: !!post.license },
   ].filter((t) => t.there || t.tab === current.value),
 );

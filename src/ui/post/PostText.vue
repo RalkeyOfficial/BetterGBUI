@@ -42,6 +42,7 @@ async function fold(): Promise<void> {
     <nav v-if="contents.length > 1" class="contents" aria-label="Contents">
       <ol><li v-for="head in contents" :key="head.id"><button type="button" @click="jump(head.id)">{{ head.name }}</button></li></ol>
     </nav>
+    <p v-else-if="post.own && post.contents && !made.heads.length" class="muted">You turned on a table of contents, but this text has no headings.</p>
     <div class="fold" :class="{ shut: long && !open }"><RichText :html="post.text" anchors /></div>
     <button v-if="long" type="button" class="more-btn" :aria-expanded="open" @click="fold"><Icon :name="open ? 'minus' : 'chevron-down'" />Show {{ open ? 'less' : 'more' }}</button>
   </section>

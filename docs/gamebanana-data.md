@@ -84,9 +84,17 @@ What members do on these pages. Everything here can be seen by others or changes
 | Thank | `POST {Model}/{id}/Thank/Add` with `_nPointsToDonate` |
 | Buddy | `POST` or `DELETE Member/Buddy/{id}/Request`, `DELETE Member/Buddy/{id}` |
 | Vote | `POST`, `PATCH` or `DELETE {Model}/{id}/Rating` with `_iRating`, for a poll `Poll/{id}/Vote` with `_iChoice`. `_bIsAnonymous` hides who it was |
+| Tips for the owner | `GET {Model}/{id}/Tips`, `PATCH Tip/{id}/Toggle`, `DELETE Tip/{id}` |
 | Collect | `POST {Model}/{id}/AddToCollection`, `DELETE {Model}/{id}/RemoveFromCollection`, `POST Collection/Add` |
 | Comment, reply | `POST {Model}/{id}/Post/Add`, `POST Post/{id}` |
 | Change, remove, restore a comment | `PATCH Post/{id}`, `DELETE Post/{id}`, `PATCH Post/{id}/Untrash`. All three want the comment back as GameBanana gave it |
 | Stamp | `PATCH Post/{id}/Stamp` with every stamp of this visitor in `_aStampIds` |
 | Picture in a comment | `POST Post/ImageUpload` as a form |
 | Issue | `POST {Model}/{id}/Issue/Add`, `PATCH Issue/{id}` |
+
+## Owners and withheld posts
+
+- `{Model}/{id}/Config` has `_aAccess` with what the visitor may do, such as `Update_Add`, `Todo_Add`, `Bounty_Award`, `Bounty_Boost`, `WithholdReview_Add` and `WithholdPost_ListRecords`. `_bAccessorIsSubmitter` marks the owner.
+- `_aWithholdNotice` has `_sType` (`softhold` is harder to find, `hardhold` is hidden from others), `_aWithholder`, `_sNotes`, `_bIsInReview`, `_bHasFailedReview` and `_aRulesViolated`, where `_bIsAddressed` marks what is fixed.
+- The withhold page reads `{Model}/{id}/WithholdInfo` and `{Model}/{id}/WithholdPosts`, the conversation with the moderators. It asks for its permission with `PATCH {Model}/{id}/Withhold?info`, so it stays empty in the `browser` tools, whose guard blocks that.
+- `_bIsOwnedByAccessor` marks the visitor's own posts in lists.

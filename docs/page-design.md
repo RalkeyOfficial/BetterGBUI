@@ -12,7 +12,7 @@ GameBanana's own page comes first. No mockup, design or code for a page before t
 
    Put quotes around an address that contains `?` or `&`. For every page the script saves screenshots at desktop and phone width, and a `notes.md` with the breadcrumbs, tabs, controls with their choices, blocks and data requests. They go to `.mockups/originals/`, which git ignores.
 2. Look at every screenshot from top to bottom, not only the first.
-3. The script visits as a guest. For what only members see, use the `browser` tools as described in `docs/browser.md`.
+3. The script visits as a guest. For what only members see, use the `browser` tools as described in `docs/browser.md`. Look at a page as its owner as well when it can have one, with a post of the developer: an owner gets other controls, notices and tabs than a member. What the developer's account cannot show is in GameBanana's scripts, where `_bAccessorIsSubmitter`, `isSelf`, `hasAccess` and `config` mark those parts.
 4. Open what is closed: menus, dropdowns, advanced options, tabs and "show more". Use each control once and see what changes on the page and in the requests. Never submit anything that others can see or that changes the account.
 5. Wait and watch for things that happen by themselves, such as a carousel that moves on, and measure their timing.
 6. Look at more than one example when pages differ, such as a large and a small game, or a guest and a member.
@@ -40,6 +40,6 @@ Put the finished mockup next to GameBanana's screenshots and go through the tabl
 
 ## After building
 
-- Have someone who did not build it compare the mockup with the finished page: every block, control, state and tab, wide and on a phone, as a guest and as a member. Tell a reviewer where the mockup is, because the design document does not hold every detail of it.
+- Have someone who did not build it compare the mockup with the finished page: every block, control, state and tab, wide and on a phone, as a guest, as a member and as the owner. Tell a reviewer where the mockup is, because the design document does not hold every detail of it.
 - What got lost by accident is put back. What came out different on purpose is told to the user.
 - Look at what is on the screen and not only in the code. A style can be there and still lose to another one.

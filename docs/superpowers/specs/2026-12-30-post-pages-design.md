@@ -131,7 +131,8 @@ Only what moved, changed or was left out. Everything else is where the mockup sh
 | --- | --- |
 | Numbers, likes, subscribe, collections and share in four places | Together at the top |
 | "A Mod for Genshin Impact" | The breadcrumbs say it |
-| Report, Embed and Admin as tabs | In the menu with three dots. Embed codes were on the page twice |
+| Report and Embed as tabs | In the menu with three dots. Embed codes were on the page twice |
+| Edit and Admin as tabs, "Add Update" below the pictures | Buttons at the top, for whoever may use them |
 | Likes, Subscribers, Collections, Thankers as tabs | Under "People" |
 | Files below the text | At the top right |
 | Guests go to a page before downloading | Downloads right away |
@@ -145,7 +146,19 @@ Only what moved, changed or was left out. Everything else is where the mockup sh
 | Poll chart | The bars under Results say the same |
 | Waveform of a sound, text size of code | Left out |
 | "Bananite", the title of everyone without one | Left out |
-| Tips for authors, promotion of a creator's Checkpoint page | Left out |
+| Promotion of a creator's Checkpoint page | Left out |
+
+## For the owner
+
+An owner cannot like or follow their own post, so the numbers of both stand with the other counts, and these take the place of the buttons:
+
+- "Add update", "Edit" and "Admin" with ownership requests, points log, permits, withhold, tickets, history, analytics and trash. People with a permit get the first two, moderators also "Admin".
+- The tabs Updates and Todos, also when they are empty, with a way to add something.
+- A withheld post says who withheld it, which rules are fixed, the moderators' notes and how the review goes, and leads to the withhold page. That is where the owner talks to the moderators and asks for a review.
+- Tips from the moderators, on mods, WiPs, questions and tutorials. The owner can tick them off and remove them.
+- "Hand out points" and, for everyone who may, "Add points" on requests and jams.
+
+The forms are GameBanana's own until stage 3. An address with `?bgbui=original` shows GameBanana's page below our bar where we have a view of our own. In lists, a visitor's own posts are "by you".
 
 ## Data
 

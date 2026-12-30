@@ -102,7 +102,20 @@ test('a closed post keeps its pictures out of reach', () => {
 
 test('withheld, with the broken rules', () => {
   const post = read({ _bIsWithheld: true, _aWithholdNotice: { _sType: 'softhold', _tsDateWithheld: 5, _aRulesViolated: [{ _sCode: 'R.38: Paywall', _sText: '<p>No</p>', _sFixInstructions: '<p>Add a mirror</p>' }] } });
-  expect(post.withheld).toEqual({ at: 5, hard: false, rules: [{ name: 'R.38: Paywall', text: '<p>No</p>', fix: '<p>Add a mirror</p>' }] });
+  expect(post.withheld).toEqual({
+    at: 5,
+    hard: false,
+    by: null,
+    notes: '',
+    review: null,
+    rules: [{ name: 'R.38: Paywall', text: '<p>No</p>', fix: '<p>Add a mirror</p>', fixed: false }],
+  });
+});
+
+test('how a review of a withheld post goes', () => {
+  const review = (more: object) => read({ _bIsWithheld: true, _aWithholdNotice: { _sType: 'softhold', ...more } }).withheld?.review;
+  expect(review({ _bIsInReview: true, _bHasFailedReview: true })).toBe('waiting');
+  expect(review({ _bIsInReview: false, _bHasFailedReview: true })).toBe('failed');
 });
 
 test('plain requirements are wishes', () => {

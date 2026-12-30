@@ -14,7 +14,7 @@ const state = computed((): { icon: IconName; title: string; text: string } | nul
   const now = post.state.toLowerCase();
   if (post.model === 'Question') {
     if (now === 'solved') return { icon: 'circle-check', title: 'Solved', text: 'The asker chose an answer that solved it.' };
-    return { icon: 'circle-help', title: now === 'answered' ? 'Answered, but not solved' : 'Not answered yet', text: 'No solution has been chosen. You can still post your own answer.' };
+    return { icon: 'circle-help', title: now === 'answered' ? 'Answered, but not solved' : 'Not answered yet', text: `No solution has been chosen.${post.own ? '' : ' You can still post your own answer.'}` };
   }
   if (!now || now === 'unknown' || !['Request', 'Jam', 'Idea'].includes(post.model)) return null;
   if (post.model === 'Request' && now === 'expired') return { icon: 'clock', title: 'This request has expired', text: 'Its delivery deadline has passed.' };

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { WITH_TIPS } from '../../api/tips';
 import AuthorBox from './AuthorBox.vue';
 import BountyBox from './BountyBox.vue';
 import CodeBlock from './CodeBlock.vue';
@@ -6,6 +7,7 @@ import { usePost } from './context';
 import HowToInstall from './HowToInstall.vue';
 import LatestUpdate from './LatestUpdate.vue';
 import MoreAround from './MoreAround.vue';
+import OwnerTips from './OwnerTips.vue';
 import PlannedTodos from './PlannedTodos.vue';
 import PostComments from './PostComments.vue';
 import PostCredits from './PostCredits.vue';
@@ -28,6 +30,7 @@ const { post } = usePost();
   <div class="columns">
     <div class="main-column">
       <PostNotices />
+      <OwnerTips v-if="post.own && WITH_TIPS.includes(post.model)" class="o1" />
       <CodeBlock v-if="post.script" :script="post.script" />
       <PostGallery v-if="post.media.length" />
       <SoundBlock v-if="post.sound" />

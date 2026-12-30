@@ -92,6 +92,7 @@ export function parseView(url: URL): View | null {
     // GameBanana's own homepage has to handle this one.
     return url.hash === '#ccpa-optout' ? null : { name: 'home' };
   }
+  if (url.searchParams.get('bgbui') === 'original') return null;
   const parts = url.pathname.split('/').slice(1);
   if (parts.at(-1) === '') parts.pop();
   const [first = '', second, third, ...more] = parts;
