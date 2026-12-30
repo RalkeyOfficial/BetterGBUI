@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuthorActions from './AuthorActions.vue';
 import { authorWord, usePost } from './context';
 import MemberFace from './MemberFace.vue';
 import MemberName from './MemberName.vue';
@@ -14,6 +15,7 @@ const { post } = usePost();
       <span><MemberName :who="post.by" /><small v-if="post.by.title">{{ post.by.title }}</small></span>
     </component>
     <p v-if="post.made === false" class="muted">Shared this, but did not make it.</p>
+    <AuthorActions v-if="post.by.id && !post.own" />
     <p v-if="post.donate.length" class="donate"><span class="muted">Donate:</span> <template v-for="(way, i) in post.donate" :key="i"><template v-if="i">, </template><a v-if="way.url" class="link" :href="way.url" rel="noopener">{{ way.name }}</a><template v-else>{{ way.name }} ({{ way.value }})</template></template></p>
   </section>
   <section v-if="post.studio" class="studio o6">

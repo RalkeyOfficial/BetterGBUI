@@ -167,7 +167,7 @@ export function answerPost(path: string, query: URLSearchParams, method: string)
   if (!KINDS.includes(model) || id === 404) return;
   if (id === FULL && LISTS[part!]) return LISTS[part!]!(query).body;
   if (part === 'ProfilePage') return model === 'Mod' && id === FULL ? fullMod(id) : bare(id, { _sName: `${model} ${id}` });
-  if (part === 'Config') return { _aAccess: {} };
+  if (part === 'Config') return { _aAccess: { Like_Add: true, Like_Trash: true, Thank_Add: true, Post_Add: true } };
   if (part === 'DownloadPage')
     return { _sSubmitterInstructions: '<p>Put it in the mods folder.</p>', _aSupportedModManagers: { Hedge: { _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1` } } };
 }

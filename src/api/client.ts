@@ -1,12 +1,22 @@
+import { plainText } from '../nav/html';
 import { gb } from '../origin';
 
 export class ApiError extends Error {
   constructor(
     readonly kind: 'http' | 'timeout' | 'shape' | 'network',
     readonly status?: number,
+    /** What GameBanana says about it, if anything. */
+    readonly reason = '',
   ) {
     super(`GameBanana's data feed failed: ${kind}${status ? ` ${status}` : ''}`);
   }
+}
+
+/** A form with mistakes has a message for each field, anything else has one for all. */
+function reasonOf(body: any): string {
+  const fields = body?._aErrorData && typeof body._aErrorData === 'object' ? Object.values<any>(body._aErrorData) : [];
+  const said = fields.map((f) => f?._sErrorMessage).find((m) => typeof m === 'string' && m) ?? body?._sErrorMessage;
+  return typeof said === 'string' ? plainText(said) : '';
 }
 
 async function request(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
@@ -20,7 +30,7 @@ async function request(path: string, init: RequestInit, timeoutMs: number): Prom
   } catch (error) {
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
   }
-  if (!response.ok) throw new ApiError('http', response.status);
+  if (!response.ok) throw new ApiError('http', response.status, reasonOf(await response.json().catch(() => null)));
   return response;
 }
 
@@ -31,7 +41,7 @@ async function read<T>(response: Response): Promise<T> {
   } catch (error) {
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'shape');
   }
-  if (body?._sErrorCode) throw new ApiError('http', response.status);
+  if (body?._sErrorCode) throw new ApiError('http', response.status, reasonOf(body));
   return body;
 }
 
@@ -55,7 +65,10 @@ export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
 }
 
 /** Changes something on the account and gives the answer. */
-export const apiSend = async <T>(method: 'POST' | 'DELETE', path: string): Promise<T> => read(await request(path, { method }, 10_000));
+export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
+  const json = body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  return read(await request(path, { method, ...json }, 20_000));
+}
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {
   const headers = { 'content-type': 'application/json' };

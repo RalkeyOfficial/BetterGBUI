@@ -181,7 +181,7 @@ const WARNINGS: Record<string, string> = {
 };
 
 /** The address of a mod manager, such as `r2:https://…`. Browsers run or show some addresses themselves, which are left out. */
-function installUrl(value: unknown): string {
+export function appLink(value: unknown): string {
   const url = typeof value === 'string' ? value.trim() : '';
   return /^[a-z][a-z\d+.-]*:/i.test(url) && !/^(javascript|data|vbscript|blob|file|filesystem|about|view-source):/i.test(url) ? url : '';
 }
@@ -201,7 +201,7 @@ const toFile = (file: any): PostFile => ({
   url: link(file?._sDownloadUrl),
   hasContents: file?._bHasContents === true,
   installers: list(file?._aModManagerIntegrations).flatMap((way): InstallWay[] => {
-    const url = installUrl(way?._sDownloadUrl);
+    const url = appLink(way?._sDownloadUrl);
     const alias = text(way?._sModManagerAlias);
     if (!url || !alias) return [];
     const off = way._bIsDisabled ? text(way._sDisableReason) || 'Not possible for this file' : '';

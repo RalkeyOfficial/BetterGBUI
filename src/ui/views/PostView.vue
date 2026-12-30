@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
 import { loadArtwork } from '../../api/games';
 import { gateOf, loadPost, loadRights, type Post, type Rights } from '../../api/post';
 import type { View } from '../../mode';
@@ -33,7 +33,12 @@ let turn = 0;
 onBeforeUnmount(() => turn++);
 
 // Everything below is drawn anew for another post, so this one is always about the post on screen.
-provide(POST, reactive({ get post() { return shown.value!; }, rights }) as never);
+provide(POST, {
+  get post() {
+    return shown.value!;
+  },
+  rights,
+});
 
 const pageKey = computed(() => `page ${shown.value?.key}`);
 const gate = computed(() => {

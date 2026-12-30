@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiSend } from './client';
+import { ApiError, apiGet } from './client';
 import { type Entry, type EntryGame, link, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
 import { plainText } from '../nav/html';
@@ -198,16 +198,6 @@ export async function allCategories(model: string, roots: Category[], add: (path
   }
 }
 
-/** Follows a game, or stops following it. The only thing these pages change on the account. */
-export async function subscribe(game: number, subscription: number | null): Promise<{ subscription: number | null; subscribers: number | null }> {
-  const answer = subscription
-    ? await apiSend<any>('DELETE', `Subscription/${subscription}`)
-    : await apiSend<any>('POST', `Game/${game}/Subscription/Add`);
-  return {
-    subscription: (answer?._bAccessorIsSubscribed && answer._idAccessorSubscriptionRow) || null,
-    subscribers: answer?._nSubscriberCount ?? null,
-  };
-}
 
 const art = once(async (id) => (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/games/${id}`)}`))?._aGame?._sBackgroundUrl || '');
 /** The wide artwork of a game, or nothing: small games have none, and a page is fine without. */

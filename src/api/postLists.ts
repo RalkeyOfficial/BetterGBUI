@@ -31,6 +31,8 @@ export interface Issue {
   by: string;
   byUrl: string;
   mayEdit: boolean;
+  /** As GameBanana gave it, without who reported it. It wants this back with every change. */
+  raw: object;
 }
 export interface Row {
   key: string;
@@ -81,6 +83,7 @@ export function toIssue(record: any): Issue | null {
     by: text(record._aSubmitter?._sName).split('@')[0]!,
     byUrl: toMember(record._aSubmitter)?.id ? toMember(record._aSubmitter)!.url : '',
     mayEdit: record._aAccess?.Issue_Edit === true,
+    raw: { ...record, _aSubmitter: undefined },
   };
 }
 

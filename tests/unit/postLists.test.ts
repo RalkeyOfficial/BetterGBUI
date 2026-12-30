@@ -35,7 +35,7 @@ test('todos and issues', async () => {
   expect((await todoList('Mod', 1)(1)).items).toEqual([{ key: 1, text: 'Add & test', priority: 'High', percent: 40, done: false }]);
   const [issue] = (await issueList('Mod', 1)(1)).items;
   // GameBanana gives the email address of who reported an issue before there were members.
-  expect(issue).toMatchObject({ key: 3, text: '<p>It broke</p>', open: true, by: 'someone', at: 5, mayEdit: true });
+  expect(issue).toMatchObject({ key: 3, text: '<p>It broke</p>', open: true, by: 'someone', at: 5, mayEdit: true, raw: expect.any(Object) });
   expect(JSON.stringify(issue)).not.toContain('example.com');
 });
 

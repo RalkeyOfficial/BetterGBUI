@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { categoryPath, loadCategories, loadConfig, loadGame, subscribe } from '../../src/api/games';
+import { follow } from '../../src/api/acts';
+import { categoryPath, loadCategories, loadConfig, loadGame } from '../../src/api/games';
 import { json, stubFetch } from './fetch';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -79,9 +80,9 @@ test('following and unfollowing', async () => {
     'Game/7/Subscription/Add': json({ _bAccessorIsSubscribed: true, _idAccessorSubscriptionRow: 5, _nSubscriberCount: 13 }),
     'Subscription/5': json({ _bAccessorIsSubscribed: false, _nSubscriberCount: 12 }),
   });
-  expect(await subscribe(7, null)).toEqual({ subscription: 5, subscribers: 13 });
+  expect(await follow('Game', 7, null)).toEqual({ subscription: 5, subscribers: 13 });
   expect(fetch.mock.calls[0]![1]!.method).toBe('POST');
-  expect(await subscribe(7, 5)).toEqual({ subscription: null, subscribers: 12 });
+  expect(await follow('Game', 7, 5)).toEqual({ subscription: null, subscribers: 12 });
   expect(fetch.mock.calls[1]![1]!.method).toBe('DELETE');
 });
 

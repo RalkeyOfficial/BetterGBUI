@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { type GamePage, subscribe } from '../../api/games';
+import { follow } from '../../api/acts';
+import type { GamePage } from '../../api/games';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
 import { account, refreshAccount, reloadAccount } from '../account';
@@ -28,7 +29,7 @@ async function toggle() {
   failed.value = false;
   try {
     if (!(account.value ?? (await refreshAccount())).loggedIn) return location.assign(gb('/members/account/login'));
-    const now = await subscribe(props.game.id, subscription.value);
+    const now = await follow('Game', props.game.id, subscription.value);
     subscription.value = now.subscription;
     subscribers.value = now.subscribers ?? subscribers.value;
     // The page may be shown again without asking GameBanana for it.

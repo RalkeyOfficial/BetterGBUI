@@ -674,6 +674,126 @@
     }
   }
 
+  .row-acts > .done > .trigger {
+    background: var(--raised);
+    color: var(--accent);
+  }
+
+  .row-acts .trigger {
+    border: 1px solid var(--line);
+  }
+
+  .row-acts .icon,
+  .row-acts .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .acts > [role='alert'] {
+    flex-basis: 100%;
+  }
+
+  /* Small forms */
+  .ask {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 8px 10px 10px;
+
+    label:not(.toggle) {
+      display: grid;
+      gap: 4px;
+      width: 100%;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .btn.main:hover {
+      background: #e3bb2f;
+    }
+  }
+
+  textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    resize: vertical;
+  }
+
+  .collection[aria-pressed='true'] > .icon:first-child {
+    color: var(--accent);
+  }
+
+  .modal {
+    width: min(520px, calc(100vw - 32px));
+    height: fit-content;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 18px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #202020;
+  }
+
+  .modal::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+
+  .modal .ask {
+    padding: 0;
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .modal-head .file-info {
+    margin: 0;
+  }
+
+  .vote-choice {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 12px;
+    margin: 0 -8px;
+    padding: 10px 8px;
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .vote-choice:hover {
+    background: #212121;
+  }
+
+  .vote-choice input {
+    width: 17px;
+    height: 17px;
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+  }
+
+  .vote-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 8px;
+  }
+
+  .add-issue {
+    margin-top: 14px;
+  }
+
   .studio img {
     max-width: 100%;
     margin-bottom: 8px;

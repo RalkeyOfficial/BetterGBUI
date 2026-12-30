@@ -15,14 +15,20 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [] }>();
 
+/** The height of the bar that covers the top of the window, and some space. */
+const TOP_BAR = 72;
+
 const open = ref(false);
 const root = useTemplateRef('root');
 const button = useTemplateRef('button');
 const panel = useTemplateRef('panel');
 const panelId = useId();
 
+let openedAt = 0;
+
 function toggle() {
   open.value = !open.value;
+  openedAt = window.scrollY;
   if (!open.value) return;
   emit('open');
   if (props.fixed) nextTick(place);
@@ -32,13 +38,23 @@ function place() {
   if (!panel.value || !button.value) return;
   const at = button.value.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
-  panel.value.style.cssText = `position: fixed; right: auto; top: ${at.bottom + 4}px; max-width: ${width - 16}px; max-height: ${window.innerHeight - at.bottom - 16}px`;
+  const below = window.innerHeight - at.bottom - 16;
+  const above = at.top - TOP_BAR;
+  panel.value.style.cssText = `position: fixed; right: auto; max-width: ${width - 16}px`;
+  // At the bottom of the window there is more room above the button.
+  const up = panel.value.scrollHeight > below && above > below;
+  panel.value.style.top = up ? 'auto' : `${at.bottom + 4}px`;
+  panel.value.style.bottom = up ? `${window.innerHeight - at.top + 4}px` : 'auto';
+  panel.value.style.maxHeight = `${up ? above : below}px`;
   const wanted = props.align === 'left' ? at.left : at.right - panel.value.offsetWidth;
   panel.value.style.left = `${Math.max(8, Math.min(wanted, width - panel.value.offsetWidth - 8))}px`;
 }
 
 function onScroll() {
-  if (props.fixed) close();
+  // A phone's keyboard moves the page while someone types in the panel.
+  const typing = panel.value?.querySelector('input:focus, select:focus');
+  // The event of a scroll that ended just before the click comes after it.
+  if (props.fixed && !typing && window.scrollY !== openedAt) close();
 }
 
 function close() {

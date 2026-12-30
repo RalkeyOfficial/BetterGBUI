@@ -115,6 +115,7 @@ Every one follows a click on a button that names it, and uses the request of Gam
 | Vote, rate, and back | `POST`, `PATCH` or `DELETE Poll/{id}/Vote` and `Idea/{id}/Rating` |
 | Add an issue, close or reopen it | `POST {Model}/{id}/Issue/Add`, `PATCH Issue/{id}` |
 | Request ownership | `POST {Model}/{id}/OwnershipRequest` with the reason |
+| Send a file to a paired mod manager, and pair one | `POST RemoteInstall/{file}/{manager}`, `POST RemoteInstall/Enroll/{manager}` |
 
 Deleting a comment, ending a friendship and thanking with points ask once more. Adding and giving out points of a request or jam, and deleting comments of others, open GameBanana's own page.
 
