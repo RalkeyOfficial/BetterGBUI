@@ -4,7 +4,8 @@ import { effectScope } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import guest from '../fixtures/api/Member/UiConfig.guest.json';
 import member from '../fixtures/api/Member/UiConfig.json';
-import { queryClient } from '../../src/queries/client';
+import { loadConfig } from '../../src/api/config';
+import { FRESH, queryClient } from '../../src/queries/client';
 import { keys } from '../../src/queries/keys';
 import { account, forgetDot, refreshAccount, reloadAccount } from '../../src/ui/account';
 import { clearAccount } from '../../src/session';
@@ -39,6 +40,20 @@ test('after a change it is asked again, also when the first answer is still on i
   answer(json(member)());
   expect((await first).games.length).toBeGreaterThan(0);
   await vi.waitFor(() => expect(account.value?.games).toEqual([]));
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('what the style of a profile asked before the change does not count as the account', async () => {
+  let answer!: (response: Response) => void;
+  const fetch = vi.fn().mockImplementationOnce(() => new Promise((resolve) => (answer = resolve))).mockImplementation(async () => json({ ...member, _aSubscribedGames: [] })());
+  vi.stubGlobal('fetch', fetch);
+  const style = loadConfig(location.pathname, FRESH);
+  reloadAccount();
+  answer(json(member)());
+  expect((await style)._aSubscribedGames!.length).toBeGreaterThan(0);
+  await vi.waitFor(() => expect(account.value?.games).toEqual([]));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await loadConfig(location.pathname, FRESH);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 

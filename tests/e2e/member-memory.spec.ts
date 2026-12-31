@@ -155,3 +155,35 @@ test('a style is there at once when you come back, and asked for once', async ({
   await quiet(server);
   expect(asked(server).slice(before)).toEqual([]);
 });
+
+test('after declining a request and sending one, Back shows the one that was sent', async ({ page, server }) => {
+  const requests = (way: 'Incoming' | 'Outgoing', ids: number[], delayMs = 0) =>
+    server.set(`Member/${ME}/${way}BuddyRequests`, { delayMs, body: { _aMetadata: { _nRecordCount: ids.length, _nPerpage: 15, _bIsComplete: true }, _aRecords: ids.map((id) => ({ [way === 'Incoming' ? '_aSender' : '_aRecipient']: maker(id) })) } });
+  give(server, { _bBuddyRequestExistsWithAccessor: true });
+  requests('Incoming', [2]);
+  requests('Outgoing', []);
+  server.set('Member/Buddy/2/Decline', { body: {} });
+  server.set('Member/Buddy/2/Request', { body: {} });
+  await open(page);
+  await button(page, 'Decline').click();
+  await button(page, /^Add buddy/).click();
+  await expect(button(page, 'Request sent')).toBeVisible();
+  requests('Incoming', [], 1500);
+  requests('Outgoing', [2], 1500);
+  await goTo(page, '/games');
+  await back(page);
+  await expect(button(page, 'Request sent')).toBeVisible({ timeout: 700 });
+  await expect(button(page, 'Accept')).toHaveCount(0);
+});
+
+test('a profile asks for the settings of the page once, for the account and for the style', async ({ page, server }) => {
+  const config = () => server.hits.filter((h) => h.path === 'Member/UiConfig').length;
+  server.set('Member/UiConfig', { delayMs: 300 });
+  await open(page);
+  await quiet(server);
+  expect(config()).toBe(1);
+  await goTo(page, '/members/20');
+  await expect(heading(page)).toHaveText('Maker 20');
+  await quiet(server);
+  expect(config()).toBe(2);
+});

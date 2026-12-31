@@ -19,6 +19,10 @@ export interface UiConfig {
   _aEnabledUnlocks?: unknown[];
   _aPointDetails?: { _nPoints?: number };
   _aLatestSystemUpdate?: { _sVersion?: string; _sProfileUrl?: string };
+  /** What a member made their profile look like, on that page only. */
+  _sUberstyleUrl?: string;
+  /** On pages of a game only. */
+  _aGame?: { _sBackgroundUrl?: string };
   _aNavigator?: { _bHasUnseenNotifications?: boolean; _bHasUnseenActivities?: boolean; _bHasUnseenDms?: boolean };
 }
 

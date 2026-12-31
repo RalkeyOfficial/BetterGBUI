@@ -1,4 +1,5 @@
 import type { QueryKey } from '@tanstack/vue-query';
+import { ApiError } from './client';
 import { count, type Entry, nameFrom, text, toEntry } from './entries';
 import { type ListSource, loadPage, sectionList } from './lists';
 import { type Member, toMember } from './people';
@@ -93,7 +94,10 @@ export function toIssue(record: any): Issue | null {
 export const issueList =
   (model: string, id: number): ListSource<Issue> =>
   (page, signal) =>
-    loadPage(`${model}/${id}/Issues`, { _nPage: page }, toIssue, signal);
+    loadPage(`${model}/${id}/Issues`, { _nPage: page }, toIssue, signal).catch((error) => {
+      if (error instanceof ApiError && error.code === 'ISSUES_DISABLED') return { items: [], total: 0, done: true, off: true };
+      throw error;
+    });
 
 /** Rows without a number of their own. The same member can be in a list twice. */
 const rows = <T>(path: string, params: Record<string, number>, read: (record: any) => T | null): ListSource<T & { key: string }> =>

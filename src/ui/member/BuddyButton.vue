@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { answerBuddy, changeBuddy, whoAsked } from '../../api/acts';
 import { viewHref } from '../../mode';
 import { after } from '../../queries/changes';
+import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import { account } from '../account';
 import { useLoad } from '../browse/useLoad';
@@ -18,7 +19,8 @@ const { profile, change: tell } = useMember();
 /** Sent just now, so there is nothing to find out. */
 const sent = ref(false);
 const self = computed(() => account.value?.id ?? 0);
-const { data, failed } = useLoad(async (signal) => ({ by: await whoAsked(profile.id, self.value, signal) }), () => [...keys.member(self.value), 'requests', 'with', profile.id], () => profile.asked && !sent.value && self.value > 0);
+const key = () => [...keys.member(self.value), 'requests', 'with', profile.id];
+const { data, failed } = useLoad(async (signal) => ({ by: await whoAsked(profile.id, self.value, signal) }), key, () => profile.asked && !sent.value && self.value > 0);
 /** Who sent the request, null when that is not to be found. */
 const by = computed(() => (sent.value ? 'me' : failed.value ? null : data.value?.by));
 
@@ -27,11 +29,14 @@ const change = useAct(async () => {
   const ended = profile.buddy;
   const now = await changeBuddy(profile.id, profile);
   sent.value = now.asked;
+  if (now.asked) queryClient.setQueryData(key(), { by: 'me' });
+  else queryClient.removeQueries({ queryKey: key() });
   tell({ ...now, ...(ended && { buddies: Math.max(0, profile.buddies - 1) }) });
 }, both);
 let accept = false;
 const answer = useAct(async () => {
   await answerBuddy(profile.id, accept);
+  queryClient.removeQueries({ queryKey: key() });
   tell({ asked: false, buddy: accept, buddies: profile.buddies + (accept ? 1 : 0) });
 }, both);
 const busy = computed(() => change.busy.value || answer.busy.value);

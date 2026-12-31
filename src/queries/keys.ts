@@ -3,6 +3,7 @@ import type { QueryKey } from '@tanstack/vue-query';
 /** The names of what we load. What belongs to something starts with its key, such as `[...keys.member(5), 'likes']`. */
 export const keys = {
   account: ['account'],
+  config: (path: string) => ['config', path],
   staff: ['staff'],
   withheld: ['withheld'],
   portal: (member: number) => ['portal', member],

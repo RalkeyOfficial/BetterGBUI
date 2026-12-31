@@ -370,3 +370,47 @@ test('a first page says when it fails, and is not asked for when it is not wante
   await flushPromises();
   expect([first.data.value, first.failed.value, load.mock.calls.length]).toEqual([null, true, 1]);
 });
+
+test('the next page does not make the ones before it newer', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const first = setup();
+  await first.answer();
+  vi.setSystemTime(Date.now() + 50_000);
+  first.list.more();
+  await first.answer(1);
+  expect(first.keys()).toEqual([2, 3, 4, 5]);
+  expect(first.list.state.value).toBe('ready');
+  first.leave();
+  vi.setSystemTime(Date.now() + 20_000);
+  const { calls } = setup();
+  await flushPromises();
+  expect(calls.map((c) => c.page)).toEqual([1]);
+});
+
+test('a refresh that is under way can be waited for', async () => {
+  await read(1);
+  await madeOld([['test']]);
+  const { list, calls } = setup();
+  await flushPromises();
+  let worked: boolean | undefined;
+  list.settled().then((answer) => (worked = answer));
+  await flushPromises();
+  expect(worked).toBeUndefined();
+  calls[0]!.fail();
+  await flushPromises();
+  expect(worked).toBe(false);
+  list.reload();
+  calls[1]!.answer();
+  await flushPromises();
+  expect(await list.settled()).toBe(true);
+});
+
+test('waiting for a refresh ends when the list is left', async () => {
+  await read(1);
+  await madeOld([['test']]);
+  const { list, leave } = setup();
+  await flushPromises();
+  const settled = list.settled();
+  leave();
+  expect(await settled).toBe(false);
+});

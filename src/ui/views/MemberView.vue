@@ -59,7 +59,7 @@ const may = computed(() => (isMember.value ? allowed.value : null));
 /** Once opened, the overview stays, so a text someone is writing there is not lost. */
 const seen = ref(false);
 
-const { data: address, failed: unanswered, retry: askAddress } = useLoad((signal) => loadStyleAddress(id.value, signal), () => of('style'));
+const { data: address, failed: unanswered, retry: askAddress } = useLoad(() => loadStyleAddress(id.value), () => of('style'));
 /** Stays while it is asked for again. */
 const unknown = ref(false);
 watch([unanswered, address], ([failed, found]) => (unknown.value = found === null && (failed || unknown.value)), { immediate: true });

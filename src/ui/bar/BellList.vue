@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { apiGet, apiPatch } from '../../api/client';
 import type { ListSource } from '../../api/lists';
 import type { Notification, Records } from '../../api/types';
@@ -53,7 +53,7 @@ const notifications: ListSource<Row> = async (page, signal) => {
   const items = answer._aRecords.filter((record) => record._aFocus?._sProfileUrl).map((record, i) => toRow(record, `${page}.${i}`));
   return { items, total: items.length, done: answer._aMetadata?._bIsComplete !== false };
 };
-const { items: rows, state, more, retry, change } = useList(() => [...keys.menu('notifications'), props.member], () => notifications, false, true);
+const { items: rows, state, more, retry, change, settled } = useList(() => [...keys.menu('notifications'), props.member], () => notifications, false, true);
 const unseen = computed(() => rows.value.some((row) => !row.seen));
 const list = useTemplateRef('list');
 
@@ -93,16 +93,26 @@ function markOne(row: Row, event: Event): void {
   mark([row], 'Member/PersonalNotifications/MarkAsSeen', { _aRowIds: row.ids });
 }
 
-function markAll(event: Event): void {
+const marking = ref(false);
+/** A refresh can bring one that was not there at the click, which then stays new. */
+async function markAll(event: Event): Promise<void> {
+  if (marking.value) return;
   keepFocus(event, '.panel');
-  mark(rows.value, 'Member/PersonalNotifications/MarkAllAsSeen');
+  const shown = rows.value.flatMap((row) => row.ids);
+  marking.value = true;
+  const complete = await settled();
+  marking.value = false;
+  const known = rows.value.filter((row) => row.seen || row.ids.every((id) => shown.includes(id)));
+  if (complete && known.length === rows.value.length) return mark(known, 'Member/PersonalNotifications/MarkAllAsSeen');
+  const ids = rows.value.filter((row) => !row.seen).flatMap((row) => row.ids).filter((id) => shown.includes(id));
+  if (ids.length) mark(known, 'Member/PersonalNotifications/MarkAsSeen', { _aRowIds: ids });
 }
 </script>
 
 <template>
   <div class="panel-head">
     <p class="panel-title">Notifications</p>
-    <button v-if="unseen" type="button" @click="markAll">Mark all as seen</button>
+    <button v-if="unseen" type="button" @click="markAll">{{ marking ? 'Marking...' : 'Mark all as seen' }}</button>
   </div>
   <p v-if="!rows.length && state === 'loading'" class="panel-text">Loading notifications...</p>
   <MenuError v-else-if="!rows.length && state === 'failed'" what="Notifications" />

@@ -27,7 +27,7 @@ export const refreshAccount = (): Promise<Account> => queryClient.fetchQuery({ q
 /** Asks again, after something changed on the account. */
 export async function reloadAccount(): Promise<void> {
   // An answer that is on its way can be from before the change.
-  await queryClient.getQueryCache().find({ queryKey: keys.account, fetchStatus: 'fetching' })?.promise?.catch(() => {});
+  for (const queryKey of [keys.account, keys.config(location.pathname)]) await queryClient.getQueryCache().find({ queryKey, fetchStatus: 'fetching' })?.promise?.catch(() => {});
   await madeOld([keys.account]);
   await refreshAccount().catch(() => {});
 }

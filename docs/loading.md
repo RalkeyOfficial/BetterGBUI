@@ -10,6 +10,7 @@ Everything we ask GameBanana goes through TanStack Query, so what is known shows
 | A list that grows page by page | `useList(key, source)` in `src/ui/browse/useList.ts` |
 | Only the first page of a list, or its number | `useFirstPage(key, source)`, with the same key as the list, so both share one request |
 | What a whole page is about, such as a post or a member | `useLoad` with `useShown` in `src/ui/views/useShown.ts` |
+| `Member/UiConfig` of a page, with its style or artwork | `loadConfig(path, FRESH)` in `src/api/config.ts`, so it shares the request of the account |
 | Something in a plain function that hardly changes, such as categories | `kept(key, load)` in `src/queries/client.ts`. It stays for as long as the page is open |
 
 - Give the `signal` on to `apiGet`, so leaving the page cancels the request.

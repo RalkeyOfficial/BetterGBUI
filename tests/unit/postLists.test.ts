@@ -39,6 +39,13 @@ test('todos and issues', async () => {
   expect(JSON.stringify(issue)).not.toContain('example.com');
 });
 
+test('issues that are turned off are an answer, anything else that goes wrong is not', async () => {
+  const no = (code: string) => json({ _sErrorCode: code, _sErrorMessage: 'No' }, 400);
+  stubFetch({ 'Mod/1/Issues': no('ISSUES_DISABLED'), 'Mod/2/Issues': no('OTHER') });
+  expect(await issueList('Mod', 1)(1)).toEqual({ items: [], total: 0, done: true, off: true });
+  await expect(issueList('Mod', 2)(1)).rejects.toMatchObject({ code: 'OTHER' });
+});
+
 test('people', async () => {
   stubFetch({
     'Mod/1/Likes': answer([{ _aSubmitter: maker(2), _tsDateAdded: 5 }, { _aSubmitter: maker(2), _tsDateAdded: 6 }, {}]),

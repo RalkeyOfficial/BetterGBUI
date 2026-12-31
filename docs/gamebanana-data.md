@@ -66,7 +66,7 @@ A post is anything with its own page: a mod, a sound, a question, a jam and so o
 | `{Model}/{id}/Posts?_sSort=popular\|newest&_nPage=` | Comments. `Post/{id}/Posts` gives the replies to one |
 | `Post/{id}/Stamps` | The stamps of a comment with who placed them |
 | `Util/Config/Stamps`, `Post/{id}/AccessorStamps` | Every stamp there is, and the ones this visitor can place |
-| `{Model}/{id}/Updates`, `/Todos`, `/Issues` | Updates, todos and issues. The post itself does not say how many issues there are. `Todos` takes `_bIsComplete=false` |
+| `{Model}/{id}/Updates`, `/Todos`, `/Issues` | Updates, todos and issues. The post itself does not say how many issues there are. `Todos` takes `_bIsComplete=false`. An author can turn issues off, which only `/Issues` says, with the error `ISSUES_DISABLED` |
 | `Project/{id}/Wips`, `Project/{id}/FinishedWorks`, `Jam/{id}/Entries` | The works that belong to a project or a jam |
 | `{Model}/{id}/AccessorCollections` | The visitor's own collections, for "Collect" |
 | `DirectMessage/RecipientSearch?_sUsername=&_bMinimalResponse=true` | Members by name, for mentions |

@@ -21,6 +21,8 @@ export interface List<T> {
   error: Readonly<Ref<unknown>>;
   more(): void;
   retry(): void;
+  /** Waits for a refresh that is under way. False when what is shown could not be made new. */
+  settled(): Promise<boolean>;
   /** Asks for the first page again, while what is there stays. */
   reload(): void;
   /** Takes out an item that is no longer in the list. */
@@ -158,9 +160,11 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
     const count = shown.value;
     // A refresh that is under way would end when the next page is asked for.
     if (query.state.fetchStatus !== 'idle') await query.promise?.catch(() => {});
-    const { isInvalidated } = query.state;
+    const { isInvalidated, dataUpdatedAt } = query.state;
     if (mine === turn && query.state.data?.pages.length === count) await fetchNextPage({ cancelRefetch: false });
     // The pages before it did not get newer.
+    const now = query.state.data;
+    if (now && now.pages.length > count) queryClient.setQueryData(query.queryKey, now, { updatedAt: dataUpdatedAt });
     if (isInvalidated) query.invalidate();
     if (mine === turn) asking.value = false;
   }
@@ -189,6 +193,14 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
     error,
     more: () => void (state.value === 'ready' && next()),
     retry: () => void (state.value === 'failed' && (data.value ? next() : refetch())),
+    async settled() {
+      const query = find();
+      if (query && query.state.fetchStatus !== 'idle' && !query.state.fetchMeta?.fetchMore) {
+        const worked = await query.promise?.then(() => true, () => false);
+        if (!worked) return false;
+      }
+      return query?.state.status === 'success';
+    },
     reload() {
       const query = find();
       if (query) trim(query);

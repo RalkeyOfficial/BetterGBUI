@@ -14,6 +14,8 @@ export interface Page<T> {
   done: boolean;
   /** Only search says how many it found per section. */
   sections?: SectionCount[];
+  /** Whoever it belongs to turned this off. */
+  off?: boolean;
 }
 /** Gives one page of a list, counted from 1. */
 export type ListSource<T> = (page: number, signal?: AbortSignal) => Promise<Page<T>>;

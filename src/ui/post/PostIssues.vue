@@ -4,7 +4,7 @@ import { issueList } from '../../api/postLists';
 import { gb } from '../../origin';
 import { keys } from '../../queries/keys';
 import MoreBelow from '../browse/MoreBelow.vue';
-import { useList } from '../browse/useList';
+import { useFirstPage, useList } from '../browse/useList';
 import { readDraft } from '../editor/draft';
 import Icon from '../Icon.vue';
 import { isMember, kindOf, usePost } from './context';
@@ -15,7 +15,10 @@ const { post } = usePost();
 const writing = ref(false);
 const place = `issue/${post.model}/${post.id}`;
 const begun = computed(() => !writing.value && readDraft(place) !== null);
-const list = useList(() => [...keys.post(post.model, post.id), 'issues'], () => issueList(post.model, post.id));
+const key = () => [...keys.post(post.model, post.id), 'issues'];
+const source = () => issueList(post.model, post.id);
+const list = useList(key, source);
+const { data: first } = useFirstPage(key, source);
 const issues = list.items;
 
 function added(): void {
@@ -25,7 +28,8 @@ function added(): void {
 </script>
 
 <template>
-  <div class="log-page">
+  <p v-if="first?.off" class="nothing">Issues are turned off for this {{ kindOf(post.model) }}.</p>
+  <div v-else class="log-page">
     <p class="muted">Bugs and other problems with this {{ kindOf(post.model) }}. Tell the author as much as you can.</p>
     <p v-if="!isMember" class="add-issue"><a class="link" :href="gb('/members/account/login')">Log in</a> to add an issue.</p>
     <IssueForm v-else-if="writing" :place="place" @added="added" @close="writing = false" />

@@ -1,4 +1,5 @@
 import { ApiError, apiGet } from './api/client';
+import { loadConfig } from './api/config';
 import type { ApiGame, UiConfig } from './api/types';
 import { queryClient } from './queries/client';
 import { keys } from './queries/keys';
@@ -101,7 +102,7 @@ export function cachedAccount(): Account | null {
 }
 
 export async function loadAccount(path: string): Promise<Account> {
-  const account = toAccount(await apiGet<UiConfig>(`Member/UiConfig?_sUrl=${encodeURIComponent(path)}`));
+  const account = toAccount(await loadConfig(path));
   if (cachedAccount()?.id !== account.id) clearAccount();
   rememberAccount(account);
   return account;

@@ -1,8 +1,9 @@
 import { ApiError, apiGet } from './client';
+import { loadConfig } from './config';
 import { type Entry, type EntryGame, link, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
 import { plainName, plainText } from '../nav/html';
-import { kept } from '../queries/client';
+import { FRESH, kept } from '../queries/client';
 import { keys } from '../queries/keys';
 
 export interface Category {
@@ -196,7 +197,7 @@ export async function allCategories(model: string, roots: Category[], add: (path
 
 /** The wide artwork of a game, or nothing: small games have none, and a page is fine without. */
 export const loadArtwork = (id: number): Promise<string> =>
-  kept(keys.kept('artwork', id), async () => (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/games/${id}`)}`))?._aGame?._sBackgroundUrl || '').catch(() => '');
+  kept(keys.kept('artwork', id), async () => (await loadConfig(`/games/${id}`, FRESH))?._aGame?._sBackgroundUrl || '').catch(() => '');
 
 export type GameSet = 'Trending' | 'Classics' | 'New';
 

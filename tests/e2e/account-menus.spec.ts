@@ -395,3 +395,27 @@ test('what is marked as seen stays so, also when a refresh was under way', async
   await expect(bar(page).getByRole('list', { name: 'Latest notifications' })).toBeVisible({ timeout: 300 });
   await expect(button(page, 'Mark all as seen')).toHaveCount(0);
 });
+
+for (const leave of [false, true]) {
+  test(`a notification that was not shown yet is not marked as seen with the others${leave ? ', also when the bell closes' : ''}`, async ({ page, server }) => {
+    await page.goto('/apps/123');
+    await button(page, 'Notifications, new').click();
+    await expect(button(page, 'Mark all as seen')).toBeVisible();
+    await page.keyboard.press('Escape');
+    const body = fixture('Member/PersonalNotifications');
+    const [first] = body._aRecords;
+    body._aRecords.unshift({ ...first, _aRowIds: [9100], _bIsSeen: false, _aFocus: { ...first._aFocus, _sName: 'Just In' } });
+    server.set('Member/PersonalNotifications', { body, delayMs: 700 });
+    await button(page, 'Notifications, new').click();
+    await button(page, 'Mark all as seen').click();
+    if (leave) await page.keyboard.press('Escape');
+    await expect.poll(() => server.count('Member/PersonalNotifications/MarkAsSeen', 'PATCH')).toBe(1);
+    expect(server.count('Member/PersonalNotifications/MarkAllAsSeen', 'PATCH')).toBe(0);
+    expect(JSON.parse(server.hits.find((h) => h.method === 'PATCH')!.body)).toEqual({ _aRowIds: [9001, 9002] });
+    if (leave) return;
+    await expect(button(page, 'Mark "Just In" as seen')).toBeVisible();
+    await expect(button(page, 'Mark "Chao Garden Pack" as seen')).toHaveCount(0);
+    await button(page, 'Mark all as seen').click();
+    await expect.poll(() => server.count('Member/PersonalNotifications/MarkAllAsSeen', 'PATCH')).toBe(1);
+  });
+}

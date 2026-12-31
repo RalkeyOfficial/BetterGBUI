@@ -177,7 +177,7 @@ async function quiet(pause) {
 
 /** Pages do not ask more than they did before they remembered anything, and nothing twice. */
 async function checkCache() {
-  for (const [path, most] of [['/', 8], ['/games/6498', 10], ['/mods/440088', 11], ['/members/1751504', 7]]) {
+  for (const [path, most] of [['/', 8], ['/games/6498', 9], ['/mods/440088', 11], ['/members/1751504', 6]]) {
     const before = asked.length;
     await open(path);
     await quiet(2000);

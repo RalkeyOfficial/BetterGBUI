@@ -1,7 +1,9 @@
 import { linksIn, mailIn } from '../nav/html';
 import { bySlug } from '../nav/sections';
 import { isGameBanana } from '../origin';
+import { FRESH } from '../queries/client';
 import { ApiError, apiGet, pageGet } from './client';
+import { loadConfig } from './config';
 import { count, type Entry, link, nameFrom, picture, text, toEntries } from './entries';
 import type { SectionCount } from './lists';
 import { type Look, toLook } from './look';
@@ -303,8 +305,8 @@ export async function loadNumbers({ id, numbers }: Profile, signal?: AbortSignal
 export const loadMayComment = async (id: number, signal?: AbortSignal): Promise<boolean> => (await apiGet<any>(`Member/${id}/Config`, { signal }))?._aAccess?.Post_Add === true;
 
 /** The address of the style a member made for their profile, or nothing. */
-export async function loadStyleAddress(id: number, signal?: AbortSignal): Promise<string> {
-  const address = (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/members/${id}`)}`, { signal }))?._sUberstyleUrl;
+export async function loadStyleAddress(id: number): Promise<string> {
+  const address = (await loadConfig(`/members/${id}`, FRESH))?._sUberstyleUrl ?? '';
   return isGameBanana(address) ? address : '';
 }
 

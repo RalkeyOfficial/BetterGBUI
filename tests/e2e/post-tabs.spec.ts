@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { FULL, fullMod, maker } from '../fixtures/posts.ts';
-import { expect, SITE, test } from './extension';
+import { expect, quiet, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const tabs = (page: Page) => view(page).getByRole('navigation', { name: 'This mod' });
@@ -119,4 +119,22 @@ test('on a phone a menu in the page still looks like one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page);
   await expect(tabs(page).getByRole('button', { name: 'People' }).locator('.chevron')).toBeVisible();
+});
+
+test('a mod with issues turned off has no tab for them, and is asked about it once', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Issues`, { status: 400, body: { _sErrorCode: 'ISSUES_DISABLED', _sErrorMessage: 'Issues are not enabled for this Mod' } });
+  await open(page);
+  await expect(tabs(page).getByRole('link', { name: 'Updates' })).toBeVisible();
+  await expect(tabs(page).getByRole('link', { name: /^Issues/ })).toHaveCount(0);
+  await tabs(page).getByRole('link', { name: 'Updates' }).click();
+  await expect(view(page).getByText('Update 7')).toBeVisible();
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(view(page).getByRole('region', { name: 'Files' })).toBeVisible();
+  await quiet(server);
+  expect(server.count(`Mod/${FULL}/Issues`)).toBe(1);
+  await open(page, 'issues');
+  await expect(view(page).getByText('Issues are turned off for this mod.')).toBeVisible();
+  await expect(tabs(page).getByRole('link', { name: /^Issues/ })).toHaveAttribute('aria-current', 'page');
+  await expect(view(page).getByRole('button', { name: 'Add issue' })).toHaveCount(0);
+  await expect(view(page).getByText('No issues have been reported.')).toHaveCount(0);
 });
