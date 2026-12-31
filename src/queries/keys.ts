@@ -1,3 +1,5 @@
+import type { QueryKey } from '@tanstack/vue-query';
+
 /** The names of what we load. What belongs to something starts with its key, such as `[...keys.member(5), 'likes']`. */
 export const keys = {
   account: ['account'],
@@ -11,6 +13,8 @@ export const keys = {
   replies: (comment: number) => ['replies', comment],
   member: (id: number) => ['member', id],
   game: (id: number) => ['game', id],
+  /** Whatever this kind of thing is. */
+  of: (model: string, id: number): QueryKey => (model === 'Member' ? keys.member(id) : model === 'Game' ? keys.game(id) : keys.post(model, id)),
   category: (model: string, id: number) => ['category', model, id],
   /** The orders and filters of a section. */
   config: (model: string) => ['config', model],

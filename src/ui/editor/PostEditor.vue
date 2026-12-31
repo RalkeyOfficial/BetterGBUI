@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { QueryKey } from '@tanstack/vue-query';
 import type { Editor } from '@tiptap/core';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, useTemplateRef, watch } from 'vue';
 import { ApiError } from '../../api/client';
@@ -28,6 +29,8 @@ const props = defineProps<{
   asks?: string;
   asker?: string;
   act: (said: Said) => Promise<void>;
+  /** What else shows what is written. */
+  changes?: () => QueryKey[];
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -181,7 +184,7 @@ const { busy, failed, run } = useAct(async () => {
   } finally {
     sending.delete(props.place);
   }
-});
+}, () => props.changes?.() ?? []);
 /** Also when an earlier editor for the same text sent it. */
 const locked = computed(() => busy.value || sending.has(props.place));
 watch(locked, (now) => {

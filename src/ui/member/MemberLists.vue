@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { setLike } from '../../api/acts';
 import { type EntryRow, memberList } from '../../api/profileLists';
+import { after } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import { useMember } from './context';
 import EntryRows from './EntryRows.vue';
 import PartLinks from './PartLinks.vue';
@@ -19,7 +21,7 @@ const PARTS = {
   participatedcontests: 'Contests',
   solvedquestions: 'Solved questions',
 };
-const unlike = ({ entry }: EntryRow): RowChoice[] => [{ name: 'Remove like', act: async () => void (await setLike(entry.model, entry.id, false)) }];
+const unlike = ({ entry }: EntryRow): RowChoice[] => [{ name: 'Remove like', act: async () => void (await setLike(entry.model, entry.id, false)), changes: (me) => [...after.like(entry.model, entry.id, me), keys.post(entry.model, entry.id)] }];
 </script>
 
 <template>

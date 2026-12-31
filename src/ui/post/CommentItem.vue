@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { type Comment, type Stamp, translateComment } from '../../api/comments';
 import { addReply, editComment, type Said } from '../../api/writing';
 import { gb } from '../../origin';
+import { after } from '../../queries/changes';
 import { account } from '../account';
 import PostEditor from '../editor/PostEditor.vue';
 import Icon from '../Icon.vue';
@@ -22,6 +23,7 @@ const props = defineProps<{ comment: Comment }>();
 const emit = defineEmits<{ change: [comment: Comment] }>();
 const { talk } = useTalk();
 
+const changes = () => after.comment(talk.model, talk.id);
 const MARKS: Record<string, [IconName, string]> = { staff: ['pin', 'Pinned by GameBanana'], pinned: ['pin', 'Pinned'], answer: ['circle-check', 'Top answer'], example: ['star', 'Good example'] };
 const writerWord = computed(() => (talk.model === 'Member' && account.value?.id === talk.id ? 'You' : authorWord(talk.model)));
 const mark = computed(() => MARKS[props.comment.mark]);
@@ -110,7 +112,7 @@ async function translate(): Promise<void> {
           <span v-if="mark" class="role"><Icon :name="mark[0]" />{{ mark[1] }}</span>
           <small v-if="!comment.gone"><TimeAgo :at="comment.at" /><template v-if="comment.edited">, edited</template></small>
         </p>
-        <PostEditor v-if="part === 'edit'" :place="`edit/${comment.key}`" label="Edit this comment" send="Save" :start="start" :act="edit" @close="shut" />
+        <PostEditor v-if="part === 'edit'" :place="`edit/${comment.key}`" label="Edit this comment" send="Save" :start="start" :act="edit" :changes="changes" @close="shut" />
         <RichText v-else-if="comment.text" :html="translated ? translation : comment.text" />
         <p v-if="comment.pictures.length && part !== 'edit'" class="comment-shots">
           <a v-for="shot in comment.pictures" :key="shot.full" :href="shot.full" target="_blank" rel="noopener"><img :src="shot.small" alt="Picture with this comment" loading="lazy" /></a>
@@ -131,7 +133,7 @@ async function translate(): Promise<void> {
           <CommentActs :comment="comment" :address="address" :part="part" @change="$emit('change', $event)" @open="flip" />
         </div>
         <StampPicker v-if="part === 'stamp'" :comment="comment.key" @placed="placed" @close="shut" />
-        <PostEditor v-if="part === 'reply'" :place="`reply/${comment.key}`" :label="`Reply to ${comment.by?.name ?? 'this comment'}`" send="Reply" :act="reply" @close="shut" />
+        <PostEditor v-if="part === 'reply'" :place="`reply/${comment.key}`" :label="`Reply to ${comment.by?.name ?? 'this comment'}`" send="Reply" :act="reply" :changes="changes" @close="shut" />
       </div>
     </div>
     <CommentReplies v-if="opened" v-show="open" :to="comment.key" :fresh="fresh" />

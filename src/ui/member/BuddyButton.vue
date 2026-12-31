@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { answerBuddy, changeBuddy, whoAsked } from '../../api/acts';
 import { viewHref } from '../../mode';
+import { after } from '../../queries/changes';
 import { account, refreshAccount } from '../account';
 import { short } from '../format';
 import Icon from '../Icon.vue';
@@ -21,17 +22,18 @@ if (profile.asked) {
   })().catch(() => (by.value = null));
 }
 
+const both = (me: number) => after.buddy(profile.id, me);
 const change = useAct(async () => {
   const ended = profile.buddy;
   Object.assign(profile, await changeBuddy(profile.id, profile));
   if (profile.asked) by.value = 'me';
   if (ended) profile.buddies = Math.max(0, profile.buddies - 1);
-});
+}, both);
 let accept = false;
 const answer = useAct(async () => {
   await answerBuddy(profile.id, accept);
   Object.assign(profile, { asked: false, buddy: accept, buddies: profile.buddies + (accept ? 1 : 0) });
-});
+}, both);
 const busy = computed(() => change.busy.value || answer.busy.value);
 
 async function run(act: typeof change): Promise<void> {

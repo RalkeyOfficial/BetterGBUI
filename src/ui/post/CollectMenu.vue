@@ -2,6 +2,8 @@
 import { ref, shallowRef } from 'vue';
 import { addCollection, collect, loadCollections, type OwnCollection } from '../../api/acts';
 import { viewHref } from '../../mode';
+import { after } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import { isMember, usePost } from './context';
@@ -30,7 +32,7 @@ const put = useAct(async () => {
   const { id, has } = chosen;
   await collect(post.model, post.id, id, !has);
   all.value = all.value!.map((c) => (c.id === id ? { ...c, has: !has } : c));
-});
+}, () => after.part(post.model, post.id, 'collections'));
 function toggle(collection: OwnCollection): void {
   chosen = collection;
   put.run();
@@ -44,7 +46,7 @@ const add = useAct(async () => {
   password.value = '';
   adding.value = hidden.value = false;
   toggle(made);
-});
+}, (me) => [[...keys.member(me), 'collections']]);
 </script>
 
 <template>

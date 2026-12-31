@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { changeBuddy } from '../../api/acts';
+import { after } from '../../queries/changes';
 import ConfirmButton from './ConfirmButton.vue';
 import { may, usePost } from './context';
 import FollowButton from './FollowButton.vue';
@@ -13,7 +14,7 @@ const refused = ref('');
 const buddy = useAct(async () => {
   const by = post.by!;
   post.by = { ...by, ...(await changeBuddy(by.id, by)) };
-});
+}, (me) => after.buddy(post.by!.id, me));
 
 async function befriend(): Promise<void> {
   await buddy.run();

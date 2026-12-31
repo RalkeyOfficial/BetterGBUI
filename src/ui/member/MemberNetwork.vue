@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue';
 import { answerBuddy, changeBuddy, leaveGuild, revokeSubscriber, unsubscribe } from '../../api/acts';
 import type { Guild } from '../../api/profile';
-import { buddies, guilds, loadRequestCounts, type PersonRow, requests, subscribers, type SubscriptionKind, subscriptions } from '../../api/profileLists';
+import { buddies, type EntryRow, guilds, loadRequestCounts, type PersonRow, requests, subscribers, type SubscriptionKind, subscriptions } from '../../api/profileLists';
+import { after } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import Choices from '../browse/Choices.vue';
 import { day, lasting, longAgo } from '../format';
 import { setQuery, useAddress } from '../views/router';
@@ -48,13 +50,15 @@ const aboutBuddy = ({ online, seen, at }: PersonRow) => [online ? 'Online' : see
 const asked = ({ at }: PersonRow) => (at ? `Asked ${longAgo(at)}` : '');
 const since = ({ at }: PersonRow) => (at ? `Since ${day(at)}` : '');
 
-const unbuddy = ({ who }: PersonRow): RowChoice[] => [{ name: 'Unbuddy', sure: 'End this friendship?', act: async () => void (await changeBuddy(who.id, { buddy: true, asked: false })) }];
+const buddy = (them: number) => (me: number) => after.buddy(them, me);
+const unbuddy = ({ who }: PersonRow): RowChoice[] => [{ name: 'Unbuddy', sure: 'End this friendship?', act: async () => void (await changeBuddy(who.id, { buddy: true, asked: false })), changes: buddy(who.id) }];
 const answers = ({ who }: PersonRow): RowChoice[] =>
   way.value === 'in'
-    ? [{ name: 'Accept', act: () => answerBuddy(who.id, true) }, { name: 'Decline', act: () => answerBuddy(who.id, false) }]
-    : [{ name: 'Withdraw', act: async () => void (await changeBuddy(who.id, { buddy: false, asked: true })) }];
-const remove = ({ row }: PersonRow): RowChoice[] => [{ name: 'Remove', sure: 'Remove this subscriber?', act: () => revokeSubscriber(row) }];
-const leave = (guild: Guild): RowChoice[] => [{ name: 'Leave', sure: `Leave this ${guild.model.toLowerCase()}?`, act: () => leaveGuild(id, guild.model, guild.id) }];
+    ? [{ name: 'Accept', act: () => answerBuddy(who.id, true), changes: buddy(who.id) }, { name: 'Decline', act: () => answerBuddy(who.id, false), changes: buddy(who.id) }]
+    : [{ name: 'Withdraw', act: async () => void (await changeBuddy(who.id, { buddy: false, asked: true })), changes: buddy(who.id) }];
+const remove = ({ row, who }: PersonRow): RowChoice[] => [{ name: 'Remove', sure: 'Remove this subscriber?', act: () => revokeSubscriber(row), changes: (me) => after.subscriber(who.id, me) }];
+const leave = (guild: Guild): RowChoice[] => [{ name: 'Leave', sure: `Leave this ${guild.model.toLowerCase()}?`, act: () => leaveGuild(id, guild.model, guild.id), changes: after.guild }];
+const stop = ({ row, entry }: EntryRow): RowChoice[] => [{ name: 'Unsubscribe', act: () => unsubscribe(row), changes: (me) => [...after.follow(entry.model, entry.id, me), keys.of(entry.model, entry.id)] }];
 
 // The rest of the profile shows these too.
 const not = (gone: number) => (one: { id: number }) => one.id !== gone;
@@ -94,7 +98,7 @@ function left({ id: gone, model }: Guild): void {
     <template v-else-if="part === 'subscriptions'">
       <Choices v-model="inner" class="inner" label="Kind" :options="KINDS.map(({ name }, i) => ({ value: String(i), name }))" />
       <RowList :key="kind" v-slot="{ rows, drop }" :source="subscriptions(id, kind)" one="subscription">
-        <EntryRows v-slot="{ row }" :rows="rows" :model="kind"><RowAct v-if="profile.own" :choices="[{ name: 'Unsubscribe', act: () => unsubscribe(row.row) }]" @gone="drop(row)" /></EntryRows>
+        <EntryRows v-slot="{ row }" :rows="rows" :model="kind"><RowAct v-if="profile.own" :choices="stop(row)" @gone="drop(row)" /></EntryRows>
       </RowList>
     </template>
     <RowList v-else-if="part === 'studios'" key="studios" v-slot="{ rows, drop }" :source="guilds(id, 'Studio')" one="studio" empty="Not in a studio.">

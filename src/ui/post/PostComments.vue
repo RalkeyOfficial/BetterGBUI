@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import type { Order } from '../../api/comments';
 import { addComment, type Said } from '../../api/writing';
 import { gb } from '../../origin';
+import { after } from '../../queries/changes';
 import Choices from '../browse/Choices.vue';
 import { readDraft, sending } from '../editor/draft';
 import PostEditor from '../editor/PostEditor.vue';
@@ -46,7 +47,7 @@ function close(): void {
     <p v-if="talk.commentsMode === 'locked'" class="muted locked"><Icon name="lock" />Comments are locked. You can read them, but not add any.</p>
     <p v-else-if="!isMember" class="muted"><a class="link" :href="gb('/members/account/login')">Log in</a> to add a comment.</p>
     <p v-else-if="isProfile && !may(rights, 'Post_Add')" class="muted">You cannot comment on this profile.</p>
-    <PostEditor v-if="mayWrite && writing" :place="place" label="Add a comment" send="Post comment" :asks="talk.asks" :asker="talk.by?.name ?? 'The author'" :act="send" @close="close" />
+    <PostEditor v-if="mayWrite && writing" :place="place" label="Add a comment" send="Post comment" :asks="talk.asks" :asker="talk.by?.name ?? 'The author'" :act="send" :changes="() => after.comment(talk.model, talk.id)" @close="close" />
     <CommentList v-if="near" ref="list" :order="order" />
   </section>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { follow } from '../../api/acts';
+import { after } from '../../queries/changes';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import { useAct } from './useAct';
@@ -10,7 +11,7 @@ const emit = defineEmits<{ change: [now: { subscription: number | null; subscrib
 const { busy, failed, run } = useAct(async () => {
   const now = await follow(props.model, props.id, props.subscription);
   emit('change', { subscription: now.subscription, subscribers: now.subscribers ?? props.subscribers });
-});
+}, (me) => after.follow(props.model, props.id, me));
 
 async function toggle(): Promise<void> {
   await run();

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { setLike } from '../../api/acts';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
+import { after } from '../../queries/changes';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
@@ -22,7 +23,7 @@ const like = useAct(async () => {
   const liked = !post.liked;
   post.likes = (await setLike(post.model, post.id, liked)) ?? post.likes + (liked ? 1 : -1);
   post.liked = liked;
-});
+}, (me) => after.like(post.model, post.id, me));
 
 async function toggleLike(): Promise<void> {
   await like.run();

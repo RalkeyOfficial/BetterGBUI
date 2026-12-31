@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { castVote, takeVoteBack } from '../../api/acts';
 import type { Vote } from '../../api/post';
+import { after } from '../../queries/changes';
 import { isMember, usePost } from './context';
 import { say } from './toast';
 import { useAct } from './useAct';
@@ -22,17 +23,18 @@ function count(mine: Vote['mine']): void {
   post.vote = { ...props.vote, choices, mine };
 }
 
+const votes = (me: number) => after.vote(post.model, post.id, me);
 const place = useAct(async () => {
   await castVote(post.model, post.id, choice.value!, anonymous.value, !!props.vote.mine);
   count({ choice: choice.value!, anonymous: anonymous.value });
   say(idea ? 'Your rating is saved.' : 'Your vote is saved.');
   emit('done');
-});
+}, votes);
 const undo = useAct(async () => {
   await takeVoteBack(post.model, post.id);
   count(null);
   choice.value = null;
-});
+}, votes);
 const busy = () => place.busy.value || undo.busy.value;
 </script>
 

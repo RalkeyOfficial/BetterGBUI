@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { POINTS, thank } from '../../api/acts';
+import { after } from '../../queries/changes';
 import { full, short } from '../format';
 import MenuButton from '../MenuButton.vue';
 import { isMember, usePost } from './context';
@@ -16,7 +17,7 @@ const { busy, failed, run } = useAct(async () => {
   post.thanked = true;
   given.value = points.value;
   say(`You thanked ${post.by!.name} with ${full(points.value)} points.`);
-});
+}, (me) => after.thank(post.model, post.id, post.by!.id, me));
 </script>
 
 <template>

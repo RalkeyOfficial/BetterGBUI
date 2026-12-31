@@ -1,7 +1,11 @@
 <script lang="ts">
+import type { QueryKey } from '@tanstack/vue-query';
+
 export interface RowChoice {
   name: string;
   act: () => Promise<void>;
+  /** What else shows it, as in `useAct`. */
+  changes: (me: number) => QueryKey[];
   /** What to ask first, for what cannot be undone. */
   sure?: string;
 }
@@ -18,7 +22,7 @@ const emit = defineEmits<{ gone: [name: string] }>();
 
 const box = useTemplateRef('box');
 let chosen: RowChoice;
-const act = useAct(() => chosen.act());
+const act = useAct(() => chosen.act(), (me) => chosen.changes(me));
 
 async function run(choice: RowChoice): Promise<void> {
   if (act.busy.value) return;

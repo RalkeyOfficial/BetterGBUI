@@ -149,7 +149,7 @@ test('a failed Subscribe says so', async ({ page, server }) => {
   server.set('Game/1/Subscription/Add', { status: 500 });
   await open(page, '/games/1');
   await view(page).getByRole('button', { name: 'Subscribe', exact: true }).click();
-  await expect(view(page).getByText('GameBanana did not accept that.')).toBeVisible();
+  await expect(view(page).getByText('GameBanana gave no answer, so it may have worked')).toBeVisible();
   await expect(view(page).getByRole('button', { name: 'Subscribe', exact: true })).toBeEnabled();
 });
 

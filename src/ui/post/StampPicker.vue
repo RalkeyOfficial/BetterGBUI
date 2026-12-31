@@ -2,16 +2,19 @@
 import { computed, reactive, ref, watch } from 'vue';
 import type { Stamp } from '../../api/comments';
 import { loadStamps, saveStamps } from '../../api/writing';
+import { after } from '../../queries/changes';
 import { account } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
+import { useTalk } from './context';
 import StampIcon from './StampIcon.vue';
 import { useAct } from './useAct';
 
 const props = defineProps<{ comment: number }>();
 const emit = defineEmits<{ placed: [stamps: Stamp[]]; close: [] }>();
 
+const { talk } = useTalk();
 const { data: stamps, failed: missing, retry } = useLoad(() => loadStamps(props.comment, account.value?.prefs.unlocks ?? []));
 const chosen = reactive(new Set<string>());
 watch(stamps, (all) => all?.forEach((s) => s.on && chosen.add(s.id)));
@@ -24,7 +27,7 @@ const groups = computed(() =>
 const NAMES = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
 const flip = (id: string) => void (chosen.delete(id) || chosen.add(id));
 
-const { busy, failed, run } = useAct(async () => emit('placed', await saveStamps(props.comment, [...chosen])));
+const { busy, failed, run } = useAct(async () => emit('placed', await saveStamps(props.comment, [...chosen])), () => after.comment(talk.model, talk.id));
 </script>
 
 <template>

@@ -3,21 +3,23 @@ import { computed } from 'vue';
 import type { Comment } from '../../api/comments';
 import { type Mark, removeComment, restoreComment, setMark } from '../../api/writing';
 import { gb } from '../../origin';
+import { after } from '../../queries/changes';
 import { account } from '../account';
 import Icon from '../Icon.vue';
 import ConfirmButton from './ConfirmButton.vue';
-import { isMember } from './context';
+import { isMember, useTalk } from './context';
 import { useAct } from './useAct';
 
 /** What someone may do with a comment, apart from reading. */
 const props = defineProps<{ comment: Comment; address: string; part: string }>();
 const emit = defineEmits<{ change: [comment: Comment]; open: [part: 'reply' | 'stamp' | 'edit'] }>();
 
+const { talk } = useTalk();
 const own = computed(() => props.comment.by !== null && props.comment.by.id === account.value?.id);
 const can = (right: string) => props.comment.can[right] === true;
 
 let next: () => Promise<Comment>;
-const { busy, failed, run } = useAct(async () => emit('change', await next()));
+const { busy, failed, run } = useAct(async () => emit('change', await next()), () => after.comment(talk.model, talk.id));
 function act(change: () => Promise<Comment>): void {
   next = change;
   run();

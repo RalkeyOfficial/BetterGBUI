@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { setIssueOpen } from '../../api/acts';
 import type { Issue } from '../../api/postLists';
+import { after } from '../../queries/changes';
+import { usePost } from './context';
 import RichText from './RichText.vue';
 import TimeAgo from './TimeAgo.vue';
 import { useAct } from './useAct';
 
 const props = defineProps<{ issue: Issue }>();
+const { post } = usePost();
 const emit = defineEmits<{ change: [issue: Issue] }>();
 
 const { busy, failed, run } = useAct(async () => {
   const open = !props.issue.open;
   await setIssueOpen(props.issue.raw, open);
   emit('change', { ...props.issue, open });
-});
+}, () => after.part(post.model, post.id, 'issues'));
 </script>
 
 <template>

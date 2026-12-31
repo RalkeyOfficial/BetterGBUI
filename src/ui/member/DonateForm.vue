@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { donate } from '../../api/acts';
-import { account, reloadAccount } from '../account';
+import { after } from '../../queries/changes';
+import { account } from '../account';
 import { amount } from '../format';
 import ModalBox from '../post/ModalBox.vue';
 import { say } from '../post/toast';
@@ -19,9 +20,8 @@ const possible = computed(() => typeof points.value === 'number' && Number.isInt
 const { busy, failed, run } = useAct(async () => {
   const given = points.value as number;
   say((await donate(profile.id, given, message.value.trim())) || `You donated ${amount(given, 'point')} to ${profile.name}.`);
-  reloadAccount();
   emit('close');
-});
+}, (me) => after.points(profile.id, me));
 const submit = () => possible.value && run();
 </script>
 
