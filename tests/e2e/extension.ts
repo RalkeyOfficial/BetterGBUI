@@ -35,7 +35,7 @@ export const test = base.extend<PerTest, PerWorker>({
         baseURL: SITE,
         viewport: { width: 1440, height: 900 },
         args: [
-          `--host-resolver-rules=MAP localhost:${PORT} 127.0.0.1:${portOf(parallelIndex)}, MAP gamebanana.com ~NOTFOUND, MAP *.gamebanana.com ~NOTFOUND`,
+          `--host-resolver-rules=MAP localhost:${PORT} 127.0.0.1:${portOf(parallelIndex)}, MAP *.localhost:${PORT} 127.0.0.1:${portOf(parallelIndex)}, MAP gamebanana.com ~NOTFOUND, MAP *.gamebanana.com ~NOTFOUND`,
           `--disable-extensions-except=${EXTENSION}`,
           `--load-extension=${EXTENSION}`,
         ],

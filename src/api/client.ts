@@ -23,10 +23,10 @@ function reasonOf(body: any): string {
 
 const codeOf = (body: any): string => (typeof body?._sErrorCode === 'string' ? body._sErrorCode : '');
 
-async function request(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+async function request(path: string, init: RequestInit, timeoutMs: number, root = '/apiv13/'): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(gb(`/apiv13/${path}`), {
+    response = await fetch(gb(root + path), {
       ...init,
       credentials: 'include',
       signal: AbortSignal.timeout(timeoutMs),
@@ -57,12 +57,11 @@ const AT_ONCE = 5;
 let running = 0;
 const waiting: (() => void)[] = [];
 
-export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
+async function inTurn<T>(get: () => Promise<T>): Promise<T> {
   if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
   else running++;
   try {
-    // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
-    return await read(await request(path, { cache: 'no-store' }, timeoutMs));
+    return await get();
   } finally {
     // The next one takes over this place.
     const next = waiting.shift();
@@ -70,6 +69,12 @@ export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
     else running--;
   }
 }
+
+// GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
+export const apiGet = <T>(path: string, timeoutMs = 10_000): Promise<T> => inTurn(async () => read<T>(await request(path, { cache: 'no-store' }, timeoutMs)));
+
+/** One of GameBanana's own pages, for what only its HTML says. */
+export const pageGet = (path: string): Promise<string> => inTurn(async () => (await request(path, { cache: 'no-store' }, 10_000, '/')).text());
 
 /** Changes something on the account and gives the answer. A form can hold files. */
 export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {

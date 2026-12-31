@@ -18,7 +18,7 @@ export interface Reply {
 }
 export interface Hit {
   method: string;
-  /** `/apps/123` for a page, `Member/UiConfig` for data. */
+  /** `/apps/123` for a page, `Member/UiConfig` for data, `files.localhost/style-1.css` for a file server. */
   path: string;
   query: string;
   body: string;
@@ -28,7 +28,7 @@ export interface Hit {
 export interface FakeSite {
   hits: Hit[];
   count(path: string, method?: string): number;
-  /** A function can answer by what is asked for, and gives nothing to leave it to the usual answer. */
+  /** `/style-1.css` for a file on a file server. A function can answer by what is asked for, and gives nothing to leave it to the usual answer. */
   set(path: string, reply: Reply | ((query: URLSearchParams) => Reply | undefined)): void;
   reset(): void;
   close(): Promise<void>;
@@ -46,6 +46,7 @@ const STYLES = `
   #SecondaryNav { position: fixed; top: 0; right: 0; height: 60px; }
   #MainContent { margin: 0 auto; padding: 16px; max-width: 1200px; }`;
 
+const MEMBER_HEAD = `<link rel="stylesheet" href="http://webfiles.localhost:${PORT}/css/Profile.css?1">`;
 const FORM = `<form method="post"><label>Name <input name="x7f3" value="Sam"></label><button>Save</button></form>`;
 
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="slategray"/></svg>';
@@ -72,7 +73,7 @@ const SOUND = (() => {
 function page(path: string): [string, string] {
   if (path === '/challenge') return ['<!doctype html><title>Just a moment...</title><h1>Checking your browser</h1>', ''];
   return [
-    `<!doctype html><html><head><title>Original</title><style>${STYLES}</style></head><body>
+    `<!doctype html><html><head><title>Original</title><style>${STYLES}</style>${/^\/members\/\d+$/.test(path) ? MEMBER_HEAD : ''}</head><body>
     <div id="BodyWrapper"><nav id="PrimaryNav"><a href="/">GameBanana</a><div id="SiteMenu">Menu</div></nav>
     <section id="MainContent"><h1>Original ${path}</h1>
     ${path.startsWith('/members/settings/') ? FORM : ''}</section>`,
@@ -111,16 +112,28 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     send(res, 404, 'application/json', '{"_sErrorCode":"NOT_FOUND"}');
   }
 
+  /** The files of members are passed on to another server, and only that one lets pages read them. */
+  async function file(res: ServerResponse, server: string, path: string) {
+    if (server === 'files.localhost') return void res.writeHead(302, { location: `http://cache1.localhost:${PORT}${path}` }).end();
+    const reply = replies.get(path);
+    if (typeof reply !== 'object') return void res.writeHead(404).end();
+    if (reply.delayMs) await sleep(reply.delayMs);
+    const type = path.endsWith('.css') ? 'text/css' : 'font/woff2';
+    res.writeHead(reply.status ?? 200, { 'content-type': type, 'access-control-allow-origin': '*' }).end(reply.body as string | Buffer);
+  }
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, SITE);
     let body = '';
     for await (const chunk of req) body += chunk;
     const isData = url.pathname.startsWith('/apiv13/');
-    const path = isData ? url.pathname.slice('/apiv13/'.length) : url.pathname;
+    const [, server] = /^(\w+\.localhost)(?=:|$)/.exec(req.headers.host ?? '') ?? [];
+    const path = isData ? url.pathname.slice('/apiv13/'.length) : (server ?? '') + url.pathname;
     const method = req.method!;
     if (path === '/favicon.ico') return void res.writeHead(204).end();
     if (path === '/late.js') return send(res, 200, 'text/javascript', 'document.documentElement.dataset.late = "1"');
     hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? '') });
+    if (server) return file(res, server, url.pathname);
     if (isData) return data(res, path, url.searchParams, method);
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);

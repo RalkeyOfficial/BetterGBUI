@@ -4,7 +4,7 @@
 
 - Vitest and Playwright do not check types, so a misspelled option in a test makes it pass without testing anything. Run `npm run check` after changing a test too.
 - See a new test fail before it passes. For a fix in the styling, take the style away once and see the test catch it.
-- Each build has its own folder in `.output`: `-dev` for `npm run dev`, `-test` for the browser tests, and no ending for `npm run build`. They do not get in each other's way, so leave a running `npm run dev` alone.
+- Each build has its own folder in `.output`: `-dev` for `npm run dev`, `-test` for the browser tests, and no ending for `npm run build`. They do not get in each other's way, so leave a running `npm run dev` alone. It restarts when `wxt.config.ts` changes, which opens a browser window on the developer's screen, so say so before changing that file.
 
 ## On the real site
 

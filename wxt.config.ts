@@ -32,6 +32,8 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'BetterGBUI',
     description: 'GameBanana, if it were modern',
+    // The styles of members are on GameBanana's file servers, which only an extension may read.
+    host_permissions: [`${protocol}//*.${hostname}/*`],
     web_accessible_resources: [{ resources: ['fonts/*'], matches: [`${protocol}//${hostname}/*`] }],
     ...(browser === 'firefox' && {
       browser_specific_settings: {

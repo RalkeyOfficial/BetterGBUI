@@ -1,0 +1,59 @@
+import { skeleton } from './skeleton';
+
+const PROPS = [
+  ...['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat'],
+  ...['color', 'fontFamily', 'textTransform', 'textShadow'],
+  ...['borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'boxShadow'],
+] as const;
+/** What the browser made of the styles for one element. */
+export type Values = Record<string, string>;
+
+const PLACES = {
+  html: 'html',
+  body: 'body',
+  head: '#Headline',
+  h1: 'h1',
+  h2: '#CoreStatsModule h2',
+  module: '#CoreStatsModule',
+  content: '#CoreStatsModule .Content',
+  link: '#SubFeedModule .Content a',
+  text: '#CoreStatsModule .Content p',
+} as const;
+/** What is around the boxes, from the outside in. */
+const AROUND = ['#BodyWrapper', '#MainContent', '#MainContentWrapper', '#ContentGrid', 'row', 'column'];
+
+export type Measured = Record<keyof typeof PLACES, Values> & { wrap: Values[] };
+
+const LONGEST = 7000;
+
+function valuesOf(page: Document, selector: string): Values {
+  const style = page.defaultView!.getComputedStyle(page.querySelector(selector)!);
+  return Object.fromEntries(PROPS.map((name) => [name, style[name as keyof CSSStyleDeclaration] as string]));
+}
+
+/** Lets the browser apply a member's style to an empty copy of GameBanana's page, and reads the result. */
+export async function measureStyle(gameBananaCss: string[], style: string): Promise<Measured | null> {
+  const frame = document.createElement('iframe');
+  // Styles are made for a desktop window, also when this one is that of a phone.
+  frame.style.cssText = 'position: fixed; left: -3000px; top: 0; width: 1440px; height: 1000px; border: 0; visibility: hidden';
+  frame.setAttribute('sandbox', 'allow-same-origin');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.inert = true;
+  frame.srcdoc = skeleton(gameBananaCss, style);
+  try {
+    let timer: ReturnType<typeof setTimeout>;
+    await new Promise<void>((resolve) => {
+      frame.onload = () => resolve();
+      timer = setTimeout(resolve, LONGEST);
+      document.body.append(frame);
+    });
+    clearTimeout(timer!);
+    const page = frame.contentDocument!;
+    const one = Object.fromEntries(Object.entries(PLACES).map(([name, selector]) => [name, valuesOf(page, selector)]));
+    return { ...one, wrap: AROUND.map((selector) => valuesOf(page, selector)) } as Measured;
+  } catch {
+    return null;
+  } finally {
+    frame.remove();
+  }
+}
