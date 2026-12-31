@@ -37,7 +37,7 @@ const part = ref('');
 /** Once opened, the overview stays, so a text someone is writing there is not lost. */
 const seen = ref(false);
 const styled = shallowRef<Styled | null>(null);
-const { state, dress, setOn } = useStyle(styled);
+const { state, dress, setOn, retry } = useStyle(styled);
 provide(GROUND, computed(() => dress.value?.ground));
 const top = useTemplateRef('top');
 let turn = 0;
@@ -115,7 +115,7 @@ watch(
     <BanNotice v-if="shown.banned" :ban="shown.banned" />
     <template v-else>
       <MemberNumbers />
-      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
+      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" @retry="retry" />
       <MemberTabs :tab="tab" />
       <MemberOverview v-if="seen" v-show="tab === 'overview'" />
       <MemberSubmissions v-if="tab === 'submissions'" :part="part" />

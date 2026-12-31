@@ -10,13 +10,17 @@
 
 These use the normal build, so run `npm run build` first. Both only read. With `--account`, close the `browser` tools first, because only one program can use the profile at a time.
 
-- `node scripts/check-live.mjs` checks that GameBanana still answers the way the extension expects.
+- `node scripts/check-live.mjs` checks that GameBanana still answers the way the extension expects. Add `lists`, `posts` or `members` to check only that part.
 - `node scripts/look.mjs` takes pictures of our pages, wide and on a phone, and reports errors and sideways scrolling. The pictures go to `.mockups/ours/`, which git ignores. Look at every one of them.
 
   ```
   node scripts/look.mjs /games/6498 /mods/440088
   node scripts/look.mjs /tools/123 --account --click Admin
   ```
+
+## In Firefox
+
+A content script's `fetch` cannot go to sites the extension has no permission for, not even to those that allow every page. `content.fetch` can. The tests do not see this, because they only use one site, so look at a change that reads something from another site in Firefox on the real one.
 
 ## Styling
 

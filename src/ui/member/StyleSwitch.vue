@@ -7,7 +7,7 @@ import Choices from '../browse/Choices.vue';
 import Icon from '../Icon.vue';
 
 const props = defineProps<{ id: number; name: string; state: StyleState }>();
-const emit = defineEmits<{ choose: [on: boolean] }>();
+const emit = defineEmits<{ choose: [on: boolean]; retry: [] }>();
 
 const CHOICES = [{ value: 'on', name: 'On' }, { value: 'off', name: 'Off' }] as const;
 const chosen = computed({
@@ -24,7 +24,8 @@ const turnedOff = computed(() => account.value?.prefs.memberStyles === false);
   <div v-if="state !== 'none'" class="looks">
     <Icon name="paintbrush" />
     <span>{{ whose }}<template v-if="state === 'failed'"> could not be copied.</template></span>
-    <Choices v-if="state !== 'plain' && state !== 'failed'" v-model="chosen" label="Style" :options="[...CHOICES]" />
+    <button v-if="state === 'failed'" type="button" class="link" @click="emit('retry')">Try again</button>
+    <Choices v-else-if="state !== 'plain'" v-model="chosen" label="Style" :options="[...CHOICES]" />
     <a v-if="turnedOff && account?.id" class="link" :href="gb(`/members/settings/navoptions/${account.id}`)">You turned these off on GameBanana</a>
     <a v-else class="link" :href="original(`/members/${id}`)">See it as {{ mine ? 'you' : 'they' }} made it</a>
   </div>

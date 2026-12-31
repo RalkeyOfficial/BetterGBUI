@@ -1,12 +1,12 @@
 // Checks that the live site still has what the extension relies on. It only reads, and prints no personal data.
 // node scripts/check-live.mjs            as a guest
-// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `lists`, for only the rest)
+// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, or `lists` for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
 import { liveBrowser, SITE } from './live-browser.mjs';
 import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
 const withAccount = process.argv.includes('--account');
-const only = ['posts', 'lists'].find((part) => process.argv.includes(part));
+const only = ['posts', 'members', 'lists'].find((part) => process.argv.includes(part));
 
 let failed = 0;
 function check(name, passed, detail = '') {
@@ -44,8 +44,9 @@ const feed = (path, pick) =>
 try {
   if (withAccount) await checkAccount();
   else {
-    if (only !== 'posts') await checkGuest();
-    if (only !== 'lists') await checkPosts();
+    if (!only || only === 'lists') await checkGuest();
+    if (!only || only === 'posts') await checkPosts();
+    if (!only || only === 'members') await checkMembers();
     check('nothing tried to change anything', writes.length === 0, writes.join(', '));
   }
 } catch (error) {
@@ -129,6 +130,41 @@ async function checkPosts() {
     ['/jams/60', '.near .tile, .works .tile', 4],
     ['/projects/35468', '.works .tile', 2],
   ]);
+}
+
+/** Members with and without a style of their own, and one member's lists. */
+async function checkMembers() {
+  const head = ['.member-head h1', '.figures a:nth-child(5)', '.part .tile'];
+  await checkPages([
+    ...[1751504, 2026101, 5804704].flatMap((id) => head.map((selector) => [`/members/${id}`, selector, 1])),
+    ['/members/1751504', '.chips a', 2],
+    ['/members/1751504', '.comments .comment', 5],
+    ['/members/submissions/sublog/1751504', '.tile', 15],
+    ['/members/submissions/mods/1751504', '.tile', 15],
+    ['/members/featured/1751504', '.tile', 15],
+    ['/members/discussions/1751504', '.story', 3],
+    ['/members/network/buddies/1751504', '.row-list li', 10],
+    ['/members/network/subscribers/1751504', '.row-list li', 15],
+    ['/members/network/subscriptions/2026101?selectedTab=3', '.row-list li', 1],
+    ['/members/network/studios/2026101', '.row-list li', 1],
+    ['/members/network/clubs/1382', '.row-list li', 5],
+    ['/members/stats/medals/1751504', '.medal-list li', 20],
+    ['/members/stats/medalprogress/1751504', '.medal-list li', 30],
+    ['/members/lists/likes/1751504', '.row-list li', 15],
+  ]);
+  for (const id of [2564179, 5127787, 1737924, 2224353, 1947708, 1717743, 4196606, 1235118, 1921954, 2090158]) await checkStyle(`/members/${id}`);
+}
+
+async function checkStyle(path) {
+  await open(path);
+  const looks = page.locator('bgbui-view .looks');
+  // GameBanana's file server sometimes takes longer than a visitor waits.
+  for (let tries = 0; tries < 3; tries++) {
+    await page.locator('bgbui-view .dressed, bgbui-view .looks .link:text("Try again")').first().waitFor({ timeout: 9000 }).catch(() => {});
+    if (await page.locator('bgbui-view .dressed').count()) break;
+    await looks.getByRole('button', { name: 'Try again' }).click({ timeout: 500 }).catch(() => {});
+  }
+  check(`${path} takes over its style`, (await page.locator('bgbui-view .dressed .member-head').count()) === 1, await looks.textContent({ timeout: 500 }).catch(() => 'no style found'));
 }
 
 /** Every page has to show at least this many of these. A part that fails says "could not be loaded". */

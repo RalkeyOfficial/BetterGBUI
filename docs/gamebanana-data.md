@@ -127,7 +127,7 @@ Checked on 2026-12-31. `{id}` is the member.
 - The number of posts per section is only in the HTML of `/members/{id}`, in `<itemCount>` in the links of the menu.
 - `_sProfileTemplate` is HTML with rows and columns, in which `<?= $d["_aModules"]["_sX"] ?>` stands for a part and `_aThirdPartyModules` for an app by others.
 - GameBanana refuses to be shown in a frame (`x-frame-options: DENY`).
-- An Uberstyle is at `files.gamebanana.com`, which passes it on to a numbered server without allowing pages to read it. A `<link>` works, `fetch` does not. It can import CSS and use pictures and fonts of other sites.
+- An Uberstyle is at `files.gamebanana.com`, which passes it on to a numbered server without allowing pages to read it. A `<link>` works, `fetch` does not. It can import CSS and use pictures and fonts of other sites. These servers can take more than 6 seconds.
 - `Member/{id}/BuddiesSummary` answers everyone, also about the requests of others. Only show it to the owner.
 
 What can be done here, besides what is under "Posts". The same warning goes for these:

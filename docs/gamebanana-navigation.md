@@ -48,7 +48,7 @@ All of it is in All pages. Links marked with * are in Browse too.
 
 Add (`/add`) is the Upload button, and in All pages for guests, who do not get that button. `/mods` is not in GameBanana's own menu; we add it because browsing mods is the main thing people do.
 
-Browse also has Best of GameBanana (`/mods/featured`) and Community, whose tabs hold discussions, threads, blogs, polls, jams, news, studios, clubs, questions, requests, ideas, wikis and initiatives. What the pages for browsing changed is in the table of `superpowers/specs/2026-12-30-browsing-pages-design.md`, and the data behind them in `gamebanana-data.md`. The same for mods and other posts is in `superpowers/specs/2026-12-30-post-pages-design.md`.
+Browse also has Best of GameBanana (`/mods/featured`) and Community, whose tabs hold discussions, threads, blogs, polls, jams, news, studios, clubs, questions, requests, ideas, wikis and initiatives. What the pages for browsing changed is in the table of `superpowers/specs/2026-12-30-browsing-pages-design.md`, and the data behind them in `gamebanana-data.md`. The same for mods and other posts is in `superpowers/specs/2026-12-30-post-pages-design.md`. Members and their lists are in `superpowers/specs/2026-12-31-member-profiles-design.md`.
 
 ## Footer
 

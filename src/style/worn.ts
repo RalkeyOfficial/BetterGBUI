@@ -69,9 +69,10 @@ export function useStyle(member: Readonly<Ref<Styled | null>>) {
     return choices.value[member.value.id] ?? (asked.value ? account.value?.prefs.memberStyles !== false : undefined);
   });
   const found = shallowRef<Dress | null | 'failed' | undefined>();
+  const tries = ref(0);
 
   watch(
-    [member, on],
+    [member, on, tries] as const,
     async ([now, wanted], _before, onCleanup) => {
       let current = true;
       let removeFonts = () => {};
@@ -116,5 +117,5 @@ export function useStyle(member: Readonly<Ref<Styled | null>>) {
     choices.value = { ...choices.value, [member.value.id]: wanted };
     write(CHOICE, choices.value);
   }
-  return { state, dress, setOn };
+  return { state, dress, setOn, retry: () => void tries.value++ };
 }

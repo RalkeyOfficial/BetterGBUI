@@ -149,8 +149,18 @@ test('a style that is gone says so, next to the way to the original', async ({ p
   dress(server, 2, '', { status: 404 });
   await open(page);
   await expect(looks(page)).toContainText('could not be copied');
-  await expect(looks(page).getByRole('button')).toHaveCount(0);
+  await expect(looks(page).getByRole('button')).toHaveText(['Try again']);
   await expect(looks(page).getByRole('link')).toHaveAttribute('href', `${SITE}/members/2?bgbui=original`);
+});
+
+test('a style that did not arrive can be tried again', async ({ page, server }) => {
+  dress(server, 2, '', { status: 500 });
+  await open(page);
+  await expect(looks(page)).toContainText('could not be copied');
+  dress(server, 2, RED);
+  await looks(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+  await expect(looks(page).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 const PATTERN = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC")';

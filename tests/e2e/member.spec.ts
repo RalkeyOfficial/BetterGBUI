@@ -308,3 +308,27 @@ test('on a phone the parts stand in one column', async ({ page, server }) => {
   expect(lefts).toEqual([16]);
   expect(await sideways(page)).toBe(0);
 });
+
+test('without a picture there is an icon in the middle', async ({ page, server }) => {
+  server.set('Member/2/ProfilePage', { body: bareMember(2, { _sAvatarUrl: 'https://images.gamebanana.com/static/img/defaults/avatar.gif' }) });
+  await page.goto('/members/2', { waitUntil: 'commit' });
+  const middle = async (selector: string) => {
+    const { x, y, width, height } = (await page.locator(`bgbui-view .big-face ${selector}`).boundingBox())!;
+    return [x + width / 2, y + height / 2];
+  };
+  const [box, icon] = [await middle('.portrait'), await middle('svg')];
+  for (const i of [0, 1]) expect(icon[i]).toBeCloseTo(box[i]!, 0);
+});
+
+test('large numbers stay inside their tile', async ({ page, server }) => {
+  const busy = { _nLikeCount: 9400, _nViewCount: 1_260_000, _nPostCount: 126, _bWasFeatured: true, _tsDateAdded: 1_700_000_000, _tsDateUpdated: 0 };
+  server.set(`Member/${FULL_MEMBER}/SubFeed`, { body: { _aMetadata: { _nRecordCount: 4, _bIsComplete: true }, _aRecords: [1, 2, 4, 6].map((id) => record('Mod', id, busy)) } });
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/members/${FULL_MEMBER}`, { waitUntil: 'commit' });
+    const nums = page.locator('bgbui-view .main-parts .nums');
+    await expect(nums).toHaveCount(4);
+    await expect(nums.first()).toContainText('1.3M');
+    expect(await nums.evaluateAll((all) => all.map((e) => e.scrollWidth - e.clientWidth)), `${width}`).toEqual([0, 0, 0, 0]);
+  }
+});
