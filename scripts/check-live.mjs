@@ -1,12 +1,12 @@
 // Checks that the live site still has what the extension relies on. It only reads, and prints no personal data.
 // node scripts/check-live.mjs            as a guest
-// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, or `lists` for only the rest)
+// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, `cache`, or `lists` for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
 import { liveBrowser, SITE } from './live-browser.mjs';
 import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
 const withAccount = process.argv.includes('--account');
-const only = ['posts', 'members', 'lists'].find((part) => process.argv.includes(part));
+const only = ['posts', 'members', 'cache', 'lists'].find((part) => process.argv.includes(part));
 
 let failed = 0;
 function check(name, passed, detail = '') {
@@ -18,6 +18,17 @@ const { context, newPage } = await liveBrowser(withAccount);
 const page = await newPage();
 
 const writes = [];
+/** What our pages asked, without files and pictures. */
+const asked = [];
+/** Those without an answer so far. */
+const waiting = new Set();
+for (const end of ['requestfinished', 'requestfailed']) context.on(end, (request) => waiting.delete(request));
+context.on('request', (request) => {
+  const { origin, pathname, search } = new URL(request.url());
+  if (origin !== SITE || !(pathname.startsWith('/apiv13/') || (pathname.startsWith('/members/') && request.resourceType() === 'fetch'))) return;
+  asked.push(pathname + search);
+  waiting.add(request);
+});
 context.on('request', (request) => {
   const { hostname, pathname } = new URL(request.url());
   const isRead = ['GET', 'HEAD', 'OPTIONS'].includes(request.method());
@@ -47,6 +58,7 @@ try {
     if (!only || only === 'lists') await checkGuest();
     if (!only || only === 'posts') await checkPosts();
     if (!only || only === 'members') await checkMembers();
+    if (!only || only === 'cache') await checkCache();
     check('nothing tried to change anything', writes.length === 0, writes.join(', '));
   }
 } catch (error) {
@@ -153,6 +165,45 @@ async function checkMembers() {
     ['/members/lists/likes/1751504', '.row-list li', 15],
   ]);
   for (const id of [2564179, 5127787, 1737924, 2224353, 1947708, 1717743, 4196606, 1235118, 1921954, 2090158]) await checkStyle(`/members/${id}`);
+}
+
+/** Waits until our page has its answers and asks nothing more for a moment. */
+async function quiet(pause) {
+  for (let before = -1; before !== asked.length || waiting.size; ) {
+    before = asked.length;
+    await page.waitForTimeout(pause);
+  }
+}
+
+/** Pages do not ask more than they did before they remembered anything, and nothing twice. */
+async function checkCache() {
+  for (const [path, most] of [['/', 8], ['/games/6498', 10], ['/mods/440088', 11], ['/members/1751504', 7]]) {
+    const before = asked.length;
+    await open(path);
+    await quiet(2000);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await quiet(2000);
+    const count = asked.length - before;
+    check(`${path} asks at most ${most} things`, count > 0 && count <= most, `${count}`);
+  }
+
+  const tabs = page.locator('bgbui-view .tabs > a');
+  const names = await tabs.count();
+  check('a member has tabs', names > 4, `${names}`);
+  const round = async () => {
+    const before = asked.length;
+    for (let i = 0; i < names; i++) {
+      await tabs.nth(i).click();
+      await quiet(700);
+    }
+    return asked.slice(before);
+  };
+  const first = await round();
+  check('the tabs of a member ask something', first.length > 0);
+  const again = await round();
+  // A list starts at its first page again, and asks the next ones when they come near.
+  const twice = again.filter((one) => !/_nPage=(?!1\b)/.test(one));
+  check('the same tabs again ask nothing', twice.length === 0, twice.join(', '));
 }
 
 async function checkStyle(path) {
