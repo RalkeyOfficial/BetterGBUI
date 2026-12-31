@@ -119,7 +119,7 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     posts: count(record._nPostCount),
     added: count(record._tsDateAdded),
     updated: count(record._tsDateUpdated),
-    state: text(record._sState ?? record._sDevelopmentState ?? record._sResolution),
+    state: record._bIsTrashed ? 'Trashed' : record._bIsWithheld ? 'Withheld' : text(record._sState ?? record._sDevelopmentState ?? record._sResolution),
     progress: record._iCompletionPercentage == null ? null : count(record._iCompletionPercentage),
     bounty: count(record._nBounty),
     items: record._nItemCount == null ? null : count(record._nItemCount),
