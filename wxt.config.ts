@@ -35,10 +35,13 @@ export default defineConfig({
     // The styles of members are on GameBanana's file servers, which only an extension may read.
     host_permissions: [`${protocol}//*.${hostname}/*`],
     web_accessible_resources: [{ resources: ['fonts/*'], matches: [`${protocol}//${hostname}/*`] }],
-    ...(browser === 'firefox' && {
-      browser_specific_settings: {
-        gecko: { id: 'bettergbui@bettergbui.local', data_collection_permissions: { required: ['none'] } },
-      },
-    }),
+    // `AbortSignal.any` needs these versions. Without it, no request works.
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: { id: 'bettergbui@bettergbui.local', strict_min_version: '124.0', data_collection_permissions: { required: ['none'] } },
+          },
+        }
+      : { minimum_chrome_version: '116' }),
   }),
 });
