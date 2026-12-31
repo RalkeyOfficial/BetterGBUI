@@ -44,7 +44,7 @@ test('our sections come after the bar for the keyboard', async ({ page }) => {
 });
 
 test('other account pages only get a way back', async ({ page }) => {
-  await page.goto('/members/lists/likes/1000001');
+  await page.goto('/members/stats/overview/1000001');
   await expect(back(page, 'My activity')).toHaveAttribute('href', `${SITE}/?bgbui=activity`);
   await expect(sections(page)).toHaveCount(0);
 });
@@ -58,7 +58,7 @@ test('NavOptions explains what it still changes', async ({ page }) => {
   await expect(note).toHaveCount(0);
 });
 
-for (const path of ['/members/1000001', '/members/1000002', '/members/lists/likes/1000002', '/members/reminders/1000001', '/members/submissions/posts/1000001', '/apps/123']) {
+for (const path of ['/members/logs/pointslog/1000002', '/members/reminders/1000001', '/members/submissions/posts/1000001', '/apps/123']) {
   test(`${path} gets nothing extra`, async ({ page }) => {
     await page.goto(path);
     await expect(bar(page).getByRole('button', { name: 'My games' })).toBeVisible();
@@ -101,9 +101,9 @@ test('a form carries our name for it and the one of GameBanana', async ({ page }
   const name = (await side(page).getByRole('heading', { name: 'Name, email and avatar' }).boundingBox())!;
   expect(name.x).toBe(under.x);
   expect(name.y - under.y - under.height).toBeLessThan(12);
-  await page.goto('/members/lists/likes/1000001');
-  await expect(side(page).getByRole('heading', { name: 'Liked' })).toBeVisible();
-  await expect(side(page).getByText('Submissions you liked')).toBeVisible();
+  await page.goto('/members/stats/overview/1000001');
+  await expect(side(page).getByRole('heading', { name: 'Account stats' })).toBeVisible();
+  await expect(side(page).getByText(/^All your numbers in one place/)).toBeVisible();
 });
 
 test('another setting can be found from a form', async ({ page }) => {
@@ -129,7 +129,7 @@ test('a form still works when the list of settings does not load', async ({ page
   await expect(side(page).getByText('The settings could not be loaded.')).toBeVisible();
 });
 
-for (const path of ['mods', 'collections', 'contributions', 'bitpit', 'stamps', 'sublog']) {
+for (const path of ['collections', 'contributions', 'bitpit', 'stamps']) {
   test(`${path} leads back to My uploads`, async ({ page }) => {
     await page.goto(`/members/submissions/${path}/1000001`);
     await expect(back(page, 'My uploads')).toHaveAttribute('href', `${SITE}/?bgbui=uploads`);

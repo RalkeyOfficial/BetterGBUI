@@ -19,6 +19,19 @@ const POST_TABS = {
   thankers: 'thankers',
 } as const;
 
+/** Tabs of a member with GameBanana's address for them, and for a tab with several lists the names of those. */
+const MEMBER_TABS = {
+  submissions: { path: 'submissions' },
+  featured: { path: 'featured' },
+  discussions: { path: 'discussions' },
+  network: { path: 'network', parts: ['buddies', 'subscribers', 'subscriptions', 'studios', 'clubs'] },
+  medals: { path: 'stats', parts: ['medals', 'medalprogress'] },
+  lists: { path: 'lists', parts: ['likes', 'thankedsubs', 'votedpolls', 'ratedideas', 'contributedbounties', 'awardedbounties', 'participatedcontests', 'solvedquestions'] },
+} as const satisfies Record<string, { path: string; parts?: readonly string[] }>;
+/** All submissions together, as GameBanana calls them. */
+const ALL = 'sublog';
+
+export type MemberTab = 'overview' | keyof typeof MEMBER_TABS;
 export type PostTab = 'overview' | keyof typeof POST_TABS;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 export type PlaceName = (typeof PLACE_NAMES)[number];
@@ -33,7 +46,9 @@ export type View =
   /** The tab is a section's model name, `spotlight` or `replies`. */
   | { name: 'community'; tab: string }
   /** `files` is Overview, scrolled to the files. */
-  | { name: 'post'; model: string; id: number; tab: PostTab };
+  | { name: 'post'; model: string; id: number; tab: PostTab }
+  /** The part is a section's model name in submissions, the name of a list in tabs with several, and else empty. */
+  | { name: 'member'; id: number; tab: MemberTab; part: string };
 export type Mode = { kind: 'replaced'; view: View } | { kind: 'framed' } | { kind: 'original'; failed: boolean };
 
 const ORIGINAL = 'bgbui:original';
@@ -66,6 +81,13 @@ function pathOf(view: View): string {
       const { slug } = sectionOf(view.model);
       return view.tab === 'overview' ? `/${slug}/${view.id}` : `/${slug}/${POST_TABS[view.tab]}/${view.id}`;
     }
+    case 'member': {
+      const { id, tab, part } = view;
+      if (tab === 'overview') return `/members/${id}`;
+      const { path } = MEMBER_TABS[tab];
+      if (tab === 'submissions') return `/members/${path}/${part ? sectionOf(part).slug : ALL}/${id}`;
+      return `/members/${path}/${part && `${part}/`}${id}`;
+    }
     case 'settings':
       return `/?bgbui=settings/${view.section}`;
     default:
@@ -84,6 +106,26 @@ function parseOwn(value: string): View | null {
   return name ? { name } : null;
 }
 
+/** What comes after `/members/`. */
+function parseMember(parts: string[]): View | null {
+  const id = Number(/^\d+$/.exec(parts.at(-1) ?? '')?.[0] ?? 0);
+  const [first, second] = parts;
+  if (!id) return null;
+  if (parts.length === 1) return { name: 'member', id, tab: 'overview', part: '' };
+  const found = Object.entries(MEMBER_TABS).find(([, { path }]) => path === first);
+  if (!found) return null;
+  const tab = found[0] as keyof typeof MEMBER_TABS;
+  const names: readonly string[] | undefined = 'parts' in found[1] ? found[1].parts : undefined;
+  if (tab === 'submissions') {
+    if (parts.length !== 3) return null;
+    if (second === ALL) return { name: 'member', id, tab, part: '' };
+    const section = bySlug(second!);
+    return section && !section.own ? { name: 'member', id, tab, part: section.model } : null;
+  }
+  if (parts.length === 2) return names ? null : { name: 'member', id, tab, part: '' };
+  return names?.includes(second!) ? { name: 'member', id, tab, part: second! } : null;
+}
+
 export function parseView(url: URL): View | null {
   if (url.origin !== ORIGIN) return null;
   if (url.pathname === '/') {
@@ -96,10 +138,10 @@ export function parseView(url: URL): View | null {
   const parts = url.pathname.split('/').slice(1);
   if (parts.at(-1) === '') parts.pop();
   const [first = '', second, third, ...more] = parts;
-  if (more.length) return null;
+  if (more.length && first !== 'members') return null;
   const id = /^\d+$/.test(third ?? '') ? Number(third) : null;
 
-  if (first === 'members') return second === 'settings' && id !== null ? { name: 'settings', section: 'account' } : null;
+  if (first === 'members') return second === 'settings' && id !== null ? { name: 'settings', section: 'account' } : parseMember(parts.slice(1));
   if (first === 'games') {
     if (second === undefined) return { name: 'games' };
     if (third === undefined) return /^\d+$/.test(second) ? { name: 'game', id: Number(second), tab: 'Mod' } : null;

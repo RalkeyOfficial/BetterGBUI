@@ -34,6 +34,7 @@ export function titleOf(view: View): string {
     case 'game':
     case 'category':
     case 'post':
+    case 'member':
       return SITE;
     case 'community':
       if (view.tab === 'spotlight') return `Community - ${SITE}`;
