@@ -18,6 +18,7 @@ const props = defineProps<{
   stories?: boolean;
   withGame?: boolean;
   added?: boolean;
+  awards?: boolean;
   /** How many there are, when the list itself does not know. */
   total?: number;
 }>();
@@ -45,7 +46,7 @@ const what = computed(() => (props.model && !['Game', 'Member'].includes(props.m
     <ul v-else-if="look === 'banners'" class="banners"><EntryBanner v-for="entry in items" :key="entry.key" :entry="entry" /></ul>
     <ul v-else-if="look === 'stories'" class="stories"><EntryStory v-for="entry in items" :key="entry.key" :entry="entry" long /></ul>
     <ul v-else-if="look === 'lines'" class="lines"><EntryLine v-for="entry in items" :key="entry.key" :entry="entry" :with-game="withGame" :added="added" /></ul>
-    <div v-else class="tiles"><EntryTile v-for="entry in items" :key="entry.key" :entry="entry" :model="model" :with-game="withGame" :added="added" /></div>
+    <div v-else class="tiles"><EntryTile v-for="entry in items" :key="entry.key" :entry="entry" :model="model" :with-game="withGame" :added="added" :awards="awards" /></div>
     <MoreBelow :list="list" :what="what" :total="total" />
   </div>
 </template>

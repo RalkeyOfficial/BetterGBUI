@@ -73,3 +73,9 @@ test('nothing hostile gets through the filter for posts', () => {
   expect(html).not.toMatch(/javascript|onerror|onclick|onload|<form|<input|<iframe|<svg|position/i);
   expect(html).toContain('text');
 });
+
+test.each(['<?= ', '<?', '?>', '<!--', '/*', "'", '"', '<h2>', '<script>', '$d["'])('a layout full of unclosed %s is read quickly', (piece) => {
+  const start = performance.now();
+  readTemplate(piece.repeat(20_000));
+  expect(performance.now() - start).toBeLessThan(1500);
+});

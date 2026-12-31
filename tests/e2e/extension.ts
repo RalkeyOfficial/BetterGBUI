@@ -62,3 +62,19 @@ export const fixture = (path: string): any =>
   JSON.parse(readFileSync(join(import.meta.dirname, `../fixtures/api/${path}.json`), 'utf8'));
 
 export const asGuest = (server: FakeSite): void => server.set('Member/UiConfig', { body: fixture('Member/UiConfig.guest') });
+
+/** Texts with less than 4.5 to 1 between them and what is behind them. */
+export function faint(root: Element): string[] {
+  const read = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+  const light = (color: number[]) => {
+    const [r, g, b] = color.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  return [...root.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).flatMap((e) => {
+    let behind: Element | null = e;
+    while (behind && (read(getComputedStyle(behind).backgroundColor)[3] ?? 1) < 1) behind = behind.parentElement ?? ((behind.getRootNode() as ShadowRoot).host || null);
+    const [a, b] = [read(getComputedStyle(e).color), behind ? read(getComputedStyle(behind).backgroundColor) : [26, 26, 26]].map((c) => light(c.slice(0, 3)));
+    const ratio = (Math.max(a!, b!) + 0.05) / (Math.min(a!, b!) + 0.05);
+    return ratio < 4.5 ? [`${e.textContent!.trim()}: ${ratio.toFixed(1)}`] : [];
+  });
+}

@@ -1,5 +1,5 @@
 import { textOn } from '../ui/readable';
-import { BLACK, brightness, contrast, legible, mix, over, parseColor, type Rgba, writeColor } from './color';
+import { BLACK, brightness, contrast, legible, mix, over, parseColor, type Rgba, WHITE, writeColor } from './color';
 import { bare, theirs } from './fonts';
 import type { Measured, Values } from './measure';
 import { type Paint, safeShadow, toPaint } from './paint';
@@ -25,6 +25,8 @@ export interface Dress {
 
 const TEXT = 7;
 const OTHER = 4.5;
+/** How far the colour of a button goes from that of its box. */
+const FURTHEST = 0.2;
 const WIDEST_FRAME = 5;
 const ROUNDEST = 18;
 /** How solid a box above a picture is at least. */
@@ -96,16 +98,21 @@ export function toDress(look: Measured): Dress | null {
   const name = colorOf(look.h1, 'color');
   const barColor = colorOf(look.h2);
   const bar = barColor[3] > 0.6 && contrast(barColor, ground) > 1.4 ? over(barColor, ground) : null;
-  const towards = (part: number) => writeColor(mix(ground, text, part));
+  /** A little beside the colour of the box, on the side where the text can still be read. */
+  const away = contrast(text, mix(ground, text, FURTHEST)) >= OTHER ? text : contrast(text, WHITE) > contrast(text, BLACK) ? WHITE : BLACK;
+  const towards = (part: number) => mix(ground, away, part);
+  const beside = (part: number) => writeColor(towards(part));
+  // The harder of the two to read on.
+  const under = contrast(text, towards(0.12)) < contrast(text, ground) ? towards(0.12) : ground;
   const frame = framed
     ? `${Math.min(WIDEST_FRAME, px(module, 'borderTopWidth'))}px ${only(at(module, 'borderTopStyle'), ['solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset'], 'solid')} ${writeColor(colorOf(module, 'borderTopColor'))}`
-    : `1px solid ${towards(0.16)}`;
+    : `1px solid ${writeColor(mix(ground, text, 0.16))}`;
 
   const banner = toPaint(look.head);
   return {
     vars: {
       '--text': writeColor(text),
-      '--muted': writeColor(legible(mix(text, ground, 0.32), ground, OTHER)),
+      '--muted': writeColor(legible(mix(text, ground, 0.32), under, OTHER)),
       '--bright': writeColor(text),
       '--dim': writeColor(text),
       '--accent': writeColor(accent),
@@ -113,13 +120,13 @@ export function toDress(look: Measured): Dress | null {
       '--on-accent': textOn(writeColor(accent)),
       ...Object.fromEntries(Object.entries(STATUS).map(([key, color]) => [key, writeColor(legible(parseColor(color), ground, OTHER))])),
       '--bg': writeColor(ground),
-      '--card': towards(0.06),
-      '--hover': towards(0.08),
-      '--raised': towards(0.12),
-      '--lift': towards(0.2),
-      '--over': towards(0.17),
-      '--line': towards(0.22),
-      '--sunk': towards(0.12),
+      '--card': beside(0.06),
+      '--hover': beside(0.08),
+      '--raised': beside(0.12),
+      '--lift': beside(0.2),
+      '--over': beside(0.17),
+      '--line': writeColor(mix(ground, text, 0.22)),
+      '--sunk': beside(0.12),
       '--tint': writeColor(mix(ground, accent, 0.2)),
       '--notice': writeColor(mix(ground, accent, 0.15)),
       '--notice-bad': writeColor(mix(ground, parseColor(STATUS['--danger']), 0.15)),
@@ -136,7 +143,7 @@ export function toDress(look: Measured): Dress | null {
       '--name-font': fontsOf(look.h1),
       '--name-shadow': safeShadow(at(look.h1, 'textShadow')),
     },
-    light: contrast(ground, BLACK) > contrast(ground, [255, 255, 255, 1]),
+    light: contrast(ground, BLACK) > contrast(ground, WHITE),
     ground: writeColor(ground),
     page: { ...toPaint(page), color: writeColor(behind) },
     wrap: wrap && !isOwn(wrap) ? toPaint(wrap) : { ...toPaint({}), color: writeColor([layer[0], layer[1], layer[2], wrapColor[3]]) },

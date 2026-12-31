@@ -34,13 +34,14 @@ function withoutCode(template: string): { html: string; code: string } {
   let code = '';
   // The layout is written as if it stands within code.
   let at = /^\s*\?>/.exec(template)?.[0].length ?? 0;
+  const lastClosed = template.lastIndexOf('-->');
   while (at < template.length) {
     const next = template.slice(at).search(/<\?|<!--/);
     if (next < 0) return { html: html + template.slice(at), code };
     html += template.slice(at, at + next);
     at += next;
     const isComment = template.startsWith('<!--', at);
-    const closed = isComment ? template.indexOf('-->', at + 2) : -1;
+    const closed = isComment && at + 2 <= lastClosed ? template.indexOf('-->', at + 2) : -1;
     // A comment that never ends would take the rest of the page along.
     const end = !isComment ? endOfCode(template, at + 2) : closed < 0 ? at + 4 : closed + 3;
     if (!isComment) code += template.slice(at, end);

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { record } from '../fixtures/lists.ts';
 import { bareMember, fullMember } from '../fixtures/members.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
@@ -156,4 +157,25 @@ test('the bar leads to your profile, the games you follow and your buddy request
   await bar.getByRole('link', { name: 'Your profile' }).click();
   await expect(page).toHaveURL(`${SITE}/members/${ME}`);
   await expect(view(page).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('what can be added stands above the other parts beside the text', async ({ page, server }) => {
+  server.set(`Member/${ME}/ProfilePage`, { body: fullMember(ME, { _bAccessorIsSubmitter: true, _aContactInfo: [] }) });
+  await open(page);
+  await expect(view(page).locator('.side-parts h2').first()).toHaveText('Add to your profile');
+});
+
+test('a post that is only in the full list shows on the overview too', async ({ page, server }) => {
+  nobody(server);
+  server.set(`Member/${ME}/Submissions/Sublog`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [record('Mod', 1, { _bIsWithheld: true })] } });
+  await open(page);
+  await expect(view(page).getByRole('heading', { name: 'Submissions 1' })).toBeVisible();
+  await expect(view(page).getByRole('article')).toContainText('Withheld');
+  await expect(view(page).getByText('You have not posted anything yet.')).toHaveCount(0);
+});
+
+test('the box with what can be added has no line of the next part against it', async ({ page, server }) => {
+  server.set(`Member/${ME}/ProfilePage`, { body: fullMember(ME, { _bAccessorIsSubmitter: true, _aContactInfo: [] }) });
+  await open(page);
+  await expect(view(page).locator('.side-parts > .to-add + .part')).toHaveCSS('border-top-width', '0px');
 });

@@ -138,3 +138,9 @@ test.each([
 ])('the name %s is shown whole', (given, shown) => {
   expect(toEntry(record({ _sName: given }))!.name).toBe(shown);
 });
+
+test('what something was featured as, the best first', () => {
+  const featurings = [{ _sFeatureGroup: '3day', _sTitle: 'Best of the Banana' }, { _sFeatureGroup: 'yesterday', _sTitle: 'Best of Yesterday' }, { _sTitle: '' }];
+  expect(toEntry(record({ _aFeaturings: featurings }))!.awards).toEqual(['Best of the Banana', 'Best of Yesterday']);
+  expect(toEntry(record())!.awards).toEqual([]);
+});

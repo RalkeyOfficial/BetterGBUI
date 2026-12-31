@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { bareMember, fullMember } from '../fixtures/members.ts';
+import { commentOf } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { asGuest, expect, fixture, SITE, test } from './extension';
+import { asGuest, expect, faint, fixture, SITE, test } from './extension';
 
 const FONT = readFileSync(join(import.meta.dirname, '../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'));
 const FILES = 'http://files.localhost:47200';
@@ -239,4 +241,93 @@ test('guests see the style too', async ({ page, server }) => {
   dress(server, 2, RED);
   await open(page);
   await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+});
+
+const barred = 'h1 { color: white } h2 { background: rgb(0, 0, 128); color: white } #CoreStatsModule .Content { background: rgb(192, 192, 192) } p { color: black } #SubFeedModule .Content a { color: rgb(0, 0, 200) }';
+const light = 'h1, h2 { color: black } #CoreStatsModule .Content { background: white } p { color: rgb(30, 30, 30) } #SubFeedModule .Content a { color: rgb(0, 90, 200) }';
+const grey = '#CoreStatsModule .Content { background: rgb(110, 110, 110) } p, h1, h2 { color: white } #SubFeedModule .Content a { color: yellow }';
+
+for (const [kind, css] of Object.entries({ barred, light, grey })) {
+  test(`every text can be read on a ${kind} style, also when it is pointed at`, async ({ page, server }) => {
+    const stamps = [{ _sIconClasses: 'Agree', _sTitle: 'Agree', _nCount: 2, _sCategory: 'positive' }, { _sIconClasses: 'Disagree', _sTitle: 'Disagree', _nCount: 1, _sCategory: 'negative' }];
+    server.set('Member/2/ProfilePage', { body: fullMember(2) });
+    server.set('Member/2/Config', { body: { _aAccess: { Post_Add: true } } });
+    server.set('Member/2/Posts', { body: { _aMetadata: { _nRecordCount: 2, _bIsComplete: true }, _aRecords: [commentOf(1, { _aStamps: stamps }), commentOf(2)] } });
+    dress(server, 2, css);
+    await open(page);
+    await expect(root(page)).toHaveClass(/dressed/);
+    const comments = page.locator('bgbui-view').getByRole('region', { name: 'Comments' });
+    await comments.scrollIntoViewIfNeeded();
+    await expect(comments.locator('.stamps .positive')).toBeVisible();
+    const all = () => page.locator('bgbui-view .member').evaluate(faint);
+    expect(await all()).toEqual([]);
+    for (const button of [comments.getByRole('button', { name: 'Add comment' }), comments.getByRole('button', { name: 'Newest' }), comments.locator('.stamps').first()]) {
+      await button.hover();
+      await page.waitForTimeout(200);
+      expect(await all()).toEqual([]);
+    }
+  });
+}
+
+test('a colour that changes slowly is read as it ends up', async ({ page, server }) => {
+  server.set('/css/Profile.css', { body: 'a { color: rgb(255, 224, 51) } p { color: white }' });
+  dress(server, 2, '* { transition: all 3s !important } #CoreStatsModule .Content { background: rgb(0, 0, 60) } a { color: rgb(120, 230, 90) } h1 { color: rgb(255, 120, 120) }');
+  await open(page);
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+  await expect(page.locator('bgbui-view .figures a b').first()).toHaveCSS('color', 'rgb(120, 230, 90)');
+});
+
+test('a style of which an import never answers is not taken for one that changes nothing', async ({ page, server }) => {
+  server.set('/slow.css', { body: '', delayMs: 20_000 });
+  dress(server, 2, `@import url(slow.css); ${RED}`);
+  await open(page);
+  await expect(looks(page)).toContainText('could not be copied', { timeout: 9000 });
+  server.set('/slow.css', { body: '' });
+  await looks(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+});
+
+test("trying again also asks for GameBanana's own page again", async ({ page, server }) => {
+  server.set('/members/20', { status: 500, body: '' });
+  dress(server, 20, RED);
+  await open(page, '/members/20');
+  await expect(looks(page)).toContainText('could not be copied');
+  server.reset();
+  dress(server, 20, RED);
+  await looks(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+  await expect(page.locator('bgbui-view').getByRole('navigation', { name: 'Section' }).getByRole('link', { name: /^Mods/ })).toBeVisible();
+});
+
+test('when we cannot find out whether there is a style, it says so and can be asked again', async ({ page, server }) => {
+  server.set('Member/UiConfig', (query) => (query.get('_sUrl') === '/members/2' ? { status: 500, body: {} } : undefined));
+  await open(page);
+  await expect(looks(page)).toContainText('Could not find out whether Maker 2 has a style.');
+  dress(server, 2, RED);
+  await looks(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+  server.set('Member/UiConfig', (query) => (query.get('_sUrl') === '/members/3' ? { status: 500, body: {} } : undefined));
+  await open(page, '/members/3');
+  await expect(looks(page)).toContainText('Could not find out');
+  server.reset();
+  await looks(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(looks(page)).toHaveCount(0);
+});
+
+test('a long name does not make the page scroll sideways', async ({ page, server }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  server.set('Member/2/ProfilePage', { body: bareMember(2, { _sName: 'W'.repeat(60) }) });
+  dress(server, 2, RED);
+  await open(page);
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test('a style that gets stuck is asked for once more by itself', async ({ page, server }) => {
+  dress(server, 2, RED, { delayMs: 20_000 });
+  await open(page);
+  await expect.poll(() => server.count('cache1.localhost/style-2.css')).toBe(1);
+  dress(server, 2, RED);
+  await expect(heading(page)).toHaveCSS('color', THEIR_RED, { timeout: 5000 });
+  expect(server.count('cache1.localhost/style-2.css')).toBeLessThanOrEqual(3);
 });

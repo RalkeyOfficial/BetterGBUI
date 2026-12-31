@@ -3,7 +3,7 @@ import { record } from '../fixtures/lists.ts';
 import { bareMember, FULL_MEMBER, fullMember } from '../fixtures/members.ts';
 import { FULL, ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { asGuest, expect, fixture, SITE, test } from './extension';
+import { asGuest, expect, faint, fixture, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const heading = (page: Page) => view(page).getByRole('heading', { level: 1 });
@@ -13,22 +13,6 @@ const tabs = (page: Page) => view(page).getByRole('navigation', { name: /^(This 
 const open = (page: Page, path = `/members/${FULL_MEMBER}`) => page.goto(path, { waitUntil: 'commit' });
 const give = (server: FakeSite, id: number, more: object) => server.set(`Member/${id}/ProfilePage`, { body: bareMember(id, more) });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-/** Texts with less than 4.5 to 1 between them and what is behind them. */
-function faint(root: Element): string[] {
-  const read = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
-  const light = (color: number[]) => {
-    const [r, g, b] = color.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-  };
-  return [...root.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).flatMap((e) => {
-    let behind: Element | null = e;
-    while (behind && (read(getComputedStyle(behind).backgroundColor)[3] ?? 1) < 1) behind = behind.parentElement ?? ((behind.getRootNode() as ShadowRoot).host || null);
-    const [a, b] = [read(getComputedStyle(e).color), behind ? read(getComputedStyle(behind).backgroundColor) : [26, 26, 26]].map((c) => light(c.slice(0, 3)));
-    const ratio = (Math.max(a!, b!) + 0.05) / (Math.min(a!, b!) + 0.05);
-    return ratio < 4.5 ? [`${e.textContent!.trim()}: ${ratio.toFixed(1)}`] : [];
-  });
-}
 
 test('a profile has the name of its member', async ({ page }) => {
   await open(page, '/members/2');
@@ -331,4 +315,30 @@ test('large numbers stay inside their tile', async ({ page, server }) => {
     await expect(nums.first()).toContainText('1.3M');
     expect(await nums.evaluateAll((all) => all.map((e) => e.scrollWidth - e.clientWidth)), `${width}`).toEqual([0, 0, 0, 0]);
   }
+});
+
+test('names of duties and lines of a log look like that', async ({ page }) => {
+  await open(page);
+  const duty = view(page).locator('.duty-name').first();
+  await expect(duty).toHaveCSS('font-size', '14px');
+  await expect(duty).toHaveCSS('margin-top', '0px');
+  const award = part(page, 'Awards').locator('li').first();
+  await expect(award).toHaveCSS('padding-top', '0px');
+  await expect(award).toHaveCSS('border-top-width', '0px');
+  const [list, text] = [await part(page, 'Awards').locator('.log').boundingBox(), await award.locator('span').first().boundingBox()];
+  expect(text!.x).toBe(list!.x);
+});
+
+test('a value starts next to the first line of its name', async ({ page, server }) => {
+  give(server, 2, { _aProfileModules: ['Bio'], _aBio: [{ _sTitle: 'A name that needs more than one line', _sValue: 'Yes' }] });
+  await open(page, '/members/2');
+  const [name, value] = [await view(page).locator('.fact-list dt').boundingBox(), await view(page).locator('.fact-list dd').boundingBox()];
+  expect(name!.height).toBeGreaterThan(30);
+  const line = await view(page).locator('.fact-list dd').evaluate((e) => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return range.getBoundingClientRect().top;
+  });
+  expect(line - name!.y).toBeLessThan(6);
+  expect(value!.y).toBe(name!.y);
 });

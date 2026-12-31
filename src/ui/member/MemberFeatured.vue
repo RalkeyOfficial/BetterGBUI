@@ -11,6 +11,6 @@ const list = useList(() => '', () => unsigned(featuredList({ member: profile.id 
 <template>
   <section class="part">
     <h2 class="sr">Featured</h2>
-    <EntryList :list="list" with-game added><p class="nothing">Nothing of {{ profile.own ? 'yours' : profile.name }} has been featured yet.</p></EntryList>
+    <EntryList :list="list" with-game added awards><p class="nothing">Nothing of {{ profile.own ? 'yours' : profile.name }} has been featured yet.</p></EntryList>
   </section>
 </template>

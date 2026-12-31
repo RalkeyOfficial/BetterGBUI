@@ -96,3 +96,11 @@ test('what is behind a see-through box counts for its text', () => {
 test("GameBanana's own font is not one of theirs", () => {
   expect(toDress(like('plain colours'))!.vars['--name-font']).toBe('Geist, system-ui, sans-serif');
 });
+
+test('text and quiet text can be read on buttons and labels too, on a box of any grey', () => {
+  for (let grey = 0; grey <= 255; grey += 5) {
+    const { vars, ground } = toDress(own({ module: { backgroundColor: `rgb(${grey}, ${grey}, ${grey})` } }))!;
+    for (const under of ['--raised', '--hover', '--over', '--sunk']) expect(on(vars['--text']!, vars[under]!), `${grey} ${under}`).toBeGreaterThanOrEqual(4.5);
+    for (const under of [ground, vars['--raised']!]) expect(on(vars['--muted']!, under), `${grey} muted`).toBeGreaterThanOrEqual(4.5);
+  }
+});

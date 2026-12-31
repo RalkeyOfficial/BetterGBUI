@@ -96,8 +96,7 @@ test('a member who was never featured', async ({ page, server }) => {
 
 test('the latest comments on what a member posted, for one section too', async ({ page, server }) => {
   await open(page, 'discussions/20');
-  await expect(view(page).locator('.story').first().getByRole('link')).toHaveAttribute('href', /\/\w+\/\d+$/);
-  await expect(view(page).locator('.story').first()).toHaveCSS('text-align', 'start');
+  await expect(view(page).locator('.talks > li').first()).toBeVisible();
   expect(asked(server, 'Util/Generic/Discussions')[0]).toMatchObject({ _nPage: '1', _idMemberRow: '20' });
   const chips = view(page).getByRole('navigation', { name: 'Section' });
   await expect(chips.getByRole('link')).toHaveText(['All', 'Mods', 'Questions', 'Sounds']);
@@ -120,4 +119,39 @@ test('a list that does not load can be tried again', async ({ page, server }) =>
   forty(server);
   await view(page).getByRole('button', { name: 'Try again' }).click();
   await expect(tiles(page).first()).toBeVisible();
+});
+
+test('the latest comments say who said what, and lead to both', async ({ page, server }) => {
+  const by = { _idRow: 5, _sName: 'Fan', _sProfileUrl: `${SITE}/members/5`, _sAvatarUrl: `${SITE}/pictures/fan.png` };
+  const said = (id: number, post: object) => ({ _aSubmission: record('Mod', id, post), _aPost: { _idRow: 900 + id, _tsDateAdded: 1_790_000_000, _sText: `<p>It is <b>great</b> ${id}</p><img src="${SITE}/pictures/in-${id}.png">`, _aPoster: by } });
+  server.set('Util/Generic/Discussions', { body: { _aMetadata: { _nRecordCount: 2, _bIsComplete: true }, _aRecords: [said(1, { _sName: 'Red hat' }), said(2, { _sName: 'Bare hat', _sInitialVisibility: 'warn' })] } });
+  await open(page, 'discussions/20');
+  const [plain, covered] = [view(page).locator('.talks > li').nth(0), view(page).locator('.talks > li').nth(1)];
+  for (const [row, id, title] of [[plain, 1, 'Red hat'], [covered, 2, 'Bare hat']] as const) {
+    await expect(row.getByRole('link', { name: 'Fan', exact: true })).toHaveAttribute('href', `${SITE}/members/5`);
+    await expect(row.getByRole('link', { name: title })).toHaveAttribute('href', `${SITE}/posts/${900 + id}`);
+    await expect(row).toContainText(`It is great ${id}`);
+  }
+  await expect(plain.locator('b', { hasText: 'great' })).toBeVisible();
+  await expect(plain.locator('.prose img')).toHaveCount(1);
+  // The pictures of what is sensitive are not even asked for.
+  await expect(covered.locator('img[src*="in-2"]')).toHaveCount(0);
+});
+
+test('featured ones say as what', async ({ page, server }) => {
+  const as = (...names: string[]) => ({ _bWasFeatured: true, _aFeaturings: names.map((_sTitle) => ({ _sTitle })) });
+  server.set('Util/List/Featured', { body: { _aMetadata: { _nRecordCount: 3, _bIsComplete: true }, _aRecords: [record('Mod', 1, as('Best of the Banana', "Today's Pick")), record('Mod', 2, as("Today's Pick")), record('Mod', 3, as())] } });
+  await open(page, 'featured/20');
+  await expect(tiles(page).nth(0).locator('.award')).toHaveText('Best of the Banana and 1 more');
+  await expect(tiles(page).nth(1).locator('.award')).toHaveText("Today's Pick");
+  await expect(tiles(page).nth(2).locator('.award')).toHaveCount(0);
+});
+
+test('the tab and the title have the number of the list they lead to', async ({ page, server }) => {
+  server.set(SUBLOG, { body: { _aMetadata: { _nRecordCount: 17, _bIsComplete: false }, _aRecords: [record('Mod', 1)] } });
+  await open(page, '20');
+  await expect(view(page).locator('.figures').getByRole('link', { name: /Submissions/ })).toContainText('40');
+  await expect(view(page).locator('.tabs').getByRole('link', { name: /^Submissions/ })).toHaveText('Submissions17');
+  await expect(view(page).getByRole('heading', { name: 'Submissions 17' })).toBeVisible();
+  await expect(view(page).locator('.part', { has: page.getByRole('heading', { name: 'Submissions 17' }) }).getByRole('link', { name: 'Show all' })).toBeVisible();
 });

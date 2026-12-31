@@ -59,3 +59,23 @@ test('odd values are left out and odd CSS is no problem', async () => {
   const { read } = files({ [STYLE]: `@font-face{} @font-face { src: url(a.ttf) } @import; ${face('Halo', 'url(a.ttf)', 'font-weight: calc(1); font-style: x; unicode-range: U+0-7F, U+4??')} @font-face {` });
   expect(await fontSources(STYLE, ['Halo'], read)).toEqual([{ family: 'Halo', weight: 'normal', style: 'normal', range: 'U+0-7F, U+4??', url: 'https://files.gamebanana.com/Member/uberstyles/a.ttf' }]);
 });
+
+test('an address in an import can have a ; in it, as those of Google Fonts have', async () => {
+  const google = 'https://fonts.example/css2?family=Roboto:wght@400;700&family=Press+Start+2P';
+  for (const written of [`@import url("${google}");`, `@import url('${google}');`, `@import "${google}";`]) {
+    const { read } = files({ [STYLE]: written, [google]: face('"Press Start 2P"', 'url(https://fonts.example/p.woff2)') });
+    expect((await fontSources(STYLE, ['Press Start 2P'], read)).map((f) => f.url), written).toEqual(['https://fonts.example/p.woff2']);
+  }
+});
+
+test('an older way of writing a font, with a source for old browsers first', async () => {
+  const { read } = files({ [STYLE]: `@font-face { font-family: 'Halo'; src: url('halo.eot'); src: url('halo.eot?#iefix') format('embedded-opentype'), url('halo.woff2') format('woff2'), url('halo.svg#halo') format('svg'); }` });
+  expect((await fontSources(STYLE, ['Halo'], read)).map((f) => f.url)).toEqual(['https://files.gamebanana.com/Member/uberstyles/halo.woff2']);
+});
+
+test.each(['/* ', '@font-face{', '@font-face{ src: url(', '@font-face{ src: url("', '@import ', '@import url(', '@import "', '{', "url('"])('a file full of unclosed %s is read quickly', async (piece) => {
+  const { read } = files({ [STYLE]: piece.repeat(1_000_000 / piece.length) });
+  const start = performance.now();
+  await fontSources(STYLE, ['Halo'], read);
+  expect(performance.now() - start).toBeLessThan(500);
+});

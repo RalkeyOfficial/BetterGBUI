@@ -12,10 +12,12 @@ export interface FontSource {
 
 const MOST_FILES = 10;
 const DEEPEST = 2;
-const IMPORT = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/gi;
-const FACE = /@font-face\s*{([^}]*)}/gi;
-/** Of an address in a `src`, the one in quotes may have spaces. */
-const SOURCE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]*))\s*\)/gi;
+// Members write these files themselves, so what they leave open may not make a pattern look for its end again and again.
+const COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
+const IMPORT = /@import\s+(?:url\(\s*([^\s()"']+)|(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'))/gi;
+const FACE = /@font-face\s*{([^{}]*)}/gi;
+const SOURCE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s()"']*))\s*\)/gi;
+const addressIn = (match: RegExpMatchArray): string => match[1] ?? match[2] ?? match[3] ?? '';
 
 const valueOf = (rules: string, name: string): string => new RegExp(`(?:^|[;\\s])${name}\\s*:\\s*([^;]+)`, 'i').exec(rules)?.[1]?.trim() ?? '';
 const only = (value: string, pattern: RegExp, otherwise: string): string => (pattern.test(value) ? value : otherwise);
@@ -23,9 +25,9 @@ export const bare = (family: string): string => family.trim().replace(/^["']|["'
 
 function toSource(rules: string, base: string): FontSource | null {
   const family = bare(valueOf(rules, 'font-family'));
-  const url = [...valueOf(rules, 'src').matchAll(SOURCE)]
-    .map((m) => m[1] ?? m[2] ?? m[3] ?? '')
-    .filter((address) => !/\.eot\b|^data:/i.test(address))
+  const url = [...rules.matchAll(SOURCE)]
+    .map(addressIn)
+    .filter((address) => !/\.(eot|svg)\b|^data:/i.test(address))
     .map((address) => safeAddress(address, base))
     .find(Boolean);
   if (!family || !url) return null;
@@ -50,8 +52,8 @@ export async function fontSources(style: string, families: string[], read = read
     next = [];
     const texts = await Promise.all(now.map(read));
     texts.forEach((text, i) => {
-      const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
-      next.push(...[...css.matchAll(IMPORT)].map((m) => safeAddress(m[1]!, now[i])).filter(Boolean));
+      const css = text.replace(COMMENT, '');
+      next.push(...[...css.matchAll(IMPORT)].map((m) => safeAddress(addressIn(m), now[i])).filter(Boolean));
       found.push(...[...css.matchAll(FACE)].map((m) => toSource(m[1]!, now[i]!)).filter((f) => f !== null));
     });
   }

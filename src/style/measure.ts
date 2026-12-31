@@ -26,24 +26,39 @@ const AROUND = ['#BodyWrapper', '#MainContent', '#MainContentWrapper', '#Content
 export type Measured = Record<keyof typeof PLACES, Values> & { wrap: Values[] };
 
 const LONGEST = 7000;
+/** After this long without an answer a style is asked for once more. */
+const STUCK = 2500;
 
 function valuesOf(page: Document, selector: string): Values {
   const style = page.defaultView!.getComputedStyle(page.querySelector(selector)!);
   return Object.fromEntries(PROPS.map((name) => [name, style[name as keyof CSSStyleDeclaration] as string]));
 }
 
-/** Adds the member's style last. Tells whether there was one, also when something it imports is missing. */
+/**
+ * Adds the member's style last. Tells whether there was one, also when something it imports is missing.
+ * While an import is on its way browsers apply nothing of it, so then there is nothing to read.
+ */
 async function addStyle(page: Document, href: string, limit: Promise<void>): Promise<boolean> {
-  const link = page.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  const outcome = new Promise<string>((resolve) => {
-    link.onload = () => resolve('loaded');
-    link.onerror = () => resolve('failed');
-  });
-  page.head.append(link);
-  const end = await Promise.race([outcome, limit]);
-  return end === 'failed' ? (await readCss(href)) !== '' : link.sheet !== null;
+  const ask = (address: string) =>
+    new Promise<'loaded' | 'failed'>((resolve) => {
+      const link = page.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = address;
+      link.onload = () => resolve('loaded');
+      link.onerror = () => resolve('failed');
+      page.head.append(link);
+    });
+  // What is not drawn has no colours to change slowly from, so everything is read as it ends up.
+  page.documentElement.style.setProperty('display', 'none', 'important');
+  // Chromium sometimes never finishes a style with imports, also when asked again, unless the address differs.
+  const again = new URL(href);
+  again.searchParams.set('again', '1');
+  let timer: ReturnType<typeof setTimeout>;
+  const second = new Promise<'loaded' | 'failed'>((resolve) => (timer = setTimeout(() => ask(again.href).then(resolve), STUCK)));
+  const end = await Promise.race([ask(href), second, limit]);
+  clearTimeout(timer!);
+  page.documentElement.style.removeProperty('display');
+  return end === 'loaded' || (end === 'failed' && (await readCss(href)) !== '');
 }
 
 /** Lets the browser apply a member's style to an empty copy of GameBanana's page, and reads the result. Null when the style did not arrive. */

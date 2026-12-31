@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
+import type { Reply } from '../../api/entries';
 import { replyList } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
 import { ago } from '../format';
@@ -17,6 +18,7 @@ const props = defineProps<{
   member?: number;
 }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
+defineSlots<{ /** Another way to show one. */ default?: (of: { reply: Reply }) => unknown }>();
 
 const KEY = '_sModelName';
 const address = useAddress();
@@ -50,6 +52,9 @@ watch(list.state, (state) => {
 <template>
   <SectionChips :chips="chips" :current="model" />
   <p v-if="!list.items.value.length && list.state.value === 'done'" class="nothing">Nobody has replied to anything here yet.</p>
+  <ul v-else-if="$slots.default" class="talks" :class="{ stale: list.stale.value }">
+    <li v-for="reply in list.items.value" :key="reply.key"><slot :reply="reply" /></li>
+  </ul>
   <ul v-else class="stories" :class="{ stale: list.stale.value }">
     <li v-for="reply in list.items.value" :key="reply.key" class="story said">
       <img v-if="reply.avatar" class="face" :src="reply.avatar" alt="" loading="lazy" />

@@ -2,6 +2,7 @@ import { plainName, plainText } from '../nav/html';
 import { sectionOf } from '../nav/sections';
 import { ORIGIN } from '../origin';
 import { type Look, toLook } from './look';
+import { type Member, toMember } from './people';
 
 export interface EntryGame {
   id: number;
@@ -45,6 +46,8 @@ export interface Entry {
   bounty: number;
   items: number | null;
   featured: boolean;
+  /** What it was featured as, the best first. Only the list of featured ones says so. */
+  awards: string[];
   period: string;
   about: string;
 }
@@ -56,6 +59,9 @@ export interface Reply {
   avatar: string;
   at: number;
   said: string;
+  by: Member | null;
+  /** All of it, as it was written, so only for `postHtml`. */
+  html: string;
 }
 
 export const text = (value: unknown): string => {
@@ -124,6 +130,7 @@ export function toEntry(record: any, model: string = record?._sModelName): Entry
     bounty: count(record._nBounty),
     items: record._nItemCount == null ? null : count(record._nItemCount),
     featured: record._bWasFeatured === true,
+    awards: Object.values<any>(record._aFeaturings ?? {}).map((one) => text(one?._sTitle)).filter(Boolean),
     period: record._sPeriod ?? '',
     about: text(record._sDescription),
   };
@@ -140,6 +147,8 @@ export function toReply(record: any): Reply | null {
     avatar: picture(post._aPoster?._sAvatarUrl),
     at: count(post._tsDateAdded),
     said: text(String(post._sText ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')),
+    by: toMember(post._aPoster),
+    html: String(post._sText ?? ''),
   };
 }
 

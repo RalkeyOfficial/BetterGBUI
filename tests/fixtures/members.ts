@@ -93,5 +93,6 @@ export function answerMember(path: string, _query: URLSearchParams, method: stri
     if (Number(id) === ME) return fullMember(ME, { _sName: 'Sam', _bAccessorIsSubmitter: true });
     return bareMember(Number(id));
   }
+  if (part === 'Submissions/Sublog' && Number(id) === FULL_MEMBER) return { _aMetadata: { _nRecordCount: 40, _bIsComplete: true }, _aRecords: [] };
   return undefined;
 }

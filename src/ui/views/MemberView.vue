@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
-import type { SectionCount } from '../../api/lists';
-import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type Numbers, type Profile } from '../../api/profile';
+import type { Entry } from '../../api/entries';
+import { type Page, type SectionCount, unsigned } from '../../api/lists';
+import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type MemberPage as PageOfMember, type Numbers, type Profile } from '../../api/profile';
+import { sublog } from '../../api/profileLists';
 import type { MemberTab, View } from '../../mode';
 import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
@@ -31,6 +33,7 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 const shown = shallowRef<Profile | null>(null);
 const numbers = shallowRef<Partial<Numbers> | null>(null);
 const counts = shallowRef<SectionCount[]>([]);
+const posted = shallowRef<Page<Entry> | null>();
 const may = ref<boolean | null>(null);
 const tab = ref<MemberTab>('overview');
 const part = ref('');
@@ -52,6 +55,7 @@ provide(MEMBER, {
   },
   numbers,
   counts,
+  posted,
   may,
 });
 
@@ -59,14 +63,23 @@ function name(): void {
   document.title = [tab.value === 'overview' || shown.value?.banned ? '' : TAB_NAMES[tab.value], shown.value?.name, 'GameBanana'].filter(Boolean).join(' - ');
 }
 
+const styleAddress = (id: number) => loadStyleAddress(id).catch(() => null);
+async function tryAgain(): Promise<void> {
+  const [mine, was] = [turn, styled.value];
+  if (was?.style !== null) return retry();
+  const style = await styleAddress(was.id);
+  if (mine === turn) styled.value = { ...was, style };
+}
+
 async function open(id: number): Promise<void> {
   const mine = ++turn;
   shown.value = null;
   numbers.value = null;
   counts.value = [];
+  posted.value = undefined;
   may.value = null;
   styled.value = null;
-  const address = loadStyleAddress(id).catch(() => '');
+  const address = styleAddress(id);
   try {
     const profile = shallowReactive(await loadProfile(id));
     if (mine !== turn) return;
@@ -81,10 +94,21 @@ async function open(id: number): Promise<void> {
   }
   if (shown.value.banned) return;
   loadNumbers(shown.value).then((found) => mine === turn && (numbers.value = found));
-  const page = loadMemberPage(id);
+  unsigned(sublog(id, { sort: 'udate', down: true, name: '' }))(1).catch(() => null).then((found) => mine === turn && (posted.value = found));
+  let page: Promise<PageOfMember> | null = null;
+  const readPage = async (): Promise<PageOfMember> => {
+    try {
+      const found = await (page ??= loadMemberPage(id));
+      if (mine === turn) counts.value = found.counts;
+      return found;
+    } catch (error) {
+      page = null;
+      throw error;
+    }
+  };
   // Without it the numbers per section are missing.
-  page.then((found) => mine === turn && (counts.value = found.counts), () => {});
-  address.then((style) => mine === turn && (styled.value = { id, style, css: async () => (await page).css }));
+  readPage().catch(() => {});
+  address.then((style) => mine === turn && (styled.value = { id, style, css: async () => (await readPage()).css }));
   const visitor = account.value ?? (await refreshAccount().catch(() => null));
   if (!visitor?.loggedIn) return;
   const allowed = await loadMayComment(id).catch(() => null);
@@ -115,7 +139,7 @@ watch(
     <BanNotice v-if="shown.banned" :ban="shown.banned" />
     <template v-else>
       <MemberNumbers />
-      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" @retry="retry" />
+      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" @retry="tryAgain" />
       <MemberTabs :tab="tab" />
       <MemberOverview v-if="seen" v-show="tab === 'overview'" />
       <MemberSubmissions v-if="tab === 'submissions'" :part="part" />

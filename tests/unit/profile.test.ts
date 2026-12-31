@@ -204,3 +204,20 @@ test('how many buddy requests are open', async () => {
   stubFetch({ 'Member/2/BuddiesSummary': json({ _nTotalBuddyCount: 12, _nIncomingRequestsCount: 2, _nOutgoingRequestsCount: 1 }) });
   expect(await loadRequestCounts(2)).toEqual({ in: 2, out: 1 });
 });
+
+test('a mistyped website does not cost the rest of the profile', () => {
+  const website = (value: string) => ({ _sTitle: 'Personal website', _sValue: value, _sFormattedValue: `<a href="https://${value}">${value}</a>` });
+  const { facts, name } = toProfile(fullMember(2, { _aContactInfo: ['discord: bob', 'a:b', 'my site | other', 'maker.example'].map(website) }));
+  expect(name).toBe('Maker & Co');
+  expect(facts.ContactInfo!.at(-1)).toMatchObject({ value: 'maker.example', url: 'https://maker.example/' });
+  expect(facts.ContactInfo).toHaveLength(4);
+});
+
+test('an email address is a link to write to it, but only when GameBanana made it one', () => {
+  const { facts } = toProfile(bareMember(2, { _aContactInfo: [
+    { _sTitle: 'Email', _sValue: 'maker@maker.example', _sFormattedValue: '<a href="mailto:maker@maker.example">maker@maker.example</a>' },
+    { _sTitle: 'Other', _sValue: 'maker@maker.example' },
+    { _sTitle: 'Odd', _sValue: 'x', _sFormattedValue: '<a href="mailto:a@b.example?bcc=everyone@b.example&body=hi">x</a>' },
+  ] }));
+  expect(facts.ContactInfo!.map((fact) => fact.url)).toEqual(['mailto:maker@maker.example', '', 'mailto:a@b.example']);
+});

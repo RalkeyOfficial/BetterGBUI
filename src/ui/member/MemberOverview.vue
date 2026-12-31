@@ -60,6 +60,7 @@ const beside = chosen.filter((part) => THERE[part]?.() ?? profile.facts[part]?.l
       <PostComments v-if="chosen.includes('PostsList')" />
     </div>
     <div class="side-parts">
+      <AddToProfile v-if="profile.own" />
       <template v-for="part in beside" :key="part">
         <ProfilePart v-if="part === 'Responsibilities'" title="Responsibilities"><DutyList :duties="profile.duties" /></ProfilePart>
         <ProfilePart v-else-if="part === 'Medals'" title="Medals" :count="known.medals" :href="to('medals', 'medals')"><MedalGrid :medals="profile.medals" /></ProfilePart>
@@ -83,7 +84,6 @@ const beside = chosen.filter((part) => THERE[part]?.() ?? profile.facts[part]?.l
       </template>
       <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="!one.wide" :title="one.title" :form="OWN_TEXT"><RichText :html="one.html" /></ProfilePart></template>
       <section v-if="own.apps" class="part"><p class="muted">{{ own.apps === 1 ? 'One app on this profile only works' : `${own.apps} apps on this profile only work` }} on GameBanana's own page. <a class="link" :href="original(`/members/${profile.id}`)">Open it there</a></p></section>
-      <AddToProfile v-if="profile.own" />
     </div>
   </div>
 </template>

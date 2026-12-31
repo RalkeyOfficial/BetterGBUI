@@ -23,10 +23,11 @@ const turnedOff = computed(() => account.value?.prefs.memberStyles === false);
 <template>
   <div v-if="state !== 'none'" class="looks">
     <Icon name="paintbrush" />
-    <span>{{ whose }}<template v-if="state === 'failed'"> could not be copied.</template></span>
-    <button v-if="state === 'failed'" type="button" class="link" @click="emit('retry')">Try again</button>
+    <span v-if="state === 'unknown'">Could not find out whether {{ mine ? 'you have' : `${name} has` }} a style.</span>
+    <span v-else>{{ whose }}<template v-if="state === 'failed'"> could not be copied.</template></span>
+    <button v-if="state === 'failed' || state === 'unknown'" type="button" class="link" @click="emit('retry')">Try again</button>
     <Choices v-else-if="state !== 'plain'" v-model="chosen" label="Style" :options="[...CHOICES]" />
     <a v-if="turnedOff && account?.id" class="link" :href="gb(`/members/settings/navoptions/${account.id}`)">You turned these off on GameBanana</a>
-    <a v-else class="link" :href="original(`/members/${id}`)">See it as {{ mine ? 'you' : 'they' }} made it</a>
+    <a v-else-if="state !== 'unknown'" class="link" :href="original(`/members/${id}`)">See it as {{ mine ? 'you' : 'they' }} made it</a>
   </div>
 </template>

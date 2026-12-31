@@ -1,7 +1,5 @@
 import { isGameBanana } from '../src/origin';
-import type { CssRequest } from '../src/style/cssFiles';
-
-const MOST = 1_000_000;
+import { type CssRequest, LONGEST_CSS } from '../src/style/cssFiles';
 
 /** Reads a style file of GameBanana without the login. */
 async function read(url: string): Promise<string | null> {
@@ -9,7 +7,7 @@ async function read(url: string): Promise<string | null> {
   const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(7000) });
   if (!response.ok || !isGameBanana(response.url) || !response.headers.get('content-type')?.startsWith('text/css')) return null;
   const text = await response.text();
-  return text.length <= MOST ? text : null;
+  return text.length <= LONGEST_CSS ? text : null;
 }
 
 export default defineBackground(() => {

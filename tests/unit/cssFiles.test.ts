@@ -15,3 +15,8 @@ test('without that, and when it fails, there is no text', async () => {
   vi.stubGlobal('fetch', async () => new Response('gone', { status: 404 }));
   expect(await readCss('https://fonts.example/a.css')).toBe('');
 });
+
+test('a style on another site that is far too long is not read', async () => {
+  vi.stubGlobal('fetch', async () => new Response('a'.repeat(3_000_000)));
+  expect(await readCss('https://fonts.example/a.css')).toBe('');
+});

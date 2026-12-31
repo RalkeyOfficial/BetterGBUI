@@ -111,7 +111,7 @@ Name, "Banned", since when, for how long and the notice. No buttons, numbers or 
 
 - `Member/UiConfig?_sUrl=/members/{id}` has the address of the style in `_sUberstyleUrl`. The page of `/members/{id}` has the addresses of GameBanana's own CSS files, and the number of posts per section.
 - A hidden frame gets an empty copy of a profile: GameBanana's structure and CSS, and the member's style after it. It may not run scripts and holds nothing about the visitor. It is as wide as a desktop window, also on a phone, because styles are made for that.
-- We read the calculated values of a fixed list of elements (`themes.mjs` in the mockup has the list) and remove the frame. It gets 7 seconds, after which we take what is there.
+- We read the calculated values of a fixed list of elements (`themes.mjs` in the mockup has the list) and remove the frame. It gets 7 seconds. After 2.5 seconds without an answer the style is asked for once more under another address, because Chromium sometimes never finishes a style with imports. When nothing came in the end, the page says so with a button to try again, because browsers apply nothing of a style while something it imports is still on its way.
 - The profile shows in our own look right away and changes once when their style is ready. Nothing on the page moves by more than their frames need.
 - The result is kept in the tab for that style address, so the next tab or visit has it at once.
 
@@ -184,7 +184,7 @@ Stage 1 set access to `https://gamebanana.com/*` only. This stage asks for more:
 
 - The copy of the profile follows GameBanana's structure. When that changes, styles are read wrong or not at all. The page itself keeps working in our own look.
 - The numbers per section come from HTML and not from the data feed.
-- The number of submissions in the head can be higher than in the tab. Both are GameBanana's, which seems to count more kinds in the first.
+- The number of submissions in the head can differ from the one in the tab, which is that of the list behind it. Both are GameBanana's, which seems to count other kinds in the first.
 - Three of the ten styles in the mockup use fonts that do not load on GameBanana either.
 - That the address of a style also comes when Uberstyles are turned off follows from GameBanana's script and was not seen. If it does not, those members get no switch, as on GameBanana.
 

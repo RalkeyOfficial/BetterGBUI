@@ -24,3 +24,7 @@ test('words on two lines stay two words', () => {
   expect(plainText('<p>Hope this helps.</p><p>Link</p><ul><li>one</li><li>two</li></ul>')).toBe('Hope this helps. Link one two');
   expect(plainText('un<b>believ</b>able')).toBe('unbelievable');
 });
+
+test('a link that is no address is left out', () => {
+  expect(linksIn('<a href="https://discord: bob">a</a><a href="https://<3">b</a><a href="https://my site.com | other">c</a><a href="/games">Games</a>').map((l) => l.name)).toEqual(['Games']);
+});

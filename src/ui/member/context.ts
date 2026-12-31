@@ -1,5 +1,6 @@
 import { inject, type InjectionKey, type Ref } from 'vue';
-import type { SectionCount } from '../../api/lists';
+import type { Entry } from '../../api/entries';
+import type { Page, SectionCount } from '../../api/lists';
 import type { Numbers, Profile } from '../../api/profile';
 
 export interface MemberContext {
@@ -9,6 +10,8 @@ export interface MemberContext {
   numbers: Ref<Partial<Numbers> | null>;
   /** How many of everything they posted. Empty until it is known. */
   counts: Ref<SectionCount[]>;
+  /** The start of the list of all submissions. Its total differs from the number GameBanana puts in the head. Undefined until it is known, null when it did not load. */
+  posted: Ref<Page<Entry> | null | undefined>;
   /** Whether the visitor may comment. Null until it is known, and for guests. */
   may: Ref<boolean | null>;
 }

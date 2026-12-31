@@ -112,10 +112,10 @@ Checked on 2026-12-31. `{id}` is the member.
 | `Member/{id}/ProfilePage` | The whole overview except the lists below. `_aProfileModules` has the parts the member chose, in order, and `_sProfileTemplate` their own layout |
 | `Member/{id}/Config` | `_aAccess.Post_Add`, whether this visitor may comment |
 | `Member/{id}/SubFeed?_nPage=&_nPerpage=` | The latest posts |
-| `Member/{id}/Submissions/Sublog?_nPage=&_sSort=&_sDirection=ASC\|DESC&_sName=&_sNameOperator=contains` | All posts, also trashed ones (`_bIsTrashed`, `_bIsWithheld`). `_sSort` is `udate`, `date`, `name`, `views`, `downloads` or `likes` |
+| `Member/{id}/Submissions/Sublog?_nPage=&_sSort=&_sDirection=ASC\|DESC&_sName=&_sNameOperator=contains` | All posts, also trashed and withheld ones (`_bIsTrashed`, `_bIsWithheld`), which `SubFeed` leaves out. `_sSort` is `udate`, `date`, `name`, `views`, `downloads` or `likes` |
 | `{Model}/Index?_aFilters[Generic_Submitter]={id}` | The posts of one section |
 | `Member/{id}/Posts` | Comments on the profile, as on posts |
-| `Util/List/Featured?_idMemberRow=`, `Util/Generic/Discussions?_idMemberRow=` | Featured posts, and the latest comments on what this member posted |
+| `Util/List/Featured?_idMemberRow=`, `Util/Generic/Discussions?_idMemberRow=` | Featured posts with what they were featured as in `_aFeaturings`, and the latest comments on what this member posted |
 | `Member/{id}/Buddies`, `/Subscribers`, `/Studios`, `/Clubs`, `/Subscriptions?_sModelName=Content\|Member\|Studio\|Game` | The lists of Network |
 | `Member/{id}/BuddiesSummary`, `/IncomingBuddyRequests`, `/OutgoingBuddyRequests` | Buddy requests, for the owner |
 | `Member/{id}/Medals`, `/MedalProgress` | Medals |

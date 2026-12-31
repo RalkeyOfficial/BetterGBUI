@@ -1,4 +1,4 @@
-import { gb } from '../origin';
+import { ORIGIN } from '../origin';
 import type { NavLink } from './links';
 
 // A parsed document is never shown and does not run scripts or load pictures.
@@ -20,9 +20,17 @@ export function plainName(name: string | undefined): string {
 
 export function linksIn(html: string | undefined): NavLink[] {
   return [...parse(html ?? '').querySelectorAll('a[href]')].flatMap((a) => {
-    const url = new URL(gb(a.getAttribute('href')!));
+    const href = a.getAttribute('href')!;
+    if (!URL.canParse(href, ORIGIN)) return [];
+    const url = new URL(href, ORIGIN);
     if (!/^https?:$/.test(url.protocol)) return [];
     const name = a.textContent?.trim() || a.querySelector('img')?.alt || url.host + url.pathname;
     return [{ name, href: url.href }];
   });
+}
+
+/** The first email address in it that is a link, without anything that would fill in the message. */
+export function mailIn(html: string): string {
+  const href = parse(html).querySelector('a[href^="mailto:"]')?.getAttribute('href') ?? '';
+  return /^mailto:[^\s?@]+@[^\s?@]+/.exec(href)?.[0] ?? '';
 }

@@ -58,7 +58,7 @@ test('the feed of the homepage', async () => {
 });
 
 test('featured and replies', async () => {
-  const reply = { _aSubmission: record(1), _aPost: { _idRow: 9, _sText: 'Hi' } };
+  const reply = { _aSubmission: record(1), _aPost: { _idRow: 9, _sText: '<p>Hi <b>you</b></p>', _aPoster: { _idRow: 5, _sName: 'Fan', _sProfileUrl: 'https://gamebanana.com/members/5' } } };
   const fetch = stubFetch({ 'Util/List/Featured': json(page([1])), 'Util/Generic/Discussions': json({ _aRecords: [reply, reply], _aMetadata: { _nRecordCount: 1 } }) });
   await featuredList({ game: 7 })(3);
   expect(asked(fetch)[1]).toEqual({ _nPage: '3', _idGameRow: '7' });
@@ -70,7 +70,7 @@ test('featured and replies', async () => {
   vi.stubGlobal('fetch', fetch);
   const replies = await replyList({ model: 'Mod', game: 7 })(1);
   expect(asked(fetch)[1]).toEqual({ _nPage: '1', _nPerpage: '10', _sModelName: 'Mod', _idGameRow: '7' });
-  expect(replies.items.map((r) => r.key)).toEqual([9]);
+  expect(replies.items).toMatchObject([{ key: 9, who: 'Fan', said: 'Hi you', html: '<p>Hi <b>you</b></p>', by: { id: 5, name: 'Fan' } }]);
 });
 
 test('search', async () => {

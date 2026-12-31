@@ -1,4 +1,4 @@
-import { linksIn } from '../nav/html';
+import { linksIn, mailIn } from '../nav/html';
 import { bySlug } from '../nav/sections';
 import { isGameBanana } from '../origin';
 import { ApiError, apiGet, pageGet } from './client';
@@ -142,7 +142,7 @@ function toFact(record: any): Fact | null {
   const formatted = html(record?._sFormattedValue);
   const value = text(formatted) || given;
   if (!name || !value) return null;
-  const url = link(given) || (formatted.includes('<a') ? linksIn(formatted)[0]?.href ?? '' : '');
+  const url = link(given) || (formatted.includes('<a') ? linksIn(formatted)[0]?.href ?? mailIn(formatted) : '');
   return { name, value, url };
 }
 

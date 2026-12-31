@@ -142,7 +142,7 @@ async function checkMembers() {
     ['/members/submissions/sublog/1751504', '.tile', 15],
     ['/members/submissions/mods/1751504', '.tile', 15],
     ['/members/featured/1751504', '.tile', 15],
-    ['/members/discussions/1751504', '.story', 3],
+    ['/members/discussions/1751504', '.talks > li', 3],
     ['/members/network/buddies/1751504', '.row-list li', 10],
     ['/members/network/subscribers/1751504', '.row-list li', 15],
     ['/members/network/subscriptions/2026101?selectedTab=3', '.row-list li', 1],

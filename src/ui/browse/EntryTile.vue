@@ -21,6 +21,8 @@ const props = defineProps<{
   label?: string;
   /** The section the whole list is about, which need not be repeated. */
   model?: string;
+  /** Says what it was featured as. */
+  awards?: boolean;
   /** Too small for every number. */
   small?: boolean;
 }>();
@@ -69,6 +71,7 @@ const place = computed(() => {
     <a class="info" :href="entry.url">
       <MadeTitle :name="entry.name" :look="entry.look" /><span v-if="label && !covered" class="sr">, {{ label }}, </span>
       <span class="by"><span>{{ place }}</span><span v-if="entry.by">, by {{ entry.by }}</span></span>
+      <span v-if="awards && entry.awards.length" class="award" :title="entry.awards.join(', ')">{{ entry.awards[0] }}<template v-if="entry.awards.length > 1"> and {{ entry.awards.length - 1 }} more</template></span>
     </a>
     <EntryNumbers :entry="entry" :added="added" />
   </article>

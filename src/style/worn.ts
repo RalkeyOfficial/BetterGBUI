@@ -12,13 +12,13 @@ export const worn = shallowRef<Dress | null>(null);
 
 export interface Styled {
   id: number;
-  /** The address of the style, or nothing. */
-  style: string;
+  /** The address of the style, or nothing. Null when we could not find out. */
+  style: string | null;
   /** GameBanana's own style files, which it builds on. */
   css: () => Promise<string[]>;
 }
 /** `plain` is a style that changes nothing we take over. */
-export type StyleState = 'none' | 'loading' | 'on' | 'off' | 'failed' | 'plain';
+export type StyleState = 'none' | 'unknown' | 'loading' | 'on' | 'off' | 'failed' | 'plain';
 
 interface Kept {
   measured: Measured;
@@ -53,9 +53,9 @@ function dressOf(measured: Measured): Dress | null | undefined {
   }
 }
 
-async function copyOf(member: Styled): Promise<Measured | null> {
-  const css = await member.css().catch(() => []);
-  return css.length ? measureStyle(css, member.style) : null;
+async function copyOf({ css, style }: Styled): Promise<Measured | null> {
+  const base = await css().catch(() => []);
+  return base.length && style ? measureStyle(base, style) : null;
 }
 
 /** Puts the style of a member on the page for as long as the caller is on screen. */
@@ -103,7 +103,8 @@ export function useStyle(member: Readonly<Ref<Styled | null>>) {
 
   const dress = computed(() => (found.value && found.value !== 'failed' ? found.value : null));
   const state = computed((): StyleState => {
-    if (!member.value?.style || on.value === undefined) return 'none';
+    if (!member.value || member.value.style === '' || on.value === undefined) return 'none';
+    if (member.value.style === null) return on.value ? 'unknown' : 'none';
     if (!on.value) return 'off';
     if (found.value === undefined) return 'loading';
     if (found.value === 'failed') return 'failed';
