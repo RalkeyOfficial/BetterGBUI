@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { updateList } from '../../api/postLists';
 import { viewHref } from '../../mode';
+import { keys } from '../../queries/keys';
 import PartFailed from '../browse/PartFailed.vue';
-import { useLoad } from '../browse/useLoad';
+import { useFirstPage } from '../browse/useList';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
 import UpdateItem from './UpdateItem.vue';
 
 const { post } = usePost();
-const { data: updates, failed, retry } = useLoad(() => updateList(post.model, post.id)(1));
+const { data: updates, failed, retry } = useFirstPage(() => [...keys.post(post.model, post.id), 'updates'], () => updateList(post.model, post.id));
 </script>
 
 <template>

@@ -12,11 +12,15 @@ const list = useList(
   () => [...keys.feed('featured'), { game: props.game }],
   () => featuredList({ game: props.game }),
 );
-watch(list.state, (state) => {
-  if (state === 'loading') return;
-  if (state === 'failed' && !list.items.value.length) emit('failed', list.error.value);
-  else emit('ready');
-});
+watch(
+  list.state,
+  (state) => {
+    if (state === 'loading') return;
+    if (state === 'failed' && !list.items.value.length) emit('failed', list.error.value);
+    else emit('ready');
+  },
+  { immediate: true },
+);
 </script>
 
 <template>

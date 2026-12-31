@@ -63,6 +63,14 @@ export const fixture = (path: string): any =>
 
 export const asGuest = (server: FakeSite): void => server.set('Member/UiConfig', { body: fixture('Member/UiConfig.guest') });
 
+/** Waits until nothing has been asked for a moment. */
+export async function quiet(server: FakeSite): Promise<void> {
+  for (let before = -1; before !== server.hits.length; ) {
+    before = server.hits.length;
+    await new Promise((done) => setTimeout(done, 300));
+  }
+}
+
 /** Texts with less than 4.5 to 1 between them and what is behind them. */
 export function faint(root: Element): string[] {
   const read = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { Entry, EntryGame } from '../../api/entries';
 import { loadArtwork, loadGame } from '../../api/games';
-import { SEARCH_FIELDS, searchList, type SectionCount } from '../../api/lists';
+import { SEARCH_FIELDS, searchList } from '../../api/lists';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
+import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import Artwork from '../browse/Artwork.vue';
 import EntryList from '../browse/EntryList.vue';
@@ -12,6 +13,7 @@ import GamePicker from '../browse/GamePicker.vue';
 import GameTile from '../browse/GameTile.vue';
 import SectionChips from '../browse/SectionChips.vue';
 import { useList } from '../browse/useList';
+import { useLoad } from '../browse/useLoad';
 import { full } from '../format';
 import Icon from '../Icon.vue';
 import { goTo, setQuery, useAddress } from './router';
@@ -88,36 +90,20 @@ const list = useList<Entry>(
   () => (valid.value ? source(asked.value.model) : async () => ({ items: [], total: 0, done: true })),
 );
 
-/** What the number of results per section belongs to. GameBanana only gives them when no section is chosen. */
-const scope = computed(() => JSON.stringify([asked.value.term, asked.value.game, asked.value.fields]));
-const counts = shallowRef<{ scope: string; sections: SectionCount[] } | null>(null);
-const sections = computed(() => (counts.value?.scope === scope.value ? counts.value.sections : []));
-const games = shallowRef<Entry[]>([]);
-watch(list.sections, (found) => {
-  if (!asked.value.model) counts.value = { scope: scope.value, sections: found };
-});
+/** The number of results per section, which GameBanana only gives when no section is chosen. */
+const scope = computed(() => [asked.value.term, asked.value.game, asked.value.fields]);
+const countsKey = computed(() => [...keys.search, 'sections', ...scope.value]);
+// Without the numbers the results are still good.
+const counts = useLoad(async (signal) => (await source('')(1, signal)).sections ?? [], () => countsKey.value, () => valid.value && !!asked.value.model);
 watch(
-  () => [scope.value, asked.value.model],
-  async () => {
-    const { model } = asked.value;
-    const mine = scope.value;
-    if (!valid.value || !model || counts.value?.scope === mine) return;
-    // Without the numbers the results are still good.
-    const found = await source('')(1).catch(() => null);
-    if (mine === scope.value && found?.sections) counts.value = { scope: mine, sections: found.sections };
-  },
+  [list.sections, list.stale],
+  ([found, stale]) => !asked.value.model && !stale && found.length && queryClient.setQueryData(countsKey.value, found),
   { immediate: true },
 );
-watch(
-  () => (!asked.value.model && !asked.value.game && sections.value.some((s) => s.model === 'Game') ? scope.value : ''),
-  async (wanted) => {
-    games.value = [];
-    if (!wanted) return;
-    const found = await source('Game')(1).catch(() => null);
-    if (wanted === scope.value && found) games.value = found.items.slice(0, 6);
-  },
-  { immediate: true },
-);
+const sections = computed(() => counts.data.value ?? []);
+const withGames = computed(() => !asked.value.model && !asked.value.game && sections.value.some((s) => s.model === 'Game'));
+const gamesFound = useLoad(async (signal) => (await source('Game')(1, signal)).items.slice(0, 6), () => [...keys.search, 'games', ...scope.value], () => withGames.value);
+const games = computed(() => (withGames.value ? (gamesFound.data.value ?? []) : []));
 
 const countOf = (model: string) => sections.value.find((s) => s.model === model)?.count ?? 0;
 const total = computed(() =>
@@ -143,7 +129,7 @@ watch(
     if (state === 'failed') emit('failed', list.error.value);
     else emit('ready');
   },
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 );
 
 function submit() {

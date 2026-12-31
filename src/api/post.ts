@@ -448,13 +448,13 @@ export function gateOf(post: Post): Gate {
   return post.visibility === 'hide' ? 'hidden' : 'warned';
 }
 
-export const loadPost = async (model: string, id: number): Promise<Post> => toPost(await apiGet(`${model}/${id}/ProfilePage`), model);
+export const loadPost = async (model: string, id: number, signal?: AbortSignal): Promise<Post> => toPost(await apiGet(`${model}/${id}/ProfilePage`, { signal }), model);
 
 export type Rights = Record<string, boolean>;
 
 /** What the visitor may do with a post. */
-export async function loadRights(model: string, id: number): Promise<Rights> {
-  const answer = await apiGet<any>(`${model}/${id}/Config`);
+export async function loadRights(model: string, id: number, signal?: AbortSignal): Promise<Rights> {
+  const answer = await apiGet<any>(`${model}/${id}/Config`, { signal });
   return Object.fromEntries(pairs(answer?._aAccess).map(([right, given]) => [right, given === true]));
 }
 
@@ -464,8 +464,8 @@ export interface Install {
   managers: { name: string; url: string }[];
 }
 
-export async function loadInstall(model: string, id: number): Promise<Install> {
-  const answer = await apiGet<any>(`${model}/${id}/DownloadPage`);
+export async function loadInstall(model: string, id: number, signal?: AbortSignal): Promise<Install> {
+  const answer = await apiGet<any>(`${model}/${id}/DownloadPage`, { signal });
   return {
     text: html(answer?._sSubmitterInstructions),
     managers: pairs(answer?._aSupportedModManagers)
@@ -488,4 +488,4 @@ function toFolder(tree: unknown): Folder {
   };
 }
 
-export const loadContents = async (file: number): Promise<Folder> => toFolder((await apiGet<any>(`File/${file}`))?._aArchiveFileTree);
+export const loadContents = async (file: number, signal?: AbortSignal): Promise<Folder> => toFolder((await apiGet<any>(`File/${file}`, { signal }))?._aArchiveFileTree);

@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/vue-query';
+import { QueryClient, type QueryKey } from '@tanstack/vue-query';
 
 /** For this long an answer counts as fresh, so nothing is asked again. */
 export const FRESH = 60_000;
@@ -21,3 +21,13 @@ export const queryClient = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 });
+queryClient.setQueryDefaults(['kept'], { staleTime: 'static', gcTime: Infinity });
+
+/** Only what takes the signal is cancelled when nobody on screen wants it any more. */
+export const asks =
+  <T>(load: (signal: AbortSignal) => Promise<T>) =>
+  (context: { signal: AbortSignal }): Promise<T> =>
+    load.length ? load(context.signal) : (load as () => Promise<T>)();
+
+/** Gives what is known, however old, and loads it otherwise. */
+export const kept = <T>(queryKey: QueryKey, load: (signal: AbortSignal) => Promise<T>): Promise<T> => queryClient.fetchQuery({ queryKey, queryFn: asks(load), staleTime: 'static' });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { loadContents, type PostFile } from '../../api/post';
+import { keys } from '../../queries/keys';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import { full } from '../format';
@@ -8,7 +9,7 @@ import FolderTree from './FolderTree.vue';
 const props = defineProps<{ file: PostFile }>();
 
 const FEW = 5;
-const { data: contents, failed, retry } = useLoad(async () => (props.file.hasContents ? loadContents(props.file.id) : null));
+const { data: contents, failed, retry } = useLoad((signal) => loadContents(props.file.id, signal), () => keys.file(props.file.id), () => props.file.hasContents);
 </script>
 
 <template>

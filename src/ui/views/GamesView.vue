@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Entry } from '../../api/entries';
-import { findGames, type GameSet, loadConfig, loadTopGames } from '../../api/games';
+import { findGames, type GameSet, readConfig, readTopGames } from '../../api/games';
 import { filterKey, type ListSource, readQuery, sectionList } from '../../api/lists';
 import type { View } from '../../mode';
 import { gb } from '../../origin';
@@ -40,9 +40,9 @@ const tab = computed<Tab>({
   },
 });
 
-const config = useLoad(() => loadConfig('Game'));
+const config = useLoad(() => readConfig('Game'), () => keys.kept('config', 'Game'));
 const orders = computed(() => config.data.value?.sorts ?? [{ value: MOST, name: 'Most Submissions' }]);
-const sets = useLoad(loadTopGames);
+const sets = useLoad(() => readTopGames(), () => keys.kept('top games'));
 
 /** GameBanana's list only knows full names. People also type "FNF". */
 function gamesNamed(wanted: string): ListSource<Entry> {
@@ -69,7 +69,7 @@ watch(
     if (state === 'failed') emit('failed', list.error.value ?? new Error('no games'));
     else emit('ready');
   },
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 );
 
 const text = ref(name.value);

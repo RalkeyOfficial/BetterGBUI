@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import type { Stamp } from '../../api/comments';
 import { loadStamps, saveStamps } from '../../api/writing';
 import { after } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import { account } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
@@ -15,9 +16,22 @@ const props = defineProps<{ comment: number }>();
 const emit = defineEmits<{ placed: [stamps: Stamp[]]; close: [] }>();
 
 const { talk } = useTalk();
-const { data: stamps, failed: missing, retry } = useLoad(() => loadStamps(props.comment, account.value?.prefs.unlocks ?? []));
+const { data: stamps, failed: missing, retry } = useLoad(
+  (signal) => loadStamps(props.comment, account.value?.prefs.unlocks ?? [], signal),
+  () => [...keys.comments(talk.model, talk.id), 'own stamps', props.comment],
+);
 const chosen = reactive(new Set<string>());
-watch(stamps, (all) => all?.forEach((s) => s.on && chosen.add(s.id)));
+/** From then on a refresh leaves the choice alone. */
+let touched = false;
+watch(
+  stamps,
+  (all) => {
+    if (touched || !all) return;
+    chosen.clear();
+    all.forEach((s) => s.on && chosen.add(s.id));
+  },
+  { immediate: true },
+);
 
 const showLocked = ref(false);
 const locked = computed(() => stamps.value?.filter((s) => s.locked).length ?? 0);
@@ -25,7 +39,10 @@ const groups = computed(() =>
   (['positive', 'negative', 'neutral'] as const).map((category) => ({ category, stamps: (stamps.value ?? []).filter((s) => s.category === category && (showLocked.value || !s.locked)) })).filter((g) => g.stamps.length),
 );
 const NAMES = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
-const flip = (id: string) => void (chosen.delete(id) || chosen.add(id));
+function flip(id: string): void {
+  touched = true;
+  if (!chosen.delete(id)) chosen.add(id);
+}
 
 const { busy, failed, run } = useAct(async () => emit('placed', await saveStamps(props.comment, [...chosen])), () => after.comment(talk.model, talk.id));
 </script>

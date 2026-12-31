@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { loadStampers } from '../../api/comments';
+import { keys } from '../../queries/keys';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import { safeHtml } from '../safeHtml';
+import { useTalk } from './context';
 
 const props = defineProps<{ id: number }>();
-const { data: stamps, failed, retry } = useLoad(() => loadStampers(props.id));
+const { talk } = useTalk();
+const { data: stamps, failed, retry } = useLoad((signal) => loadStampers(props.id, signal), () => [...keys.comments(talk.model, talk.id), 'stampers', props.id]);
 </script>
 
 <template>

@@ -62,8 +62,8 @@ export interface StampChoice {
   locked: boolean;
   on: boolean;
 }
-export async function loadStamps(comment: number, unlocks: string[]): Promise<StampChoice[]> {
-  const [all, own] = await Promise.all([apiGet<any>('Util/Config/Stamps'), apiGet<any>(`Post/${comment}/AccessorStamps`)]);
+export async function loadStamps(comment: number, unlocks: string[], signal?: AbortSignal): Promise<StampChoice[]> {
+  const [all, own] = await Promise.all([apiGet<any>('Util/Config/Stamps', { signal }), apiGet<any>(`Post/${comment}/AccessorStamps`, { signal })]);
   const placed = new Set((Array.isArray(own) ? own : []).map(String));
   return (Array.isArray(all) ? all : [])
     .filter((s) => s?._idRow && s._sTitle)

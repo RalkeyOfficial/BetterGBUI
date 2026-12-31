@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, watch } from 'vue';
 import { issueList } from '../../api/postLists';
 import { type PostTab, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
+import { useFirstPage } from '../browse/useList';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import { has, usePost } from './context';
-import { openTodos } from './openTodos';
+import { useOpenTodos } from './openTodos';
 
 const props = defineProps<{ tab: PostTab }>();
 const { post, rights } = usePost();
@@ -17,10 +19,10 @@ const WITH_ISSUES = ['Mod', 'Sound', 'Wip', 'Tool'];
 const PEOPLE: PostTab[] = ['likes', 'subscribers', 'collections', 'thankers'];
 
 // Without these numbers the tabs still work.
-const done = ref<number | null>(null);
-if (post.todos) openTodos(post).then((open) => (done.value = Math.max(0, post.todos - open.total)), () => {});
-// The list of issues tells it itself.
-if (WITH_ISSUES.includes(post.model) && props.tab !== 'issues') issueList(post.model, post.id)(1).then((page) => (post.issues ||= page.total), () => {});
+const { data: open } = useOpenTodos(post);
+const done = computed(() => open.value && Math.max(0, post.todos - open.value.total));
+const { data: issues } = useFirstPage(() => [...keys.post(post.model, post.id), 'issues', 0], () => issueList(post.model, post.id), () => WITH_ISSUES.includes(post.model));
+watch(issues, (page) => page && (post.issues ||= page.total), { immediate: true });
 
 const current = computed<PostTab>(() => (props.tab === 'files' ? 'overview' : props.tab));
 const hrefOf = (tab: PostTab) => viewHref({ name: 'post', model: post.model, id: post.id, tab });

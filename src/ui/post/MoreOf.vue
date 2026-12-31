@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Around } from '../../api/postLists';
 import EntryTile from '../browse/EntryTile.vue';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
+import { usePost } from './context';
 
 const props = defineProps<{ part: Around }>();
-const { data: entries, failed, retry } = useLoad(() => props.part.load());
+const { post } = usePost();
+const { data, failed, retry } = useLoad((signal) => props.part.load(signal), () => props.part.key);
+const entries = computed(() => data.value?.filter((entry) => entry.key !== post.key).slice(0, props.part.most));
 </script>
 
 <template>

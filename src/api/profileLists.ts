@@ -62,8 +62,8 @@ const people = (path: string, own: boolean): ListSource<PersonRow> => (page, sig
 export const buddies = (id: number) => people(`Member/${id}/Buddies`, false);
 export const requests = (id: number, way: 'in' | 'out') => people(`Member/${id}/${way === 'in' ? 'Incoming' : 'Outgoing'}BuddyRequests`, false);
 /** GameBanana tells this about everyone, but it is only for the member. */
-export async function loadRequestCounts(id: number): Promise<{ in: number; out: number }> {
-  const answer = await apiGet<any>(`Member/${id}/BuddiesSummary`);
+export async function loadRequestCounts(id: number, signal?: AbortSignal): Promise<{ in: number; out: number }> {
+  const answer = await apiGet<any>(`Member/${id}/BuddiesSummary`, { signal });
   return { in: count(answer?._nIncomingRequestsCount), out: count(answer?._nOutgoingRequestsCount) };
 }
 export const subscribers = (id: number) => people(`Member/${id}/Subscribers`, true);
@@ -112,8 +112,8 @@ export const memberList =
     }, signal);
   };
 
-export async function loadMedals(id: number): Promise<Medal[]> {
-  const answer = await apiGet<any>(`Member/${id}/Medals`);
+export async function loadMedals(id: number, signal?: AbortSignal): Promise<Medal[]> {
+  const answer = await apiGet<any>(`Member/${id}/Medals`, { signal });
   return (Array.isArray(answer?._aRecords) ? answer._aRecords : []).map(toMedal).filter((medal: Medal | null) => medal !== null);
 }
 
@@ -128,8 +128,8 @@ export interface Progress {
 const MEDALS = 'https://images.gamebanana.com/img/ico/medals/';
 
 /** The medals a member does not have yet, the closest first. */
-export async function loadProgress(id: number): Promise<Progress[]> {
-  const answer = await apiGet<any>(`Member/${id}/MedalProgress`);
+export async function loadProgress(id: number, signal?: AbortSignal): Promise<Progress[]> {
+  const answer = await apiGet<any>(`Member/${id}/MedalProgress`, { signal });
   const known = new Map<string, any[]>(Object.values<any>(answer?._aFlattenedAllMedals ?? {}).map((one) => [one?._aMedal?.[0], one?._aMedal]));
   return Object.entries<any>(answer?._aMedalProgress ?? {})
     .flatMap(([file, part]) => {

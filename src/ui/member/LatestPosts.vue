@@ -4,6 +4,7 @@ import { unsigned } from '../../api/lists';
 import { latest } from '../../api/profileLists';
 import { viewHref } from '../../mode';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import EntryTile from '../browse/EntryTile.vue';
 import PartFailed from '../browse/PartFailed.vue';
 import SectionChips from '../browse/SectionChips.vue';
@@ -14,7 +15,7 @@ import ProfilePart from './ProfilePart.vue';
 import { sectionChips } from './sectionChips';
 
 const { profile, counts, posted } = useMember();
-const { data, failed, retry } = useLoad(() => unsigned(latest(profile.id))(1));
+const { data, failed, retry } = useLoad((signal) => unsigned(latest(profile.id))(1, signal), () => [...keys.member(profile.id), 'latest']);
 /** What is withheld is only in the list of everything. */
 const items = computed(() => (data.value?.items.length ? data.value.items : posted.value?.items.slice(0, 8) ?? []));
 const chips = computed(() => sectionChips(profile.id, counts.value));

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { type GamePage, loadGuides, loadRules } from '../../api/games';
+import { keys } from '../../queries/keys';
 import { safeHtml } from '../safeHtml';
 import EntryStory from './EntryStory.vue';
 import PartFailed from './PartFailed.vue';
@@ -8,8 +9,11 @@ import { useLoad } from './useLoad';
 
 const props = defineProps<{ game: GamePage }>();
 
-const guides = useLoad(() => loadGuides(props.game.id), () => props.game.id);
-const rules = useLoad(async () => (await loadRules(props.game.id)).map((rule) => ({ ...rule, text: safeHtml(rule.text) })), () => props.game.id);
+const guides = useLoad((signal) => loadGuides(props.game.id, signal), () => [...keys.game(props.game.id), 'guides']);
+const rules = useLoad(
+  async (signal) => (await loadRules(props.game.id, signal)).map((rule) => ({ ...rule, text: safeHtml(rule.text) })),
+  () => [...keys.game(props.game.id), 'rules'],
+);
 const welcome = computed(() => safeHtml(props.game.welcome));
 const empty = computed(
   () => !welcome.value && !props.game.installers.length && guides.data.value?.length === 0 && rules.data.value?.length === 0,

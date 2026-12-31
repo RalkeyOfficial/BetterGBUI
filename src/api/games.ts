@@ -2,6 +2,8 @@ import { ApiError, apiGet } from './client';
 import { type Entry, type EntryGame, link, picture, toEntries, toEntryGame } from './entries';
 import type { SectionCount } from './lists';
 import { plainName, plainText } from '../nav/html';
+import { kept } from '../queries/client';
+import { keys } from '../queries/keys';
 
 export interface Category {
   id: number;
@@ -52,19 +54,6 @@ export interface GameWithCount extends EntryGame {
   mods: number | null;
 }
 
-/** Keeps a good answer for as long as the page is open. */
-function once<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
-  const kept = new Map<string, Promise<T>>();
-  return (key) => {
-    let answer = kept.get(key);
-    if (!answer) {
-      kept.set(key, (answer = load(key)));
-      answer.catch(() => kept.delete(key));
-    }
-    return answer;
-  };
-}
-
 const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
 
 const toCategory = (c: any): Category => ({
@@ -109,13 +98,13 @@ function toGame(game: any, mods?: number | null): GamePage {
 }
 
 // The game's own answer leaves the number of mods out. The list of popular games has it, and it is the number shown everywhere else.
-const games = once(async (id) => {
-  const [game, top] = await Promise.all([apiGet(`Game/${id}/ProfilePage`), loadTopGames().catch(() => null)]);
-  return toGame(game, top && Object.values(top).flat().find((one) => one.id === Number(id))?.mods);
-});
-export const loadGame = (id: number): Promise<GamePage> => games(String(id));
+export async function readGame(id: number, signal?: AbortSignal): Promise<GamePage> {
+  const [game, top] = await Promise.all([apiGet(`Game/${id}/ProfilePage`, { signal }), loadTopGames().catch(() => null)]);
+  return toGame(game, top && Object.values(top).flat().find((one) => one.id === id)?.mods);
+}
+export const loadGame = (id: number): Promise<GamePage> => kept(keys.game(id), (signal) => readGame(id, signal));
 
-export const loadConfig = once(async (model): Promise<ListConfig> => {
+export async function readConfig(model: string): Promise<ListConfig> {
   const config = await apiGet<any>(`${model}/ListFilterConfig`);
   if (!Array.isArray(config?._aSorts)) throw new ApiError('shape');
   const filters = list(config._aFilters);
@@ -132,21 +121,19 @@ export const loadConfig = once(async (model): Promise<ListConfig> => {
           .map((o) => ({ value: o._sAlias, name: o._sTitle })),
       })),
   };
-});
+}
 
 export type CategoryOrder = 'a_to_z' | 'count';
-
-const categories = once(async (path) => list(await apiGet(path)).map(toCategory));
 
 export const loadCategories = (
   model: string,
   within: { game: number } | { parent: number },
   order: CategoryOrder = 'a_to_z',
   empty = false,
-): Promise<Category[]> =>
-  categories(
-    `${model}/Categories?${'game' in within ? `_idGameRow=${within.game}` : `_idCategoryRow=${within.parent}`}&_sSort=${order}&_bShowEmpty=${empty}`,
-  );
+): Promise<Category[]> => {
+  const path = `${model}/Categories?${'game' in within ? `_idGameRow=${within.game}` : `_idCategoryRow=${within.parent}`}&_sSort=${order}&_bShowEmpty=${empty}`;
+  return kept(keys.kept('categories', path), async () => list(await apiGet(path)).map(toCategory));
+};
 
 export interface CategoryPage {
   name: string;
@@ -154,18 +141,19 @@ export interface CategoryPage {
   game: EntryGame | null;
 }
 
-export const loadCategory = once(async (path): Promise<CategoryPage> => {
-  const category = await apiGet<any>(`${path}/ProfilePage`);
-  if (!category?._sName) throw new ApiError('shape');
-  return { name: plainName(category._sName), about: plainText(category._sText), game: toEntryGame(category._aGame) };
-});
+export const loadCategory = (model: string, id: number): Promise<CategoryPage> =>
+  kept(keys.kept('category', model, id), async () => {
+    const category = await apiGet<any>(`${model}Category/${id}/ProfilePage`);
+    if (!category?._sName) throw new ApiError('shape');
+    return { name: plainName(category._sName), about: plainText(category._sText), game: toEntryGame(category._aGame) };
+  });
 
 const ways = new Map<string, Category[]>();
 /** Keeps the way to a category that is on screen, so that opening it needs no search. */
 export const rememberPath = (model: string, path: Category[]): void => void (path.length && ways.set(model + path.at(-1)!.id, path));
 
 /** Finds a category below the given ones. GameBanana does not say where a category belongs. */
-export async function categoryPath(model: string, id: number, roots: Category[]): Promise<Category[] | null> {
+export async function categoryPath(model: string, id: number, roots: Category[], signal?: AbortSignal): Promise<Category[] | null> {
   const known = ways.get(model + id);
   if (known) return known;
   let level = roots.map((category) => [category]);
@@ -177,6 +165,7 @@ export async function categoryPath(model: string, id: number, roots: Category[])
     const parents = level.filter((path) => path.at(-1)!.inside > 0);
     // A few at a time, to go easy on GameBanana.
     for (let i = 0; i < parents.length; i += 4) {
+      if (signal?.aborted) return null;
       const kids = await Promise.all(parents.slice(i, i + 4).map((path) => loadCategories(model, { parent: path.at(-1)!.id }, 'a_to_z', true)));
       kids.forEach((inside, k) => next.push(...inside.map((category) => [...parents[i + k]!, category])));
       const hit = next.find((path) => path.at(-1)!.id === id);
@@ -205,14 +194,13 @@ export async function allCategories(model: string, roots: Category[], add: (path
   }
 }
 
-
-const art = once(async (id) => (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/games/${id}`)}`))?._aGame?._sBackgroundUrl || '');
 /** The wide artwork of a game, or nothing: small games have none, and a page is fine without. */
-export const loadArtwork = (id: number): Promise<string> => art(String(id)).catch(() => '');
+export const loadArtwork = (id: number): Promise<string> =>
+  kept(keys.kept('artwork', id), async () => (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/games/${id}`)}`))?._aGame?._sBackgroundUrl || '').catch(() => '');
 
 export type GameSet = 'Trending' | 'Classics' | 'New';
 
-const topGames = once(async (): Promise<Record<GameSet, GameWithCount[]>> => {
+export async function readTopGames(): Promise<Record<GameSet, GameWithCount[]>> {
   const answer = await apiGet<any>('Util/Homepage/TopGames');
   if (!answer?.Trending) throw new ApiError('shape');
   const read = (set: unknown) =>
@@ -221,22 +209,23 @@ const topGames = once(async (): Promise<Record<GameSet, GameWithCount[]>> => {
       return game ? [{ ...game, banner: picture(g._sBannerUrl), mods: g._aModCounts?.Mod ?? 0 }] : [];
     });
   return { Trending: read(answer.Trending), Classics: read(answer.Classics), New: read(answer.New) };
-});
-export const loadTopGames = (): Promise<Record<GameSet, GameWithCount[]>> => topGames('');
-
-export async function findGames(name: string): Promise<EntryGame[]> {
-  const answer = await apiGet<any>(`Util/Game/NameMatch?_sName=${encodeURIComponent(name)}`);
-  return list(answer?._aRecords).flatMap((g) => toEntryGame(g) ?? []);
 }
+export const loadTopGames = (): Promise<Record<GameSet, GameWithCount[]>> => kept(keys.kept('top games'), () => readTopGames());
 
-export const loadBest = async (game: number): Promise<Entry[]> => {
-  const answer = await apiGet<unknown>(`Game/${game}/TopSubs`);
+export const findGames = (name: string): Promise<EntryGame[]> =>
+  kept([...keys.search, 'games by name', name], async () => {
+    const answer = await apiGet<any>(`Util/Game/NameMatch?_sName=${encodeURIComponent(name)}`);
+    return list(answer?._aRecords).flatMap((g) => toEntryGame(g) ?? []);
+  });
+
+export const loadBest = async (game: number, signal?: AbortSignal): Promise<Entry[]> => {
+  const answer = await apiGet<unknown>(`Game/${game}/TopSubs`, { signal });
   // The same mod can win more than one period.
   return list(answer).flatMap((record) => toEntries([record]));
 };
 
-export async function loadPicks(): Promise<Entry[]> {
-  const picks = toEntries(await apiGet('Util/Homepage/Features'));
+export async function loadPicks(signal?: AbortSignal): Promise<Entry[]> {
+  const picks = toEntries(await apiGet('Util/Homepage/Features', { signal }));
   if (!picks.length) throw new ApiError('shape');
   const order = ['today', 'yesterday', '3day'];
   const place = (entry: Entry) => (order.includes(entry.period) ? order.indexOf(entry.period) : order.length);
@@ -253,8 +242,8 @@ export interface Spotlight {
   groups: Group[];
 }
 
-export async function loadSpotlight(path: string): Promise<Spotlight> {
-  const answer = await apiGet<any>(`${path}/CommunitySpotlight`);
+export async function loadSpotlight(path: string, signal?: AbortSignal): Promise<Spotlight> {
+  const answer = await apiGet<any>(`${path}/CommunitySpotlight`, { signal });
   if (!Array.isArray(answer?._aContent)) throw new ApiError('shape');
   const groups = (records: unknown, model: string) =>
     list(records).flatMap((record): Group[] => {
@@ -270,6 +259,6 @@ export interface Rule {
   /** HTML, only to be shown through `safeHtml`. */
   text: string;
 }
-export const loadGuides = async (game: number): Promise<Entry[]> => toEntries((await apiGet<any>(`Game/${game}/GetStartedPage`))?._aEssentialSubmissions);
-export const loadRules = async (game: number): Promise<Rule[]> =>
-  list(await apiGet(`Game/${game}/Rules`)).map((r) => ({ id: r._idRow, name: plainName(r._sName), text: r._sText ?? '' }));
+export const loadGuides = async (game: number, signal?: AbortSignal): Promise<Entry[]> => toEntries((await apiGet<any>(`Game/${game}/GetStartedPage`, { signal }))?._aEssentialSubmissions);
+export const loadRules = async (game: number, signal?: AbortSignal): Promise<Rule[]> =>
+  list(await apiGet(`Game/${game}/Rules`, { signal })).map((r) => ({ id: r._idRow, name: plainName(r._sName), text: r._sText ?? '' }));

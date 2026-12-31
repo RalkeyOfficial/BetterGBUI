@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { EntryGame } from '../../api/entries';
-import { type GameSet, loadPicks, loadSpotlight, loadTopGames } from '../../api/games';
+import { type GameSet, loadPicks, loadSpotlight, readTopGames } from '../../api/games';
 import { type FeedSort, homeFeed } from '../../api/lists';
 import { type View, viewHref } from '../../mode';
 import { gb } from '../../origin';
@@ -38,9 +38,9 @@ const ORDERS: { value: FeedSort; name: string }[] = [
 const FOLLOWED = '_bFilterBySubscribedGames';
 
 const address = useAddress();
-const picks = useLoad(loadPicks);
-const games = useLoad(loadTopGames);
-const spotlight = useLoad(() => loadSpotlight('Util/Homepage'));
+const picks = useLoad((signal) => loadPicks(signal), () => keys.feed('picks'));
+const games = useLoad(() => readTopGames(), () => keys.kept('top games'));
+const spotlight = useLoad((signal) => loadSpotlight('Util/Homepage', signal), () => keys.feed('spotlight'));
 const set = ref<GameSet>('Trending');
 const hiding = ref(false);
 /** Counts what was picked, because the field has to be empty again after each one. */
@@ -51,9 +51,16 @@ function hide(game: EntryGame) {
 }
 
 const artwork = ref('');
-watch(picks.data, async (found) => {
-  if (found) artwork.value = await pickArtwork(found);
-});
+const stopPicking = watch(
+  picks.data,
+  async (found) => {
+    if (!found) return;
+    // One is enough, so it does not change when the picks are refreshed.
+    nextTick(() => stopPicking());
+    artwork.value = await pickArtwork(found);
+  },
+  { immediate: true },
+);
 
 const order = computed<FeedSort>({
   get: () => ORDERS.find((o) => o.value === address.value.searchParams.get('_sSort'))?.value ?? 'default',
@@ -73,7 +80,7 @@ watch(
     if (list.items.value.length || list.state.value === 'done' || parts.value.includes('ready')) emit('ready');
     else if (list.state.value === 'failed' && !parts.value.includes('loading')) emit('failed', list.error.value);
   },
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 );
 </script>
 

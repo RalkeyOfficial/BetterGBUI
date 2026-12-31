@@ -15,9 +15,9 @@ export const keys = {
   game: (id: number) => ['game', id],
   /** Whatever this kind of thing is. */
   of: (model: string, id: number): QueryKey => (model === 'Member' ? keys.member(id) : model === 'Game' ? keys.game(id) : keys.post(model, id)),
-  category: (model: string, id: number) => ['category', model, id],
-  /** The orders and filters of a section. */
-  config: (model: string) => ['config', model],
+  file: (id: number) => ['file', id],
+  /** What hardly ever changes and is the same for everyone. It stays for as long as the page is open. */
+  kept: (name: string, ...of: (string | number | boolean)[]) => ['kept', name, ...of],
   /** Lists over all of GameBanana. */
   feed: (name: string) => ['feed', name],
   search: ['search'],

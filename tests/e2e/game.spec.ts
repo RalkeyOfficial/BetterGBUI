@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { gamePage, record } from '../fixtures/lists.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { asGuest, expect, SITE, test } from './extension';
+import { asGuest, expect, quiet, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const tiles = (page: Page) => view(page).getByRole('article');
@@ -381,4 +381,36 @@ test('About shows the icon of the mod manager', async ({ page, server }) => {
   server.set('Game/1/ProfilePage', { body: gamePage(1, { _aModInstallers: [{ _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1`, _sIconUrl: `${SITE}/pictures/hedge.png` }] }) });
   await open(page, '/?bgbui=game/1/about');
   await expect(view(page).getByRole('link', { name: 'HedgeModManager' }).locator('img')).toHaveAttribute('src', `${SITE}/pictures/hedge.png`);
+});
+
+test('a game shows at once when you come back to it, and asks nothing', async ({ page, server }) => {
+  await open(page, '/games/1');
+  await expect(tiles(page).first()).toContainText('Mod 1');
+  await expect(best(page)).toBeVisible();
+  await expect.poll(() => categories(page).getByRole('link').count()).toBeGreaterThan(1);
+  await tiles(page).first().getByRole('link', { name: /Mod 1/ }).click();
+  await expect(page).toHaveURL(`${SITE}/mods/1`);
+  await expect(view(page).getByRole('heading', { level: 1 })).toContainText('Mod 1');
+  await quiet(server);
+  const before = server.hits.length;
+  const known = await page.evaluate(async () => {
+    history.back();
+    await new Promise((done) => setTimeout(done, 150));
+    const root = document.querySelector('bgbui-view')!.shadowRoot!;
+    return [root.querySelector('h1')?.textContent, root.querySelectorAll('article').length > 5];
+  });
+  expect(known).toEqual(['Sonic Frontiers', true]);
+  await quiet(server);
+  expect(server.hits.slice(before).filter((h) => !/\.(jpg|png|webp)$/.test(h.path)).map((h) => h.path)).toEqual([]);
+});
+
+test('a game keeps your subscription while you look around', async ({ page, server }) => {
+  await open(page, '/games/1');
+  await view(page).getByRole('button', { name: 'Subscribe', exact: true }).click();
+  await expect(view(page).getByRole('button', { name: 'Subscribed' })).toBeVisible();
+  await tabs(page).getByRole('link', { name: 'About' }).click();
+  await expect(view(page).getByRole('button', { name: 'Subscribed' })).toBeVisible();
+  await tabs(page).getByRole('link', { name: /^Mods/ }).click();
+  await expect(view(page).getByRole('button', { name: 'Subscribed' })).toBeVisible();
+  expect(server.count('Game/1/ProfilePage')).toBe(1);
 });

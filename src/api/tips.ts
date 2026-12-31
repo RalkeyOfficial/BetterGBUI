@@ -13,8 +13,8 @@ export interface Tip {
 /** The kinds of posts that can get tips. */
 export const WITH_TIPS = ['Mod', 'Wip', 'Question', 'Tutorial'];
 
-export async function loadTips(model: string, id: number): Promise<Tip[]> {
-  const records = (await apiGet<any>(`${model}/${id}/Tips`))?._aRecords;
+export async function loadTips(model: string, id: number, signal?: AbortSignal): Promise<Tip[]> {
+  const records = (await apiGet<any>(`${model}/${id}/Tips`, { signal }))?._aRecords;
   return (Array.isArray(records) ? records : [])
     .filter((tip) => tip?._idRow && typeof tip._sText === 'string')
     .map((tip) => ({ id: count(tip._idRow), text: tip._sText, done: tip._bIsComplete === true, by: nameFrom(tip._aSuggestor?._sName) }));

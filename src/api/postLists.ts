@@ -1,8 +1,10 @@
+import type { QueryKey } from '@tanstack/vue-query';
 import { count, type Entry, nameFrom, text, toEntry } from './entries';
 import { type ListSource, loadPage, sectionList } from './lists';
 import { type Member, toMember } from './people';
 import type { Post } from './post';
 import { viewHref } from '../mode';
+import { keys } from '../queries/keys';
 
 export interface Update {
   key: number;
@@ -158,7 +160,9 @@ export interface Around {
   /** The whole list. */
   href: string;
   most: number;
-  load(): Promise<Entry[]>;
+  /** Where it is remembered. Several posts can have the same one. */
+  key: QueryKey;
+  load(signal?: AbortSignal): Promise<Entry[]>;
 }
 
 /** Other posts that someone who reads this one may want to see. */
@@ -170,7 +174,8 @@ export function moreAround(post: Post): Around[] {
       title,
       href: href || all.href,
       most,
-      load: async () => (await sectionList(model, { sort: '', filters: {} }, { [filter]: value })(1)).items.filter((e) => e.key !== post.key).slice(0, most),
+      key: [...keys.feed('around'), model, filter, value],
+      load: async (signal) => (await sectionList(model, { sort: '', filters: {} }, { [filter]: value })(1, signal)).items,
     };
   };
   const category = post.categories.at(-1);

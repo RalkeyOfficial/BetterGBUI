@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import type { Entry } from '../../api/entries';
 import { loadBest } from '../../api/games';
 import { viewHref } from '../../mode';
+import { keys } from '../../queries/keys';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import Choices from './Choices.vue';
@@ -25,7 +26,7 @@ const PERIODS = [
 const TURN = 7000;
 const GAP = 12;
 
-const best = useLoad(() => loadBest(props.game), () => props.game);
+const best = useLoad((signal) => loadBest(props.game, signal), () => [...keys.game(props.game), 'best']);
 const slides = computed(() =>
   PERIODS.map((period) => ({ ...period, winners: (best.data.value ?? []).filter((e) => e.period === period.value) })).filter((s) => s.winners.length),
 );

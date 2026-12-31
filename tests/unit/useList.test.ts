@@ -294,20 +294,20 @@ test('the first page can be read without changing the list', async () => {
   scopes.push(scope);
   const load = vi.fn();
   const first = scope.run(() => useFirstPage<Item>(() => ['test', 'a'], () => load, () => true))!;
-  expect(first.value).toMatchObject({ total: 6, items: [{ key: 2 }, { key: 3 }] });
+  expect(first.data.value).toMatchObject({ total: 6, items: [{ key: 2 }, { key: 3 }] });
   expect(list.pages.value).toBe(2);
   expect(load).not.toHaveBeenCalled();
 });
 
-test('a first page is unknown until it is there, null when it fails, and not asked for when it is not wanted', async () => {
+test('a first page says when it fails, and is not asked for when it is not wanted', async () => {
   const scope = effectScope();
   scopes.push(scope);
   const wanted = ref(false);
   const load = vi.fn(() => Promise.reject(new Error('down')));
   const first = scope.run(() => useFirstPage<Item>(() => ['test'], () => load, () => wanted.value))!;
   await flushPromises();
-  expect([first.value, load.mock.calls.length]).toEqual([undefined, 0]);
+  expect([first.data.value, first.failed.value, load.mock.calls.length]).toEqual([null, false, 0]);
   wanted.value = true;
   await flushPromises();
-  expect([first.value, load.mock.calls.length]).toEqual([null, 1]);
+  expect([first.data.value, first.failed.value, load.mock.calls.length]).toEqual([null, true, 1]);
 });

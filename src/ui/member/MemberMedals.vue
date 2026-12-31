@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { loadMedals, loadProgress } from '../../api/profileLists';
+import { keys } from '../../queries/keys';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import TimeAgo from '../post/TimeAgo.vue';
@@ -9,7 +10,10 @@ import PartLinks from './PartLinks.vue';
 
 const props = defineProps<{ part: string }>();
 const { profile } = useMember();
-const { data, failed, retry } = useLoad(async () => (props.part === 'medals' ? { medals: await loadMedals(profile.id) } : { progress: await loadProgress(profile.id) }), () => props.part);
+const { data, failed, retry } = useLoad(
+  async (signal) => (props.part === 'medals' ? { medals: await loadMedals(profile.id, signal) } : { progress: await loadProgress(profile.id, signal) }),
+  () => [...keys.member(profile.id), props.part],
+);
 
 const GRADES = { legendary: 'Legendary', rare: 'Rare', normal: 'Normal' };
 const groups = computed(() => {

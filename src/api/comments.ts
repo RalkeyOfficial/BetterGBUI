@@ -87,8 +87,8 @@ export const replyList =
     loadPage(`Post/${id}/Posts`, { _nPage: page, _nPerpage: 20 }, toComment, signal);
 
 /** Who placed the stamps on a comment. Each person is a link, as HTML. */
-export async function loadStampers(id: number): Promise<(Stamp & { people: string[] })[]> {
-  const all = list(await apiGet(`Post/${id}/Stamps`)).filter((s) => s?._sTitle);
+export async function loadStampers(id: number, signal?: AbortSignal): Promise<(Stamp & { people: string[] })[]> {
+  const all = list(await apiGet(`Post/${id}/Stamps`, { signal })).filter((s) => s?._sTitle);
   return all.map((s) => ({ ...toStamp(s), people: list(s._aStampers).filter((p) => typeof p === 'string') }));
 }
 

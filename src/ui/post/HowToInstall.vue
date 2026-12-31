@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { loadInstall } from '../../api/post';
+import { keys } from '../../queries/keys';
 import PartFailed from '../browse/PartFailed.vue';
 import { useLoad } from '../browse/useLoad';
 import { usePost } from './context';
 import RichText from './RichText.vue';
 
 const { post } = usePost();
-const { data: how, failed, retry } = useLoad(() => loadInstall(post.model, post.id));
+const { data: how, failed, retry } = useLoad((signal) => loadInstall(post.model, post.id, signal), () => [...keys.post(post.model, post.id), 'install']);
 const buttons = computed(() => post.files?.some((f) => f.installers.length));
 </script>
 

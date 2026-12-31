@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { loadPicks } from '../../api/games';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
 import Listing from '../browse/Listing.vue';
 import Picks from '../browse/Picks.vue';
 import { useLoad } from '../browse/useLoad';
@@ -14,7 +15,7 @@ const SECTIONS = ['Mod', 'Wip', 'Tutorial', 'Sound', 'Tool', 'Thread', 'Blog'];
 
 const model = computed(() => (props.view.name === 'featured' ? props.view.model : 'Mod'));
 const sections = computed(() => (SECTIONS.includes(model.value) ? SECTIONS : [...SECTIONS, model.value]));
-const picks = useLoad(loadPicks);
+const picks = useLoad((signal) => loadPicks(signal), () => keys.feed('picks'));
 </script>
 
 <template>

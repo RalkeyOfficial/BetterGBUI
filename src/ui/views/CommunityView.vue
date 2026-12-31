@@ -4,6 +4,7 @@ import { loadSpotlight } from '../../api/games';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import { centerCurrent } from '../browse/centerCurrent';
 import EntryBanner from '../browse/EntryBanner.vue';
 import EntryStory from '../browse/EntryStory.vue';
@@ -27,10 +28,7 @@ const nameOf = (key: string) => (key === 'spotlight' ? 'Spotlight' : key === 're
 const href = (key: string) => viewHref({ name: 'community', tab: key });
 const current = (key: string) => (key === tab.value ? 'page' : undefined);
 
-const spotlight = useLoad(
-  async () => (tab.value === 'spotlight' ? loadSpotlight('Util/Homepage') : null),
-  () => tab.value === 'spotlight',
-);
+const spotlight = useLoad((signal) => loadSpotlight('Util/Homepage', signal), () => keys.feed('spotlight'), () => tab.value === 'spotlight');
 
 let settled = false;
 function settle() {
@@ -38,10 +36,15 @@ function settle() {
   emit('ready');
 }
 const onFailed = (error: unknown) => !settled && emit('failed', error);
-watch([spotlight.data, spotlight.failed], () => {
-  if (spotlight.data.value) settle();
-  else if (spotlight.failed.value) onFailed(new Error('no spotlight'));
-});
+watch(
+  [tab, spotlight.data, spotlight.failed],
+  () => {
+    if (tab.value !== 'spotlight') return;
+    if (spotlight.data.value) settle();
+    else if (spotlight.failed.value) onFailed(new Error('no spotlight'));
+  },
+  { immediate: true },
+);
 
 const row = useTemplateRef('row');
 const center = () => row.value && centerCurrent(row.value);

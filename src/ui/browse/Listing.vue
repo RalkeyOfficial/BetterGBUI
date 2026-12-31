@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
-import { type ListConfig, loadConfig } from '../../api/games';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { readConfig } from '../../api/games';
 import { featuredList, filterKey, gameFeed, hasFilters, readQuery, sectionList, unsigned } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
 import { keys } from '../../queries/keys';
@@ -9,6 +9,7 @@ import { setQuery, useAddress } from '../views/router';
 import Choices from './Choices.vue';
 import EntryList from './EntryList.vue';
 import { useList } from './useList';
+import { useLoad } from './useLoad';
 
 const props = defineProps<{
   model: string;
@@ -47,8 +48,7 @@ const MATCHES = [
 
 const address = useAddress();
 const panelId = useId();
-const config = shallowRef<ListConfig | null>(null);
-const configFailed = ref(false);
+const { data: config, failed: configFailed } = useLoad(() => readConfig(props.model), () => keys.kept('config', props.model));
 const open = ref(false);
 
 const query = computed(() => readQuery(address.value));
@@ -90,22 +90,13 @@ const list = useList(
 
 // Only the first answer decides whether there is a page at all. Later the list itself says that it failed.
 let settled = false;
-watch(list.state, (state) => {
-  if (state === 'loading' || settled) return;
-  settled = true;
-  if (state === 'failed') emit('failed', list.error.value);
-  else emit('ready');
-});
-
 watch(
-  () => props.model,
-  async (model) => {
-    config.value = null;
-    configFailed.value = false;
-    const found = await loadConfig(model).catch(() => null);
-    if (model !== props.model) return;
-    config.value = found;
-    configFailed.value = !found;
+  list.state,
+  (state) => {
+    if (state === 'loading' || settled) return;
+    settled = true;
+    if (state === 'failed') emit('failed', list.error.value);
+    else emit('ready');
   },
   { immediate: true },
 );

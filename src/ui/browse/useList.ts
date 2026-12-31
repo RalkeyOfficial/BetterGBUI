@@ -5,6 +5,7 @@ import type { ListSource, Page, SectionCount } from '../../api/lists';
 import { put, write } from '../../queries/changes';
 import { FRESH, queryClient } from '../../queries/client';
 import { cameBack, pagesToShow, rememberPages, useAddress } from '../views/router';
+import type { Loaded } from './useLoad';
 
 export type ListState = 'loading' | 'ready' | 'failed' | 'done';
 
@@ -185,8 +186,12 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
   };
 }
 
-/** The first page of a list, which can also be on screen as a list. Undefined until it is known, null when it cannot be loaded. */
-export function useFirstPage<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, wanted: () => boolean): Readonly<Ref<Page<T> | null | undefined>> {
-  const { data, error } = usePages(key, source, { enabled: wanted });
-  return computed(() => (data.value ? { ...data.value.pages[0]!, total: totalOf(data.value.pages) } : error.value ? null : undefined));
+/** The first page of a list, which can also be on screen as a list. */
+export function useFirstPage<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, wanted?: () => boolean): Loaded<Page<T>> {
+  const { data, isLoadingError, refetch } = usePages(key, source, { enabled: wanted });
+  return {
+    data: computed(() => (data.value ? { ...data.value.pages[0]!, total: totalOf(data.value.pages) } : null)),
+    failed: isLoadingError,
+    retry: () => void refetch(),
+  };
 }

@@ -2,7 +2,8 @@
 import { ref } from 'vue';
 import { loadTips, removeTip, type Tip, toggleTip } from '../../api/tips';
 import { plainText } from '../../nav/html';
-import { after } from '../../queries/changes';
+import { write } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import ConfirmButton from './ConfirmButton.vue';
@@ -12,21 +13,21 @@ import RichText from './RichText.vue';
 import { useAct } from './useAct';
 
 const { post } = usePost();
+const tipsKey = [...keys.post(post.model, post.id), 'tips'];
 // An extra. Without it, the page still works.
-const { data: tips } = useLoad(() => loadTips(post.model, post.id));
+const { data: tips } = useLoad((signal) => loadTips(post.model, post.id, signal), () => tipsKey);
 
 const picked = ref<Tip | null>(null);
-const tipsOf = () => after.part(post.model, post.id, 'tips');
 const toggle = useAct(async () => {
   const { id } = picked.value!;
   const done = await toggleTip(id);
-  tips.value = tips.value!.map((tip) => (tip.id === id ? { ...tip, done: done ?? !tip.done } : tip));
-}, tipsOf);
+  await write<Tip[]>(tipsKey, (all) => all.map((tip) => (tip.id === id ? { ...tip, done: done ?? !tip.done } : tip)));
+}, () => [tipsKey]);
 const remove = useAct(async () => {
   const { id } = picked.value!;
   await removeTip(id);
-  tips.value = tips.value!.filter((tip) => tip.id !== id);
-}, tipsOf);
+  await write<Tip[]>(tipsKey, (all) => all.filter((tip) => tip.id !== id));
+}, () => [tipsKey]);
 
 function run(act: typeof toggle, tip: Tip): void {
   if (toggle.busy.value || remove.busy.value) return;

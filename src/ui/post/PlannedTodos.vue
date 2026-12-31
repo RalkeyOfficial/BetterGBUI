@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { viewHref } from '../../mode';
 import PartFailed from '../browse/PartFailed.vue';
-import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
-import { openTodos } from './openTodos';
+import { useOpenTodos } from './openTodos';
 import TodoItem from './TodoItem.vue';
 
 const { post } = usePost();
-const { data: todos, failed, retry } = useLoad(() => openTodos(post));
+const { data: todos, failed, retry } = useOpenTodos(post);
 </script>
 
 <template>

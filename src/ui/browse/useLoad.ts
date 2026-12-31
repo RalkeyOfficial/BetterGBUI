@@ -1,33 +1,17 @@
-import { onScopeDispose, type Ref, shallowRef, watch } from 'vue';
+import { type QueryKey, useQuery } from '@tanstack/vue-query';
+import { computed, type Ref } from 'vue';
+import { asks, queryClient } from '../../queries/client';
 
 export interface Loaded<T> {
-  data: Ref<T | null>;
-  failed: Ref<boolean>;
+  /** Null until it is there. */
+  data: Readonly<Ref<T | null>>;
+  /** There is nothing to show. A refresh that fails leaves what is there. */
+  failed: Readonly<Ref<boolean>>;
   retry(): void;
 }
 
-/** One part of a page, which can fail and be tried again without the rest. Loads again when its key changes. */
-export function useLoad<T>(load: () => Promise<T>, key: () => unknown = () => 0): Loaded<T> {
-  const data = shallowRef<T | null>(null);
-  const failed = shallowRef(false);
-  let turn = 0;
-
-  async function start() {
-    const mine = ++turn;
-    failed.value = false;
-    try {
-      const found = await load();
-      if (mine === turn) data.value = found;
-    } catch {
-      if (mine === turn) failed.value = true;
-    }
-  }
-
-  watch(key, () => {
-    data.value = null;
-    start();
-  });
-  start();
-  onScopeDispose(() => turn++);
-  return { data, failed, retry: () => void start() };
+/** One part of a page, which can fail and be tried again without the rest. */
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: () => QueryKey, wanted: () => boolean = () => true): Loaded<T> {
+  const { data, isLoadingError, refetch } = useQuery<T>(() => ({ queryKey: key(), queryFn: asks(load), enabled: wanted() }), queryClient);
+  return { data: computed(() => data.value ?? null), failed: isLoadingError, retry: () => void refetch() };
 }

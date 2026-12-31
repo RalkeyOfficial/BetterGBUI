@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type Category, categoryPath, type GamePage, loadArtwork, loadCategories, loadCategory, loadGame } from '../../api/games';
+import { type Category, categoryPath, type GamePage, loadArtwork, loadCategories, loadCategory, loadGame, readGame } from '../../api/games';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
 import AboutGame from '../browse/AboutGame.vue';
 import Artwork from '../browse/Artwork.vue';
 import Carousel from '../browse/Carousel.vue';
@@ -16,6 +17,7 @@ import GetStarted from '../browse/GetStarted.vue';
 import Listing from '../browse/Listing.vue';
 import { REPLY_MODELS } from '../browse/replyModels';
 import ReplyList from '../browse/ReplyList.vue';
+import { useLoad } from '../browse/useLoad';
 import { hasFilters, readQuery } from '../../api/lists';
 import { useAddress } from './router';
 
@@ -36,29 +38,36 @@ interface Shown {
 const PATIENCE = 1200;
 
 const address = useAddress();
-const shown = shallowRef<Shown | null>(null);
+const found = shallowRef<Shown | null>(null);
+/** The game on screen, or on its way there. */
+const gameId = ref(0);
+const { data: latest } = useLoad((signal) => readGame(gameId.value, signal), () => keys.game(gameId.value), () => gameId.value > 0);
+const shown = computed(() => found.value && { ...found.value, game: latest.value?.id === found.value.game?.id ? latest.value : found.value.game });
 const artwork = ref('');
 const top = useTemplateRef('top');
-let turn = 0;
-onBeforeUnmount(() => turn++);
+let turn = new AbortController();
+onBeforeUnmount(() => turn.abort());
 
 /** Whether the keyboard is at the line that says the page is loading. */
 const focused = () => !shown.value && !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
 
-async function find(view: GameViewName): Promise<Shown> {
+async function find(view: GameViewName, signal: AbortSignal): Promise<Shown> {
   const rootsOf = async (game: GamePage, model: string) =>
     model === 'Mod' ? game.categories : loadCategories(model, { game: game.id }, 'a_to_z', true).catch(() => []);
   if (view.name === 'game') {
+    gameId.value = view.id;
     const game = await loadGame(view.id);
     return { game, tab: view.tab, path: [], roots: isSectionTab(view.tab) ? await rootsOf(game, view.tab) : [] };
   }
   const { model, id } = view;
-  const category = await loadCategory(`${model}Category/${id}`);
+  const category = await loadCategory(model, id);
   const alone = [{ id, name: category.name, count: 0, inside: 0, icon: '' }];
   if (!category.game) return { game: null, tab: model, path: alone, roots: [] };
+  if (signal.aborted) throw signal.reason;
+  gameId.value = category.game.id;
   const game = await loadGame(category.game.id);
   const roots = await rootsOf(game, model);
-  const later = categoryPath(model, id, roots).catch(() => null);
+  const later = categoryPath(model, id, roots, signal).catch(() => null);
   const path = await Promise.race([later, new Promise<undefined>((resolve) => setTimeout(resolve, PATIENCE))]);
   return { game, tab: model, roots, path: path ?? alone, later: path === undefined ? later : undefined };
 }
@@ -67,23 +76,24 @@ watch(
   () => props.view as GameViewName,
   async (view) => {
     if (view.name !== 'game' && view.name !== 'category') return;
-    const mine = ++turn;
+    turn.abort();
+    const { signal } = (turn = new AbortController());
     try {
-      const found = await find(view);
-      if (mine !== turn) return;
-      if (found.game?.id !== shown.value?.game?.id) {
+      const next = await find(view, signal);
+      if (signal.aborted) return;
+      if (next.game?.id !== shown.value?.game?.id) {
         artwork.value = '';
-        const id = found.game?.id;
+        const id = next.game?.id;
         if (id) loadArtwork(id).then((src) => shown.value?.game?.id === id && (artwork.value = src));
       }
       const waited = focused();
-      shown.value = found;
+      found.value = next;
       if (waited) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
-      found.later?.then((path) => path && mine === turn && (shown.value = { ...found, path }));
-      document.title = [found.path.at(-1)?.name ?? (found.tab === 'Mod' ? '' : gameTabName(found.tab)), found.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
-      if (!isSectionTab(found.tab) && ['start', 'about'].includes(found.tab)) settle();
+      next.later?.then((path) => path && !signal.aborted && (found.value = { ...next, path }));
+      document.title = [next.path.at(-1)?.name ?? (next.tab === 'Mod' ? '' : gameTabName(next.tab)), next.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
+      if (!isSectionTab(next.tab) && ['start', 'about'].includes(next.tab)) settle();
     } catch (error) {
-      if (mine === turn) emit('failed', error);
+      if (!signal.aborted) emit('failed', error);
     }
   },
   { immediate: true },

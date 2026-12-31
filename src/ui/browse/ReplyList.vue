@@ -43,11 +43,15 @@ const list = useList(
   () => [...keys.feed('replies'), { game: props.game, member: props.member, model: model.value }],
   () => replyList({ model: model.value || undefined, game: props.game, member: props.member }),
 );
-watch(list.state, (state) => {
-  if (state === 'loading') return;
-  if (state === 'failed' && !list.items.value.length) emit('failed', list.error.value);
-  else emit('ready');
-});
+watch(
+  list.state,
+  (state) => {
+    if (state === 'loading') return;
+    if (state === 'failed' && !list.items.value.length) emit('failed', list.error.value);
+    else emit('ready');
+  },
+  { immediate: true },
+);
 </script>
 
 <template>

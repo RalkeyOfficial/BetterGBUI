@@ -13,6 +13,7 @@ import { allCategories, type Category, loadCategories, rememberPath } from '../.
 import { viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import { goTo } from '../views/router';
@@ -53,7 +54,7 @@ const levels = useLoad(
     );
     return found.map((level, i) => (!path[i] || level.some((c) => c.id === path[i]!.id) ? level : [...level, path[i]!]));
   },
-  () => JSON.stringify([props.model, props.game, props.path.map((c) => c.id), order.value, withEmpty.value]),
+  () => keys.kept('levels', props.model, props.game, props.path.map((c) => c.id).join(), order.value, withEmpty.value),
 );
 // The previous categories stay on screen until the next ones are there.
 const known = shallowRef<Category[][]>([]);

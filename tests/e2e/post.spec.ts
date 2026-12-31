@@ -277,6 +277,7 @@ test('more from the maker comes when it is near', async ({ page, server }) => {
   await part(page, 'Details').scrollIntoViewIfNeeded();
   const more = part(page, 'More from Maker 7');
   await expect(more.getByRole('article')).toHaveCount(4);
+  await expect(more.locator(`a[href$="/mods/${FULL}"]`)).toHaveCount(0);
   await expect(more.getByRole('link', { name: 'Show all' })).toHaveAttribute('href', `${SITE}/mods?_aFilters%5BGeneric_Submitter%5D=7`);
   await expect(part(page, 'WiPs from Maker 7').getByRole('article')).toHaveCount(2);
   await expect(part(page, 'More in Sonic').getByRole('article')).toHaveCount(4);

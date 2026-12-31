@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { type GamePage, loadSpotlight } from '../../api/games';
+import { keys } from '../../queries/keys';
 import Icon from '../Icon.vue';
 import EntryBanner from './EntryBanner.vue';
 import EntryStory from './EntryStory.vue';
@@ -9,7 +10,7 @@ import { useLoad } from './useLoad';
 
 const props = defineProps<{ game: GamePage }>();
 
-const spotlight = useLoad(() => loadSpotlight(`Game/${props.game.id}`), () => props.game.id);
+const spotlight = useLoad((signal) => loadSpotlight(`Game/${props.game.id}`, signal), () => [...keys.game(props.game.id), 'spotlight']);
 const released = computed(() => {
   const date = new Date(`${props.game.released.slice(0, 10)}T00:00:00`);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });

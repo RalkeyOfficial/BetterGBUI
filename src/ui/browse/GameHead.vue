@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import { follow } from '../../api/acts';
 import type { GamePage } from '../../api/games';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
-import { after } from '../../queries/changes';
+import { after, write } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import { account } from '../account';
 import { amount } from '../format';
 import Icon from '../Icon.vue';
@@ -20,14 +20,9 @@ const UPLOAD = [
   { title: 'Social sections', models: ['Article', 'Blog', 'Event', 'News', 'Poll', 'Question', 'Thread', 'Ware'] },
 ];
 
-const subscription = ref(props.game.subscription);
-const subscribers = ref(props.game.subscribers);
 const { busy, failed, run } = useAct(async () => {
-  const now = await follow('Game', props.game.id, subscription.value);
-  subscription.value = now.subscription;
-  subscribers.value = now.subscribers ?? subscribers.value;
-  // The page may be shown again without asking GameBanana for it.
-  Object.assign(props.game, { subscription: subscription.value, subscribers: subscribers.value });
+  const now = await follow('Game', props.game.id, props.game.subscription);
+  await write<GamePage>(keys.game(props.game.id), (game) => ({ ...game, subscription: now.subscription, subscribers: now.subscribers ?? game.subscribers }));
 }, (me) => after.follow('Game', props.game.id, me));
 </script>
 
@@ -36,11 +31,11 @@ const { busy, failed, run } = useAct(async () => {
     <img v-if="game.banner" class="banner" :src="game.banner" alt="" />
     <div class="who">
       <h1 data-focus tabindex="-1">{{ game.name }}</h1>
-      <span class="muted">{{ amount(subscribers, 'subscriber') }}</span>
+      <span class="muted">{{ amount(game.subscribers, 'subscriber') }}</span>
     </div>
     <div class="acts">
-      <button type="button" class="btn" :class="{ on: subscription }" :aria-pressed="!!subscription" :disabled="busy" @click="run">
-        <Icon :name="subscription ? 'check' : 'plus'" />{{ subscription ? 'Subscribed' : 'Subscribe' }}
+      <button type="button" class="btn" :class="{ on: game.subscription }" :aria-pressed="!!game.subscription" :disabled="busy" @click="run">
+        <Icon :name="game.subscription ? 'check' : 'plus'" />{{ game.subscription ? 'Subscribed' : 'Subscribe' }}
       </button>
       <MenuButton label="Upload for this game" fixed>
         <template #button><Icon name="upload" /><span>Upload<span class="long"> for this game</span></span><Icon name="chevron-down" /></template>

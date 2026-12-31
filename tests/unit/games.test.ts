@@ -1,9 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { follow } from '../../src/api/acts';
-import { categoryPath, loadCategories, loadConfig, loadGame } from '../../src/api/games';
+import { categoryPath, loadCategories, readConfig, loadGame } from '../../src/api/games';
+import { queryClient } from '../../src/queries/client';
 import { json, stubFetch } from './fetch';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  queryClient.clear();
+  vi.unstubAllGlobals();
+});
 
 const category = (id: number, name: string, inside = 0) => ({ _idRow: id, _sName: name, _nItemCount: 5, _nCategoryCount: inside, _sIconUrl: '' });
 
@@ -49,7 +53,7 @@ test('what a section offers', async () => {
       ],
     }),
   });
-  expect(await loadConfig('Tool')).toEqual({
+  expect(await readConfig('Tool')).toEqual({
     sorts: [{ value: 'Generic_Newest', name: 'Newest' }],
     switches: [{ key: 'Generic_WasFeatured', name: 'Featured' }],
     selects: [{ key: 'X', name: 'State', options: [{ value: 'a', name: 'A' }] }],
