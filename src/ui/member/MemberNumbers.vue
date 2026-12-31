@@ -18,7 +18,7 @@ const all: { key: keyof Numbers; name: string; href?: string }[] = [
   { key: 'featured', name: 'Featured', href: to('featured') },
   { key: 'thanked', name: 'Thanked' },
 ];
-const known = computed(() => numbers.value ?? profile.numbers);
+const known = computed(() => ({ ...numbers.value, ...profile.numbers }));
 const shown = computed(() => all.filter(({ key }) => !numbers.value || known.value[key] !== undefined));
 </script>
 

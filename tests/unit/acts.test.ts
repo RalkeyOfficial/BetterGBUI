@@ -79,3 +79,29 @@ test('a refusal comes with GameBanana\'s own words', async () => {
   expect(await refuse(200, { _sErrorCode: 'NO', _sErrorMessage: 'Not today' })).toBe('Not today');
   expect(await refuse(500, {})).toBe('');
 });
+
+test('points go to a member with a message', async () => {
+  const answer = { 'Member/2/DonatePoints': { _sSuccessMessage: 'You donated <b>50</b> points.' } };
+  expect(await sent(answer, () => acts.donate(2, 50, 'Thanks'))).toEqual([['POST Member/2/DonatePoints {"_nAmount":50,"_sMessage":"Thanks"}'], 'You donated 50 points.']);
+});
+
+test('requests, subscribers, subscriptions and memberships change with one request each', async () => {
+  const calls: [string, () => Promise<unknown>][] = [
+    ['PATCH Member/Buddy/9/Accept', () => acts.answerBuddy(9, true)],
+    ['PATCH Member/Buddy/9/Decline', () => acts.answerBuddy(9, false)],
+    ['DELETE Subscription/5/Revoke', () => acts.revokeSubscriber(5)],
+    ['DELETE Subscription/6', () => acts.unsubscribe(6)],
+    ['PATCH Member/1/LeaveGuild {"_sGuildType":"Club","_idGuildRow":7}', () => acts.leaveGuild(1, 'Club', 7)],
+  ];
+  for (const [request, act] of calls) expect((await sent({ [request.split(' ')[1]!]: {} }, act))[0]).toEqual([request]);
+});
+
+test('who asked whom is in the own lists of requests', async () => {
+  const lists = (inside: number[], out: number[]) => {
+    const list = (ids: number[], as: string) => ({ _aMetadata: { _nRecordCount: ids.length, _nPerpage: 15, _bIsComplete: true }, _aRecords: ids.map((id) => ({ [as]: { _idRow: id, _sName: `M${id}`, _sProfileUrl: `https://gamebanana.com/members/${id}` } })) });
+    return { 'Member/1/IncomingBuddyRequests': list(inside, '_aSender'), 'Member/1/OutgoingBuddyRequests': list(out, '_aRecipient') };
+  };
+  expect((await sent(lists([9], [8]), () => acts.whoAsked(9, 1)))[1]).toBe('them');
+  expect((await sent(lists([8], [9]), () => acts.whoAsked(9, 1)))[1]).toBe('me');
+  expect((await sent(lists([], []), () => acts.whoAsked(9, 1)))[1]).toBeNull();
+});

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { viewHref } from '../../mode';
 import { gb, original } from '../../origin';
 import { account } from '../account';
@@ -7,15 +7,28 @@ import Crumbs from '../browse/Crumbs.vue';
 import { day, lasting } from '../format';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
+import FollowButton from '../post/FollowButton.vue';
 import MemberFace from '../post/MemberFace.vue';
 import TimeAgo from '../post/TimeAgo.vue';
 import { copy } from '../post/toast';
+import { useAct } from '../post/useAct';
+import BuddyButton from './BuddyButton.vue';
 import { useMember } from './context';
+import DonateForm from './DonateForm.vue';
 
 const { profile } = useMember();
 const href = viewHref({ name: 'member', id: profile.id, tab: 'overview', part: '' });
 const crumbs = [{ name: 'Members', href: gb('/members') }, { name: profile.name, href }];
 const namePicture = computed(() => account.value?.prefs.namePictures !== false && profile.namePicture);
+
+const refused = ref('');
+const donating = ref(false);
+const donate = useAct(async () => {
+  donating.value = true;
+});
+function followed(now: { subscription: number | null; subscribers: number }): void {
+  Object.assign(profile, now, { numbers: { ...profile.numbers, subscribers: now.subscribers } });
+}
 </script>
 
 <template>
@@ -50,11 +63,21 @@ const namePicture = computed(() => account.value?.prefs.namePictures !== false &
       <span>ID {{ profile.id }}</span>
     </p>
     <div class="acts member-acts">
+      <template v-if="!profile.own">
+        <FollowButton uncounted :class="{ main: !profile.subscription }" model="Member" :id="profile.id" :subscription="profile.subscription" :subscribers="profile.subscribers" @change="followed" @failed="refused = $event" />
+        <BuddyButton @failed="refused = $event" />
+      </template>
       <MenuButton label="More" icon="ellipsis" icon-only fixed>
+        <template v-if="!profile.own">
+          <button type="button" @click="donate.run"><Icon name="hand-coins" />Donate points</button>
+          <hr />
+        </template>
         <button type="button" @click="copy(href, 'The link is copied.')"><Icon name="link" />Copy link</button>
         <a :href="original(`/members/${profile.id}`)"><Icon name="external-link" />{{ profile.own ? 'Your' : 'Their' }} page on GameBanana</a>
         <a v-if="!profile.own" :href="gb(`/support/add?s=Member.${profile.id}`)"><Icon name="flag" />Report</a>
       </MenuButton>
+      <p v-if="refused" role="alert" class="bad">{{ refused }}</p>
+      <DonateForm v-if="donating" @close="donating = false" />
     </div>
   </header>
 </template>

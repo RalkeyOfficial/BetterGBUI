@@ -136,6 +136,25 @@
     max-width: 440px;
   }
 
+  .member-acts > .bad {
+    flex-basis: 100%;
+    text-align: right;
+  }
+
+  .request {
+    display: flex;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    order: 1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .ask input {
+    color: var(--text);
+  }
+
   .figures {
     display: flex;
     flex-wrap: wrap;
@@ -339,6 +358,20 @@
       justify-content: flex-start;
       max-width: none;
       margin-left: 0;
+
+      > .btn {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: 0 10px;
+      }
+
+      > .bad {
+        text-align: left;
+      }
+
+      > .request {
+        justify-content: flex-start;
+      }
     }
 
     .figures > * {

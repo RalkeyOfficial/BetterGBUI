@@ -14,7 +14,7 @@ defineProps<{ tab: MemberTab }>();
 const { profile, numbers, counts } = useMember();
 const { id } = profile;
 
-const known = computed(() => numbers.value ?? profile.numbers);
+const known = computed(() => ({ ...numbers.value, ...profile.numbers }));
 const FIRST: Partial<Record<MemberTab, string>> = { network: 'buddies', medals: 'medals', lists: 'likes' };
 const tabs = computed(() =>
   (Object.keys(TAB_NAMES) as MemberTab[]).map((tab) => ({

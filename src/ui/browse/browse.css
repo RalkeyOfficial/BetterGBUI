@@ -140,6 +140,7 @@
 
 .browse select,
 .browse input[type='search'],
+.browse input[type='number'],
 .browse input[type='text'] {
   width: 100%;
   height: 40px;

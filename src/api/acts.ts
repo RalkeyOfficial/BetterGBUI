@@ -1,6 +1,7 @@
 import { apiGet, apiSend } from './client';
 import { count, nameFrom, text } from './entries';
 import { appLink } from './post';
+import { requests } from './profileLists';
 
 // Everything here changes something on the account, or something that others can see.
 
@@ -34,6 +35,32 @@ export async function changeBuddy(id: number, now: Friendship): Promise<Friendsh
   if (now.buddy) await apiSend('DELETE', `Member/Buddy/${id}`);
   else await apiSend(now.asked ? 'DELETE' : 'POST', `Member/Buddy/${id}/Request`);
   return { buddy: false, asked: !now.buddy && !now.asked };
+}
+
+export async function answerBuddy(id: number, accept: boolean): Promise<void> {
+  await apiSend('PATCH', `Member/Buddy/${id}/${accept ? 'Accept' : 'Decline'}`);
+}
+/** Looks in the visitor's latest requests, because a profile only says that there is one. */
+export async function whoAsked(id: number, self: number): Promise<'me' | 'them' | null> {
+  const [incoming, outgoing] = await Promise.all([requests(self, 'in')(1), requests(self, 'out')(1)]);
+  if (incoming.items.some(({ who }) => who.id === id)) return 'them';
+  return outgoing.items.some(({ who }) => who.id === id) ? 'me' : null;
+}
+
+/** Gives what GameBanana says about it. */
+export async function donate(id: number, points: number, message: string): Promise<string> {
+  return text((await apiSend<any>('POST', `Member/${id}/DonatePoints`, { _nAmount: points, _sMessage: message }))?._sSuccessMessage);
+}
+
+/** Ends the subscription of someone else to the visitor. */
+export async function revokeSubscriber(row: number): Promise<void> {
+  await apiSend('DELETE', `Subscription/${row}/Revoke`);
+}
+export async function unsubscribe(row: number): Promise<void> {
+  await apiSend('DELETE', `Subscription/${row}`);
+}
+export async function leaveGuild(self: number, kind: 'Studio' | 'Club', id: number): Promise<void> {
+  await apiSend('PATCH', `Member/${self}/LeaveGuild`, { _sGuildType: kind, _idGuildRow: id });
 }
 
 export interface OwnCollection {
