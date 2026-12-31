@@ -975,8 +975,10 @@
 
   /* Text */
   .lead {
-    margin-bottom: 14px;
-    color: var(--muted);
+    max-width: 75ch;
+    margin-top: 6px;
+    font-size: 16.5px;
+    overflow-wrap: anywhere;
   }
 
   .contents {

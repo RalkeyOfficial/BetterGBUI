@@ -207,6 +207,28 @@ test('headings stand out from what is below them', async ({ page }) => {
   expect(await look(files(page).getByRole('heading', { name: 'Also on' }))).toEqual(group);
 });
 
+test('the summary stands under the title, once the post may be seen', async ({ page, server }) => {
+  const summary = view(page).getByText('Run through the hill');
+  await open(page);
+  await expect(summary).toHaveCount(1);
+  const title = (await heading(page).boundingBox())!;
+  const said = (await summary.boundingBox())!;
+  const by = (await view(page).locator('.by-line').boundingBox())!;
+  expect(said.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(said.y + said.height).toBeLessThanOrEqual(by.y);
+  give(server, { _sInitialVisibility: 'warn' });
+  await open(page);
+  await expect(heading(page)).toHaveText('Green Hill & Friends');
+  await expect(view(page).getByRole('button', { name: 'Show it' })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  await view(page).getByRole('button', { name: 'Show it' }).click();
+  await expect(summary).toBeVisible();
+  give(server, { _sText: '' });
+  await open(page);
+  await expect(summary).toBeVisible();
+  await expect(view(page).getByRole('heading', { name: 'About this mod' })).toHaveCount(0);
+});
+
 test('nothing goes to YouTube before a video is played', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => r.url().includes('youtube') && asked.push(r.url()));
@@ -222,7 +244,7 @@ test('nothing goes to YouTube before a video is played', async ({ page }) => {
 test('a long text folds, and its contents open it', async ({ page }) => {
   await open(page);
   const text = part(page, 'About this mod');
-  await expect(text).toContainText('Run through the hill');
+  await expect(text).toContainText('First part.');
   await expect(text.getByText('The last part.')).not.toBeInViewport();
   await text.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: 'Questions' }).click();
   await expect(text.getByText('The last part.')).toBeInViewport();

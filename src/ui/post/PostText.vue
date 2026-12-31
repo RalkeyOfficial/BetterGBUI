@@ -18,7 +18,7 @@ const contents = computed(() => {
   const top = Math.min(...heads.map((h) => h.level));
   return post.contents ? heads.filter((h) => h.level === top) : [];
 });
-const there = computed(() => made.value.html.trim() || post.about);
+const there = computed(() => made.value.html.trim());
 
 async function jump(id: string): Promise<void> {
   open.value = true;
@@ -38,7 +38,6 @@ async function fold(): Promise<void> {
 <template>
   <section v-if="there" ref="root" class="o4">
     <h2>{{ post.model === 'Mod' ? 'About this mod' : 'Description' }}</h2>
-    <p v-if="post.about" class="lead">{{ post.about }}</p>
     <nav v-if="contents.length > 1" class="contents" aria-label="Contents">
       <ol><li v-for="head in contents" :key="head.id"><button type="button" @click="jump(head.id)">{{ head.name }}</button></li></ol>
     </nav>

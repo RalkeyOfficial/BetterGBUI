@@ -112,7 +112,7 @@ watch(
   <div v-else :key="shown.key" ref="top" class="post" @click="onClick">
     <Artwork v-if="artwork" :key="artwork" :src="artwork" tall />
     <header v-if="nameOnly" class="post-head"><h1 data-focus tabindex="-1">{{ shown.name }}</h1></header>
-    <PostHead v-else />
+    <PostHead v-else :gated="gate !== null" />
     <PostGate v-if="gate" :gate="gate" @show="showAnyway(pageKey)" />
     <template v-else>
       <PostTabs :tab="tab" />

@@ -51,7 +51,7 @@ A post that cannot be loaded, because it is gone or has no profile data, opens G
 
 From top to bottom, on a wide window with the pictures, text and comments on the left and the files and details on the right.
 
-**Head.** The game's artwork softly behind it. Breadcrumbs: game, section, super category, category, name. Then the name, a line with the author, version, dates and state, and a line with downloads, views, comments, votes and stars for being featured. Buttons: Like, Subscribe, Collect and a menu with Copy link, Share, Embed, Request ownership and Report. The author's own post has "Edit" and "Manage" in that menu, and no Like, Subscribe or Thank.
+**Head.** The game's artwork softly behind it. Breadcrumbs: game, section, super category, category, name. Then the name, the author's one-line summary (not while a warning covers the post), a line with the author, version, dates and state, and a line with downloads, views, comments, votes and stars for being featured. Buttons: Like, Subscribe, Collect and a menu with Copy link, Share, Embed, Request ownership and Report. The author's own post has "Edit" and "Manage" in that menu, and no Like, Subscribe or Thank.
 
 **Tabs.** Overview, Updates, Issues, Todos, License and "People" with Likes, Subscribers, Collections and Thankers. Tabs without content are left out. Issues exist for mods, sounds, WiPs and tools.
 

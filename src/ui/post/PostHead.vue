@@ -11,6 +11,8 @@ import MemberName from './MemberName.vue';
 import PostActions from './PostActions.vue';
 import TimeAgo from './TimeAgo.vue';
 
+/** With a gate below it, the summary stays hidden along with the rest. */
+defineProps<{ gated: boolean }>();
 const { post } = usePost();
 
 const crumbs = computed(() => {
@@ -35,6 +37,7 @@ const comments = computed(() => post.commentsMode !== 'hidden');
   <header class="post-head">
     <div>
       <MadeTitle as="h1" :name="post.name" :look="post.look" data-focus tabindex="-1" />
+      <p v-if="post.about && !gated" class="lead">{{ post.about }}</p>
       <p class="post-line">
         <span v-if="post.by" class="by-line">by <component :is="post.by.url ? 'a' : 'span'" :href="post.by.url || undefined"><MemberName :who="post.by" /></component></span>
         <span v-if="post.version">Version {{ post.version }}</span>
