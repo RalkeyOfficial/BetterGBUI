@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { apiGet } from '../../api/client';
 import { type Item, PLACES } from '../../nav/places';
+import { keys } from '../../queries/keys';
+import { account } from '../account';
+import { useLoad } from '../browse/useLoad';
 import ItemRows, { type Row } from '../ItemRows.vue';
 import { itemGroups } from './itemGroups';
 
 const props = defineProps<{ place: 'activity' | 'people' | 'status'; items: Item[] | null }>();
 
-const requests = ref(0);
-
 // An extra. Without it, the requests are still on the Buddies page.
-if (props.place === 'people') {
-  apiGet<{ _aMetadata?: { _nPendingRequestsCount?: number } }>('Member/BuddyOverview').then(
-    (overview) => (requests.value = overview._aMetadata?._nPendingRequestsCount ?? 0),
-    () => {},
-  );
-}
+const { data: overview } = useLoad(
+  (signal) => apiGet<{ _aMetadata?: { _nPendingRequestsCount?: number } }>('Member/BuddyOverview', { signal }),
+  () => [...keys.member(account.value?.id ?? 0), 'requests', 'waiting'],
+  () => props.place === 'people',
+);
+const requests = computed(() => overview.value?._aMetadata?._nPendingRequestsCount ?? 0);
 
 const groups = computed(() => {
   const list = itemGroups(props.items ?? [], props.place);

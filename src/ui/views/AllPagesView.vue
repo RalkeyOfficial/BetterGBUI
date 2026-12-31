@@ -5,6 +5,8 @@ import type { InstallersMenu } from '../../api/types';
 import { ALL_PAGES, type NavLink } from '../../nav/links';
 import { matches } from '../../nav/search';
 import { gb } from '../../origin';
+import { kept } from '../../queries/client';
+import { keys } from '../../queries/keys';
 import { account } from '../account';
 import FindField from './FindField.vue';
 
@@ -13,7 +15,7 @@ const managers = ref<NavLink[] | 'closed' | 'loading' | 'failed'>('closed');
 
 async function showManagers() {
   managers.value = 'loading';
-  managers.value = await apiGet<InstallersMenu>('Member/Navigator/Installers')
+  managers.value = await kept(keys.kept('managers'), () => apiGet<InstallersMenu>('Member/Navigator/Installers'))
     .then((menu) =>
       Object.values(menu._aModManagers)
         .map((m) => ({ name: m._sInstallerName, href: gb(m._sInstallerUrl) }))

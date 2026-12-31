@@ -5,6 +5,8 @@ import type { SettingsPortal } from '../../api/types';
 import { openLogin } from '../../fallback';
 import type { PlaceName, View } from '../../mode';
 import { type Item, resolveItems } from '../../nav/places';
+import { kept } from '../../queries/client';
+import { keys } from '../../queries/keys';
 import { refreshAccount } from '../account';
 import AllPagesView from './AllPagesView.vue';
 import PlaceView from './PlaceView.vue';
@@ -17,24 +19,21 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 const items = shallowRef<Item[] | null>(null);
 const memberId = shallowRef<number | null>(null);
 
-let loading: Promise<void> | undefined;
-
 async function loadItems() {
   const { id } = await refreshAccount();
   if (!id) return openLogin();
   memberId.value = id;
-  items.value = resolveItems(await apiGet<SettingsPortal>(`Member/${id}/SettingsPortal`));
+  items.value = resolveItems(await kept(keys.portal(id), (signal) => apiGet<SettingsPortal>(`Member/${id}/SettingsPortal`, { signal })));
 }
 
-/** All pages needs no data. Everything else shares one list, fetched once. */
+/** All pages needs no data. Everything else shares one list. */
 async function prepare() {
   const wanted = props.view;
   try {
-    if (wanted.name !== 'all') await (loading ??= loadItems());
+    if (wanted.name !== 'all') await loadItems();
     await nextTick();
     emit('ready');
   } catch (error) {
-    loading = undefined;
     if (props.view === wanted) emit('failed', error);
   }
 }

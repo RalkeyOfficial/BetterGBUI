@@ -14,6 +14,13 @@ export async function madeOld(all: QueryKey[]): Promise<void> {
   }
 }
 
+/** For when someone else turns out to be visiting. Nothing of the previous one is left for the next page. */
+export async function forgetOthers(): Promise<void> {
+  const personal = (query: Query) => query.queryKey[0] !== 'kept' && query.queryKey[0] !== keys.account[0];
+  queryClient.removeQueries({ type: 'inactive', predicate: personal });
+  await madeOld(queryClient.getQueryCache().findAll({ predicate: personal }).map((query) => query.queryKey));
+}
+
 /** Puts this in the place of what was loaded. Only a part of it changed, so the rest does not count as newer. */
 export function put<T>(query: Query<T>, data: T): void {
   const { dataUpdatedAt, isInvalidated } = query.state;

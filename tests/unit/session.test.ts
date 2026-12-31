@@ -2,9 +2,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import guest from '../fixtures/api/Member/UiConfig.guest.json';
 import member from '../fixtures/api/Member/UiConfig.json';
 import { cachedAccount, clearAccount, isStaff, loadAccount, withheldCount } from '../../src/session';
+import { queryClient } from '../../src/queries/client';
 import { json, stubFetch } from './fetch';
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  queryClient.clear();
+  sessionStorage.clear();
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -85,7 +89,7 @@ test('another member starts without what the tab knew about the last one', async
     'Member/Navigator/Admin': json({}),
   });
   await loadAccount('/');
-  expect([await withheldCount(), await isStaff()]).toEqual([7, true]);
+  expect([await withheldCount(5), await isStaff(5)]).toEqual([7, true]);
   await loadAccount('/');
   expect(sessionStorage.getItem('bgbui:withheld')).not.toBeNull();
   stubFetch({ 'Member/UiConfig': json({ ...member, _idMemberRow: 1000002 }) });
@@ -98,18 +102,18 @@ test('another member starts without what the tab knew about the last one', async
 test('the withheld count is fetched once in five minutes', async () => {
   vi.useFakeTimers();
   const fetch = stubFetch({ 'Member/Reminders/Summary': json({ _nWithheldSubmissions: 1 }) });
-  expect(await withheldCount()).toBe(1);
-  expect(await withheldCount()).toBe(1);
+  expect(await withheldCount(5)).toBe(1);
+  expect(await withheldCount(5)).toBe(1);
   expect(fetch).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(300_001);
-  await withheldCount();
+  await withheldCount(5);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test('logging out clears the account but not the choice for the original', async () => {
   stubFetch({ 'Member/UiConfig': json(member), 'Member/Reminders/Summary': json({ _nWithheldSubmissions: 1 }) });
   await loadAccount('/');
-  await withheldCount();
+  await withheldCount(5);
   sessionStorage.setItem('bgbui:original', '1');
   clearAccount();
   expect(Object.keys(sessionStorage)).toEqual(['bgbui:original']);
@@ -118,4 +122,12 @@ test('logging out clears the account but not the choice for the original', async
 test('damaged cache is ignored', () => {
   sessionStorage.setItem('bgbui:account', '{broken');
   expect(cachedAccount()).toBeNull();
+});
+
+test('what the tab kept is good after a new page is loaded', async () => {
+  sessionStorage.setItem('bgbui:withheld', JSON.stringify({ count: 3, at: Date.now() - 60_000 }));
+  sessionStorage.setItem('bgbui:staff', 'true');
+  const fetch = stubFetch({});
+  expect([await withheldCount(5), await isStaff(5)]).toEqual([3, true]);
+  expect(fetch).not.toHaveBeenCalled();
 });

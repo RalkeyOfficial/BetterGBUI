@@ -1,6 +1,8 @@
 import { apiGet, apiSend } from './client';
 import { type Comment, type Stamp, type StampCategory, stampsOf, toComment } from './comments';
 import { count, nameFrom, picture, text } from './entries';
+import { kept } from '../queries/client';
+import { keys } from '../queries/keys';
 
 // Everything here that sends something is seen by others.
 
@@ -80,8 +82,9 @@ export async function uploadPicture(file: File): Promise<Picture> {
   return { file: text(raw?._sFile), url: picture(`${raw?._sBaseUrl}/${raw?._sFile}`), raw };
 }
 
-export async function findMembers(name: string): Promise<{ id: number; name: string }[]> {
-  const answer = await apiGet<any>(`DirectMessage/RecipientSearch?${new URLSearchParams({ _sUsername: name, _bMinimalResponse: 'true' })}`);
-  const all: any[] = Array.isArray(answer?._aRecords) ? answer._aRecords : [];
-  return all.map((m) => ({ id: count(m?._idRow), name: nameFrom(m?._sName) })).filter((m) => m.id && m.name);
-}
+export const findMembers = (name: string): Promise<{ id: number; name: string }[]> =>
+  kept([...keys.search, 'members', name], async () => {
+    const answer = await apiGet<any>(`DirectMessage/RecipientSearch?${new URLSearchParams({ _sUsername: name, _bMinimalResponse: 'true' })}`);
+    const all: any[] = Array.isArray(answer?._aRecords) ? answer._aRecords : [];
+    return all.map((m) => ({ id: count(m?._idRow), name: nameFrom(m?._sName) })).filter((m) => m.id && m.name);
+  });

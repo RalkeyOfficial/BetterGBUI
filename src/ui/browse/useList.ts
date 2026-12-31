@@ -70,7 +70,7 @@ function loadTogether<T extends Item>(queryKey: QueryKey, load: ListSource<T>, c
     .catch(() => {});
 }
 
-function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, { open, enabled, placeholder }: { open?: (first: boolean) => void; enabled?: () => boolean; placeholder?: boolean }) {
+function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, { open, enabled, placeholder, always }: { open?: () => void; enabled?: () => boolean; placeholder?: boolean; always?: boolean }) {
   const settings = () => {
     const load = source();
     return {
@@ -83,16 +83,17 @@ function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<
       getNextPageParam: nextAsk<T>,
       enabled: enabled?.() ?? true,
       ...(placeholder && { placeholderData: keepPreviousData }),
+      ...(always && { refetchOnMount: 'always' as const }),
       // Back shows what was there, without asking for all of it again.
-      staleTime: cameBack() ? ('static' as const) : FRESH,
+      staleTime: cameBack() && !always ? ('static' as const) : FRESH,
     };
   };
-  open?.(true);
+  open?.();
   const options = shallowRef(settings());
   const settle = () => nextTick(() => (options.value = { ...options.value, staleTime: FRESH }));
   settle();
   watch([() => JSON.stringify(key()), () => enabled?.()], () => {
-    open?.(false);
+    open?.();
     options.value = settings();
     settle();
   });
@@ -101,8 +102,8 @@ function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<
 
 const totalOf = <T>(pages: Known<T>[]) => pages.at(-1)?.total ?? 0;
 
-/** A list that grows page by page and starts over when its key changes. The one list a page is about comes back as long as it was, others do not. */
-export function useList<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, comesBack = true): List<T> {
+/** A list that grows page by page and starts over when its key changes. The one list a page is about comes back as long as it was, others do not. With `always` it asks again each time it opens. */
+export function useList<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, comesBack = true, always = false): List<T> {
   const find = () => queryClient.getQueryCache().find<Pages<T>>({ queryKey: key() });
   const address = useAddress();
   let at: URL | null = null;
@@ -112,6 +113,7 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
 
   const { data, error, isPlaceholderData, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = usePages(key, source, {
     placeholder: true,
+    always,
     open() {
       turn++;
       asking.value = false;

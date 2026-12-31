@@ -133,7 +133,7 @@ test('what gives no answer may have worked, so it marks as well', async () => {
 
 test('the bar asks for the account again when something on it changed', async () => {
   member();
-  const reload = vi.spyOn(accounts, 'reloadAccount').mockImplementation(() => {});
+  const reload = vi.spyOn(accounts, 'reloadAccount').mockImplementation(async () => {});
   await scope.run(() => useAct(async () => {}, () => [['test']]))!.run();
   expect(reload).not.toHaveBeenCalled();
   await scope.run(() => useAct(async () => {}, () => [keys.account]))!.run();

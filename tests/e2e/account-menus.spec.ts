@@ -356,3 +356,42 @@ test('menus say what they list', async ({ page, server }) => {
   await expect(bar(page).getByText('Messages', { exact: true })).toBeVisible();
   await expect(bar(page).getByText('No messages.')).toBeVisible();
 });
+
+test('a menu that was open before shows what it had at once, and asks again', async ({ page, server }) => {
+  await page.goto('/apps/123');
+  await button(page, 'Notifications, new').click();
+  const list = bar(page).getByRole('list', { name: 'Latest notifications' }).getByRole('listitem');
+  await expect(list).toHaveCount(2);
+  await button(page, 'Messages, new').click();
+  await expect(bar(page).getByRole('list', { name: 'Conversations' })).toBeVisible();
+  const slow = fixture('Member/PersonalNotifications');
+  slow._aRecords = slow._aRecords.slice(0, 1);
+  server.set('Member/PersonalNotifications', { body: slow, delayMs: 700 });
+  server.set('DirectMessages', { status: 500, delayMs: 700 });
+  await button(page, /^Notifications/).click();
+  await expect(list).toHaveCount(2, { timeout: 300 });
+  await expect(list).toHaveCount(1);
+  await button(page, /^Messages/).click();
+  await expect(bar(page).getByRole('list', { name: 'Conversations' })).toBeVisible({ timeout: 300 });
+  await expect.poll(() => server.count('DirectMessages')).toBe(2);
+  await page.waitForTimeout(900);
+  // It could not be refreshed, so what is known stays.
+  await expect(bar(page).getByRole('list', { name: 'Conversations' })).toBeVisible();
+});
+
+test('what is marked as seen stays so, also when a refresh was under way', async ({ page, server }) => {
+  await page.goto('/apps/123');
+  await button(page, 'Notifications, new').click();
+  await expect(button(page, 'Mark all as seen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  server.set('Member/PersonalNotifications', { delayMs: 700 });
+  await button(page, 'Notifications, new').click();
+  await button(page, 'Mark all as seen').click();
+  await expect(button(page, 'Mark all as seen')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(button(page, 'Mark all as seen')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await button(page, /^Notifications/).click();
+  await expect(bar(page).getByRole('list', { name: 'Latest notifications' })).toBeVisible({ timeout: 300 });
+  await expect(button(page, 'Mark all as seen')).toHaveCount(0);
+});

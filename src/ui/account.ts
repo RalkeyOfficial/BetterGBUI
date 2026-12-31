@@ -1,24 +1,31 @@
 import { shallowRef } from 'vue';
 import { apiPatch } from '../api/client';
 import { originalHref, showOriginal } from '../mode';
+import { forgetOthers, madeOld } from '../queries/changes';
+import { queryClient } from '../queries/client';
+import { keys } from '../queries/keys';
 import { type Account, cachedAccount, loadAccount, rememberAccount } from '../session';
 
 /** The visitor, shared by everything we draw. Null until the tab or the feed knows. */
 export const account = shallowRef<Account | null>(cachedAccount());
 
-let loading: Promise<Account> | undefined;
-
-/** Asks the feed once per page, or again after it failed. */
-export function refreshAccount(): Promise<Account> {
-  loading ??= loadAccount(location.pathname).then((fresh) => (account.value = fresh));
-  loading.catch(() => (loading = undefined));
-  return loading;
+async function ask(): Promise<Account> {
+  const before = account.value;
+  const fresh = await loadAccount(location.pathname);
+  account.value = fresh;
+  if (before && before.id !== fresh.id) await forgetOthers();
+  return fresh;
 }
 
+/** Asks the feed once per page, or again after it failed. */
+export const refreshAccount = (): Promise<Account> => queryClient.fetchQuery({ queryKey: keys.account, queryFn: ask, staleTime: Infinity, gcTime: Infinity });
+
 /** Asks again, after something changed on the account. */
-export function reloadAccount(): void {
-  loading = undefined;
-  refreshAccount().catch(() => {});
+export async function reloadAccount(): Promise<void> {
+  // An answer that is on its way can be from before the change.
+  await queryClient.getQueryCache().find({ queryKey: keys.account, fetchStatus: 'fetching' })?.promise?.catch(() => {});
+  await madeOld([keys.account]);
+  await refreshAccount().catch(() => {});
 }
 
 // Back can restore a page from before the visitor logged in or out.
@@ -30,6 +37,7 @@ export function forgetDot(kind: keyof Account['unseen']): void {
   if (!account.value) return;
   account.value = { ...account.value, unseen: { ...account.value.unseen, [kind]: false } };
   rememberAccount(account.value);
+  queryClient.setQueryData(keys.account, account.value);
 }
 
 /** Tells GameBanana that something was seen and takes our own dot away. Does nothing without a dot. */

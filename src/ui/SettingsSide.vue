@@ -4,6 +4,8 @@ import { apiGet } from '../api/client';
 import type { SettingsPortal } from '../api/types';
 import { type PlaceName, type SectionKey, viewHref } from '../mode';
 import { type Item, type KnownItem, PLACES, resolveItems, SECTIONS } from '../nav/places';
+import { kept } from '../queries/client';
+import { keys } from '../queries/keys';
 import FindField from './views/FindField.vue';
 import { findItems } from './views/itemGroups';
 import SectionList from './views/SectionList.vue';
@@ -14,7 +16,7 @@ const items = shallowRef<Item[] | 'loading' | 'failed'>('loading');
 const known = computed(() => (Array.isArray(items.value) ? items.value : []));
 
 // An extra. Without it, the form and our sections still work.
-apiGet<SettingsPortal>(`Member/${props.memberId}/SettingsPortal`)
+kept(keys.portal(props.memberId), (signal) => apiGet<SettingsPortal>(`Member/${props.memberId}/SettingsPortal`, { signal }))
   .then((portal) => (items.value = resolveItems(portal)))
   .catch(() => (items.value = 'failed'));
 

@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { apiGet } from '../../api/client';
 import { gb } from '../../origin';
+import { kept } from '../../queries/client';
+import { keys } from '../../queries/keys';
 import Icon from '../Icon.vue';
 import { goTo, useAddress, useView } from '../views/router';
 
@@ -24,7 +26,7 @@ function onInput() {
   }
   timer = setTimeout(async () => {
     // Suggestions are an extra. Without them, searching still works.
-    const found = await apiGet<string[]>(`Util/Search/Suggestions?_sSearchString=${encodeURIComponent(query)}`).catch(() => []);
+    const found = await kept([...keys.search, 'words', query], (signal) => apiGet<string[]>(`Util/Search/Suggestions?_sSearchString=${encodeURIComponent(query)}`, { signal })).catch(() => []);
     if (turn === latest) words.value = Array.isArray(found) ? found : [];
   }, 150);
 }

@@ -342,3 +342,22 @@ test('a value starts next to the first line of its name', async ({ page, server 
   expect(line - name!.y).toBeLessThan(6);
   expect(value!.y).toBe(name!.y);
 });
+
+test('after the login expired nothing of the member before shows on the next page', async ({ page, server }) => {
+  await page.goto('/members/20', { waitUntil: 'commit' });
+  await expect.poll(() => server.count('Member/20/Config')).toBe(1);
+  await expect(page.locator('bgbui-bar').getByRole('button', { name: 'My games' })).toBeVisible();
+  asGuest(server);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(page.locator('bgbui-bar').getByRole('link', { name: 'Log in' })).toBeVisible();
+  const before = server.count('Member/20/ProfilePage');
+  const link = (name: RegExp) => page.locator('bgbui-view').getByRole('link', { name }).first();
+  await link(/^Members$/).evaluate((e) => ((e as HTMLAnchorElement).href = '/mods'));
+  await link(/^Members$/).click();
+  await expect(page.locator('bgbui-view').getByRole('article').first()).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page.locator('bgbui-view').getByRole('heading', { level: 1 })).toBeVisible();
+  expect(server.count('Member/20/ProfilePage')).toBe(before + 1);
+  await expect(page.locator('bgbui-view').getByRole('button', { name: 'Add a comment' })).toHaveCount(0);
+  expect(server.count('Member/20/Config')).toBe(1);
+});

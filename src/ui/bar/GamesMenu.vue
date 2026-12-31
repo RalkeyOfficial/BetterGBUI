@@ -1,26 +1,20 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { apiGet } from '../../api/client';
-import type { NavLink } from '../../nav/links';
 import { gameSections } from '../../nav/sections';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import type { Account, Game } from '../../session';
+import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 
 const props = defineProps<{ account: Account }>();
 
 const opened = ref<number | null>(null);
-const sections = reactive<Record<number, NavLink[] | 'loading' | 'failed'>>({});
-
-async function toggle(game: Game) {
-  opened.value = opened.value === game.id ? null : game.id;
-  if (opened.value === null || Array.isArray(sections[game.id])) return;
-  sections[game.id] = 'loading';
-  sections[game.id] = await apiGet<string[]>(`Game/${game.id}/NonEmptySections`)
-    .then((models) => gameSections(game.id, models))
-    .catch(() => 'failed' as const);
-}
+const { data: sections, failed } = useLoad((signal) => apiGet<string[]>(`Game/${opened.value}/NonEmptySections`, { signal }), () => [...keys.game(opened.value ?? 0), 'sections'], () => opened.value !== null);
+const links = computed(() => (opened.value && sections.value ? gameSections(opened.value, sections.value) : null));
+const toggle = (game: Game) => (opened.value = opened.value === game.id ? null : game.id);
 
 const own = (path: string) => gb(path.replace('{id}', String(props.account.id)));
 </script>
@@ -59,12 +53,12 @@ const own = (path: string) => gb(path.replace('{id}', String(props.account.id)))
           <div v-if="opened === game.id" class="sections">
             <a :href="gb(`/add?gameid=${game.id}`)">Upload for this game</a>
             <a :href="gb(`/games/cattree/${game.id}`)">Category tree</a>
-            <p v-if="sections[game.id] === 'loading'" class="panel-text">Loading sections...</p>
-            <p v-else-if="sections[game.id] === 'failed'" class="panel-text">
+            <p v-if="!links && !failed" class="panel-text">Loading sections...</p>
+            <p v-else-if="!links" class="panel-text">
               The sections could not be loaded. They are on the game's own page.
             </p>
             <template v-else>
-              <a v-for="link in sections[game.id] as NavLink[]" :key="link.href" :href="link.href">{{ link.name }}</a>
+              <a v-for="link in links" :key="link.href" :href="link.href">{{ link.name }}</a>
             </template>
           </div>
         </li>

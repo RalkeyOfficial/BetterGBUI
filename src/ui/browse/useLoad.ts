@@ -10,8 +10,8 @@ export interface Loaded<T> {
   retry(): void;
 }
 
-/** One part of a page, which can fail and be tried again without the rest. */
-export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: () => QueryKey, wanted: () => boolean = () => true): Loaded<T> {
-  const { data, isLoadingError, refetch } = useQuery<T>(() => ({ queryKey: key(), queryFn: asks(load), enabled: wanted() }), queryClient);
+/** One part of a page, which can fail and be tried again without the rest. With `always` it asks again each time it opens, while what is known shows. */
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: () => QueryKey, wanted: () => boolean = () => true, always = false): Loaded<T> {
+  const { data, isLoadingError, refetch } = useQuery<T>(() => ({ queryKey: key(), queryFn: asks(load), enabled: wanted(), ...(always && { refetchOnMount: 'always' as const }) }), queryClient);
   return { data: computed(() => data.value ?? null), failed: isLoadingError, retry: () => void refetch() };
 }

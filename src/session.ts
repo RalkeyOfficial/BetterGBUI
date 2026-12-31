@@ -1,5 +1,7 @@
 import { ApiError, apiGet } from './api/client';
 import type { ApiGame, UiConfig } from './api/types';
+import { queryClient } from './queries/client';
+import { keys } from './queries/keys';
 
 export interface Game {
   id: number;
@@ -105,27 +107,41 @@ export async function loadAccount(path: string): Promise<Account> {
 
 export const rememberAccount = (account: Account): void => write(ACCOUNT, account);
 
-export async function withheldCount(): Promise<number> {
+/** How many posts of the member GameBanana holds back. Good for five minutes, also after loading a new page. */
+export function withheldQuery(member: number | null) {
   const cached = read<{ count: number; at: number }>(WITHHELD);
-  if (cached && Date.now() - cached.at < FIVE_MINUTES) return cached.count;
-  const summary = await apiGet<{ _nWithheldSubmissions?: number }>('Member/Reminders/Summary');
-  const count = summary._nWithheldSubmissions ?? 0;
-  write(WITHHELD, { count, at: Date.now() });
-  return count;
+  return {
+    queryKey: [...keys.withheld, member],
+    queryFn: async () => {
+      const count = (await apiGet<{ _nWithheldSubmissions?: number }>('Member/Reminders/Summary'))._nWithheldSubmissions ?? 0;
+      write(WITHHELD, { count, at: Date.now() });
+      return count;
+    },
+    staleTime: FIVE_MINUTES,
+    ...(cached && { initialData: cached.count, initialDataUpdatedAt: cached.at }),
+  };
 }
+export const withheldCount = (member: number | null): Promise<number> => queryClient.fetchQuery(withheldQuery(member));
 
 /** GameBanana refuses these two menus to everyone who is not staff. Asked once per tab. */
-export async function isStaff(): Promise<boolean> {
+export function staffQuery(member: number | null) {
   const cached = read<boolean>(STAFF);
-  if (cached !== null) return cached;
-  const allowed = (menu: string) => apiGet(`Member/Navigator/${menu}`).then(
-    () => true,
-    () => false,
-  );
-  const staff = (await Promise.all([allowed('Manage'), allowed('Admin')])).includes(true);
-  write(STAFF, staff);
-  return staff;
+  return {
+    queryKey: [...keys.staff, member],
+    queryFn: async () => {
+      const allowed = (menu: string) => apiGet(`Member/Navigator/${menu}`).then(
+        () => true,
+        () => false,
+      );
+      const staff = (await Promise.all([allowed('Manage'), allowed('Admin')])).includes(true);
+      write(STAFF, staff);
+      return staff;
+    },
+    staleTime: 'static' as const,
+    ...(cached !== null && { initialData: cached }),
+  };
 }
+export const isStaff = (member: number | null): Promise<boolean> => queryClient.fetchQuery(staffQuery(member));
 
 export function clearAccount(): void {
   try {

@@ -240,3 +240,15 @@ test('when nobody knows who is visiting, the bar can ask again', async ({ page, 
   await expect(button(page, 'My games')).toBeVisible();
   await expect(button(page, 'Try again')).toHaveCount(0);
 });
+
+test('words for the same search are asked for once', async ({ page, server }) => {
+  await page.goto('/apps/123');
+  const field = bar(page).getByRole('searchbox');
+  await field.fill('sonic');
+  await expect(bar(page).locator('.search .panel a').first()).toBeVisible();
+  await field.fill('');
+  await expect(bar(page).locator('.search .panel a')).toHaveCount(0);
+  await field.fill('sonic');
+  await expect(bar(page).locator('.search .panel a').first()).toBeVisible();
+  expect(server.count('Util/Search/Suggestions')).toBe(1);
+});

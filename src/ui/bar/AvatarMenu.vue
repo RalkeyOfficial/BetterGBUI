@@ -1,41 +1,36 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { apiGet } from '../../api/client';
 import type { PersonalMenu } from '../../api/types';
 import { viewHref } from '../../mode';
 import { linksIn } from '../../nav/html';
-import type { NavLink } from '../../nav/links';
 import { gb } from '../../origin';
-import { type Account, clearAccount, isStaff, withheldCount } from '../../session';
+import { queryClient } from '../../queries/client';
+import { keys } from '../../queries/keys';
+import { type Account, clearAccount, staffQuery, withheldQuery } from '../../session';
 import { openOriginal } from '../account';
+import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 
 const props = defineProps<{ account: Account }>();
 
-const name = ref('Your points');
-const shortcuts = ref<NavLink[]>([]);
-const staff = ref(false);
-const withheld = ref(0);
+const opened = ref(false);
+// Everything here is extra. Without it, the menu's own links still work.
+const { data: menu, retry: ask } = useLoad((signal) => apiGet<PersonalMenu>('Member/Navigator/Personal', { signal }), () => [...keys.menu('personal'), props.account.id], () => false);
+const { data: staff } = useQuery(() => ({ ...staffQuery(props.account.id), enabled: opened.value }), queryClient);
+const { data: withheld } = useQuery(() => withheldQuery(props.account.id), queryClient);
+
+const name = computed(() => menu.value?._sUsername || 'Your points');
+const shortcuts = computed(() => linksIn(menu.value?._sShortcuts));
 
 const warning = computed(() => `${withheld.value} withheld submission${withheld.value === 1 ? '' : 's'}`);
 const points = computed(() => props.account.points.toLocaleString('en'));
 
-withheldCount().then(
-  (count) => (withheld.value = count),
-  () => {},
-);
-
-// Everything here is extra. Without it, the menu's own links still work.
 function load() {
-  apiGet<PersonalMenu>('Member/Navigator/Personal').then(
-    (menu) => {
-      name.value = menu._sUsername || name.value;
-      shortcuts.value = linksIn(menu._sShortcuts);
-    },
-    () => {},
-  );
-  isStaff().then((answer) => (staff.value = answer));
+  opened.value = true;
+  ask();
 }
 </script>
 
