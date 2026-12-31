@@ -72,6 +72,7 @@ import monitorDown from 'lucide-static/icons/monitor-down.svg?raw';
 import music from 'lucide-static/icons/music.svg?raw';
 import newspaper from 'lucide-static/icons/newspaper.svg?raw';
 import packageBox from 'lucide-static/icons/package.svg?raw';
+import paintbrush from 'lucide-static/icons/paintbrush.svg?raw';
 import palette from 'lucide-static/icons/palette.svg?raw';
 import pause from 'lucide-static/icons/pause.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
@@ -192,6 +193,7 @@ export const icons = {
   music,
   newspaper,
   package: packageBox,
+  paintbrush,
   palette,
   pause,
   pencil,

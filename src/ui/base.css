@@ -6,6 +6,22 @@
   --muted: #a6a6a6;
   --accent: #f7ce3e;
   --danger: #ff8f80;
+  --accent-hover: #e3bb2f;
+  --on-accent: #1a1a1a;
+  --bright: #dadada;
+  --dim: #cfcfcf;
+  --card: #202020;
+  --hover: #212121;
+  --lift: #3a3a3a;
+  --sunk: #131313;
+  --tint: #35301a;
+  --notice: #2d2712;
+  --notice-bad: #351d1a;
+  --red: #ff9c8f;
+  --green: #9bd48b;
+  --blue: #8fbfe8;
+  --orange: #ffb98a;
+  --purple: #cda6ee;
   --radius: 6px;
 }
 

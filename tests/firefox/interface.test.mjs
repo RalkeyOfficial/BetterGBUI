@@ -114,7 +114,7 @@ test("a member's own style, with its font", async () => {
   site.reset();
   const config = JSON.parse(readFileSync(new URL('../fixtures/api/Member/UiConfig.json', import.meta.url), 'utf8'));
   site.set('Member/UiConfig', { body: { ...config, _sUberstyleUrl: 'http://files.localhost:47200/style-2.css' } });
-  site.set('/style-2.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:47200/halo.woff2) } #Headline h1 { color: rgb(120, 230, 90); font-family: Halo }' });
+  site.set('/style-2.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:47200/halo.woff2) } #Headline h1 { color: rgb(120, 230, 90); font-family: Halo } p { color: white }' });
   site.set('/halo.woff2', { body: readFileSync(new URL('../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', import.meta.url)) });
   await ff.open('/members/2');
   const name = await ff.inShadow('bgbui-view', 'h1');

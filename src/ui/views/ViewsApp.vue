@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { type Component, computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import type { View } from '../../mode';
+import { cssOf } from '../../style/paint';
+import { worn } from '../../style/worn';
 import { openOriginal } from '../account';
 import SiteFooter from '../SiteFooter.vue';
 import '../browse/browse.css';
@@ -74,8 +76,9 @@ watch(view, async (next) => {
 </script>
 
 <template>
-  <div ref="root" @click="followViewLinks" @focusin="showWhole">
-    <div class="page" :class="page === AccountViews ? 'view' : 'browse'"><main>
+  <div ref="root" :class="worn && { dressed: true, light: worn.light, barred: worn.bar }" :style="worn?.vars" @click="followViewLinks" @focusin="showWhole">
+    <div v-if="worn" class="wall" aria-hidden="true" :style="cssOf(worn.page)" />
+    <div class="page" :class="page === AccountViews ? 'view' : 'browse'" :style="worn ? cssOf(worn.wrap) : undefined"><main>
       <div v-if="failed" role="alert" class="failed">
         <p>This page could not be loaded.</p>
         <button type="button" class="action" @click="retry">Try again</button>

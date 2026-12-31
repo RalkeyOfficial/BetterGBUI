@@ -1,0 +1,102 @@
+/* The page of a member. Narrower than other pages, so what is behind the boxes can be seen and nothing moves when it appears. */
+.page:has(.member) {
+  padding-right: max(24px, calc((100% - 1240px) / 2 + 24px));
+  padding-left: max(24px, calc((100% - 1240px) / 2 + 24px));
+}
+
+.member h1 {
+  font-size: 31.5px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.looks {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 44px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.looks > .icon,
+.looks > .icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.looks .choices button {
+  height: 32px;
+}
+
+/* A member's own look */
+.dressed {
+  position: relative;
+  z-index: 0;
+  color: var(--text);
+  color-scheme: dark;
+}
+
+.dressed.light {
+  color-scheme: light;
+}
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dressed > .page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.dressed > .foot {
+  background: var(--panel);
+}
+
+.dressed .member h1 {
+  color: var(--name);
+  font-family: var(--name-font);
+  text-shadow: var(--name-shadow);
+}
+
+.dressed .looks {
+  padding: 0 12px;
+  border-radius: var(--corner);
+  background: var(--panel);
+}
+
+.headline {
+  width: 100%;
+  max-height: 150px;
+  margin-bottom: 12px;
+  aspect-ratio: 7.4;
+  border: var(--frame);
+  border-radius: var(--corner);
+}
+
+@media (max-width: 759px) {
+  .page:has(.member) {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .dressed > .page {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .headline {
+    background-position: center !important;
+    background-size: contain !important;
+  }
+}

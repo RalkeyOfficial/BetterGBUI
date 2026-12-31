@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
+import { GROUND } from '../../style/worn';
 import { postHtml } from '../safeHtml';
 
 const props = defineProps<{ html: string; /** Gives headings an id, to jump to. */ anchors?: boolean }>();
 
-const made = computed(() => postHtml(props.html, props.anchors));
+const ground = inject(GROUND, null);
+const made = computed(() => postHtml(props.html, props.anchors, ground?.value));
 
 function toggle(event: Event): void {
   const target = event.target as Element;

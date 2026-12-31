@@ -82,7 +82,7 @@ function hex(value: string): string {
 }
 
 /** The three styles members can choose. Everything else in a style is left out. */
-function styleOf(element: Element, forEditor: boolean): string | null {
+function styleOf(element: Element, forEditor: boolean, ground?: string): string | null {
   const given = Object.fromEntries((element.getAttribute('style') ?? '').split(';').map((part) => part.split(':').map((s) => s.trim())));
   if (element.tagName === 'MARK') {
     const highlight = hex(element.getAttribute('data-color') ?? '') || hex(given['background-color'] ?? '');
@@ -91,18 +91,18 @@ function styleOf(element: Element, forEditor: boolean): string | null {
   const color = hex(given.color ?? '') || (element.tagName === 'FONT' ? hex(element.getAttribute('color') ?? '') : '');
   const behind = forEditor ? hex(given['background-color'] ?? '') : '';
   const align = /^(center|right|justify)$/.exec(given['text-align'] ?? '')?.[0];
-  return [color && `color: ${forEditor ? color : readable(color)}`, behind && `background-color: ${behind}`, align && `text-align: ${align}`].filter(Boolean).join('; ') || null;
+  return [color && `color: ${forEditor ? color : readable(color, ground)}`, behind && `background-color: ${behind}`, align && `text-align: ${align}`].filter(Boolean).join('; ') || null;
 }
 
 const youtubeId = (url: URL | null): string | undefined =>
   url && /(^|\.)youtube(-nocookie)?\.com$/.test(url.hostname) ? /^\/embed\/([\w-]{11})$/.exec(url.pathname)?.[1] : undefined;
 
-function rich(element: Element, tag: string, forEditor: boolean): Element | null {
+function rich(element: Element, tag: string, forEditor: boolean, ground?: string): Element | null {
   const own = (name: string) => element.getAttribute(name);
-  if (tag === 'FONT') return create('span', { style: styleOf(element, forEditor) });
+  if (tag === 'FONT') return create('span', { style: styleOf(element, forEditor, ground) });
   if (!RICH.has(tag)) return null;
   const made = create(tag, {
-    style: styleOf(element, forEditor) || null,
+    style: styleOf(element, forEditor, ground) || null,
     class: tag === 'SPAN' ? [...element.classList].filter((name) => CLASSES.has(name)).join(' ') || null : null,
     open: tag === 'DETAILS' && element.hasAttribute('open') ? '' : null,
   });
@@ -133,14 +133,14 @@ export interface PostHtml {
   pictures: number;
 }
 
-/** For posts and comments: what GameBanana's editor can make. With `anchors`, its headings can be jumped to. */
-export function postHtml(html: string, anchors = false): PostHtml {
+/** For posts and comments: what GameBanana's editor can make. With `anchors`, its headings can be jumped to. `ground` is what the text stands on, when that is not our own background. */
+export function postHtml(html: string, anchors = false, ground?: string): PostHtml {
   const levels = new Map<Element, number>();
   const clean = rebuild(html, (element, tag) => {
     if (/^H[1-6]$/.test(tag)) {
       const level = Math.min(3, Number(tag[1]));
       // The title of the page and those of its parts come first.
-      const made = create(`h${level + 2}`, { style: styleOf(element, false) });
+      const made = create(`h${level + 2}`, { style: styleOf(element, false, ground) });
       levels.set(made, level);
       return made;
     }
@@ -162,7 +162,7 @@ export function postHtml(html: string, anchors = false): PostHtml {
       if (made) made.textContent = video ? 'Play the video' : url!.hostname;
       return made;
     }
-    const made = rich(element, tag, false);
+    const made = rich(element, tag, false, ground);
     if (made?.classList.contains('Spoiler')) for (const [name, value] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'Spoiler'], ['aria-expanded', 'false']] as const) made.setAttribute(name, value);
     if (tag === 'UL' && element.getAttribute('data-type') === 'taskList') made!.setAttribute('class', 'tasks');
     if (tag === 'LI' && element.getAttribute('data-checked') === 'true') made!.setAttribute('class', 'done');

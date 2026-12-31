@@ -76,3 +76,9 @@ test.each([
   ['<mark style="background-color: url(x)">x</mark>', '<mark>x</mark>'],
   ['<img src="https://a.b/c.png" width="200">', '<img src="https://a.b/c.png" alt="" width="200" loading="lazy">'],
 ])('highlights and sizes: %s', (html, clean) => expect(postHtml(html).html).toBe(clean));
+
+test('colours in a text are made readable on the box they are in', () => {
+  const html = '<p style="color: #ffffcc">x</p>';
+  expect(postHtml(html).html).toBe(html);
+  expect(postHtml(html, false, 'rgb(255 255 255)').html).not.toContain('#ffffcc');
+});

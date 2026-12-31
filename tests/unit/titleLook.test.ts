@@ -38,3 +38,9 @@ test('entries have the look of who made them, games do not', () => {
   expect(toEntry({ ...record('Game', 1), ...by })!.look).toBeNull();
   expect(toEntry(record('Mod', 1))!.look).toBeNull();
 });
+
+test('a title on the box of a member can be read there', () => {
+  const style = titleStyle(look({ _sTextColor: '#ffffcc', _sTextHoverColor: '#ffffff' }), 'rgb(255 255 255)')!;
+  expect(contrast(style['--title']!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(style['--title-hover']!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+});

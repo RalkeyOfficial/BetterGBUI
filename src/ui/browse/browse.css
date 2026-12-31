@@ -124,12 +124,12 @@
 .browse .btn.main {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
 .browse .btn.main:hover {
-  background: #e3bb2f;
+  background: var(--accent-hover);
 }
 
 .browse .btn .icon,
@@ -294,7 +294,7 @@
   padding: 0 6px;
   border-radius: 99px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   text-align: center;
@@ -309,7 +309,7 @@
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #202020;
+  background: var(--card);
 }
 
 .filters label:has(select),
@@ -375,7 +375,7 @@
 .chips [aria-current] {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -461,7 +461,7 @@
 
 .options [role='option']:hover,
 .options [aria-selected='true'] {
-  background: #3a3a3a;
+  background: var(--lift);
 }
 
 .options img {
@@ -548,6 +548,7 @@
   place-content: center;
   justify-items: center;
   background: rgb(20 20 20 / 0.62);
+  color: #ededed;
   font-size: 14px;
   line-height: 1.4;
   text-align: center;
@@ -572,6 +573,7 @@
   overflow: hidden;
   border-radius: 4px;
   background: rgb(0 0 0 / 0.82);
+  color: #ededed;
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -691,7 +693,7 @@
 }
 
 .line:hover {
-  background: #212121;
+  background: var(--hover);
 }
 
 .line.sound {
@@ -743,7 +745,7 @@
 }
 
 .state.done {
-  color: #9bd48b;
+  color: var(--green);
 }
 
 .play {
@@ -877,7 +879,7 @@
 }
 
 .story:hover {
-  background: #212121;
+  background: var(--hover);
 }
 
 .story > a {
@@ -908,7 +910,7 @@
   display: -webkit-box;
   margin-top: 3px;
   overflow: hidden;
-  color: #cfcfcf;
+  color: var(--dim);
   font-size: 14px;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -972,7 +974,7 @@ button.thumb .icon {
 }
 
 .banner-link:hover {
-  background: #212121;
+  background: var(--hover);
 }
 
 .banner-link b {
@@ -1091,7 +1093,7 @@ button.thumb .icon {
 }
 
 .people a:hover {
-  background: #212121;
+  background: var(--hover);
 }
 
 .people img {
@@ -1155,7 +1157,7 @@ button.thumb .icon {
 }
 
 .browse:has(.artwork) :is(.crumbs, .game-head .muted, .tabs > a, .tabs .trigger) {
-  color: #dadada;
+  color: var(--bright);
 }
 
 .browse:has(.artwork) .tabs [aria-current] {
@@ -1390,7 +1392,7 @@ button.thumb .icon {
 }
 
 .cats a:hover {
-  background: #212121;
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -1733,7 +1735,7 @@ button.thumb .icon {
 
 .rules .prose {
   padding: 0 4px 16px 20px;
-  color: #cfcfcf;
+  color: var(--dim);
 }
 
 .browse dl {

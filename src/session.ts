@@ -13,6 +13,8 @@ export interface Preferences {
   namePictures: boolean;
   /** The font and colours some members chose for the titles of their posts. */
   titleLooks: boolean;
+  /** The looks some members made for their profile. */
+  memberStyles: boolean;
   language: string;
   /** The words on the button that translates a comment, and on the one that undoes it. */
   translate: [string, string];
@@ -79,6 +81,7 @@ function toAccount(config: UiConfig): Account {
     prefs: {
       namePictures: config._aNavOptions?._bEnableUpics !== false,
       titleLooks: config._aNavOptions?._bEnableSubjectShaper !== false,
+      memberStyles: config._aNavOptions?._bEnableUbers !== false,
       language: config._sLangPref ?? '',
       translate: [config._aTranslationLabels?.[0] ?? 'Translate', config._aTranslationLabels?.[1] ?? 'Show Original'],
       unlocks: (config._aEnabledUnlocks ?? []).filter((name) => typeof name === 'string'),

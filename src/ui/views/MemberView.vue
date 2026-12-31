@@ -1,43 +1,42 @@
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, provide, shallowRef, watch } from 'vue';
 import { loadMemberPage, loadProfile, loadStyleAddress, type Profile } from '../../api/profile';
 import type { View } from '../../mode';
-import { bare, fontSources, loadFonts, theirs } from '../../style/fonts';
-import { measureStyle } from '../../style/measure';
+import { cssOf } from '../../style/paint';
+import { GROUND, type Styled, useStyle } from '../../style/worn';
+import '../member/member.css';
+import StyleSwitch from '../member/StyleSwitch.vue';
 
 type MemberPage = Extract<View, { name: 'member' }>;
 const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
 const shown = shallowRef<Profile | null>(null);
-const nameStyle = shallowRef<Record<string, string>>({});
+const styled = shallowRef<Styled | null>(null);
+const { state, dress, setOn } = useStyle(styled);
+provide(GROUND, computed(() => dress.value?.ground));
 let turn = 0;
 onBeforeUnmount(() => turn++);
 
 async function open(id: number): Promise<void> {
   const mine = ++turn;
   shown.value = null;
+  styled.value = null;
+  const address = loadStyleAddress(id).catch(() => '');
   try {
     const profile = await loadProfile(id);
     if (mine !== turn) return;
     shown.value = profile;
     document.title = `${profile.name} - GameBanana`;
     emit('ready');
-    wear(id, mine);
   } catch (error) {
     if (mine === turn) emit('failed', error);
+    return;
   }
-}
-
-async function wear(id: number, mine: number): Promise<void> {
-  const style = await loadStyleAddress(id);
-  if (!style) return;
-  const { css } = await loadMemberPage(id);
-  const found = await measureStyle(css, style);
-  if (!found || mine !== turn) return;
-  const family = bare(found.h1!.fontFamily!.split(',')[0]!);
-  nameStyle.value = { color: found.h1!.color!, fontFamily: `"${theirs(family)}", ${family}, Geist` };
-  loadFonts(await fontSources(style, [family]));
+  const page = loadMemberPage(id);
+  page.catch(() => {});
+  const style = await address;
+  if (mine === turn) styled.value = { id, style, css: async () => (await page).css };
 }
 
 watch(
@@ -51,5 +50,9 @@ watch(
 
 <template>
   <p v-if="!shown" class="nothing" role="status" data-focus tabindex="-1">Loading…</p>
-  <h1 v-else :style="nameStyle" data-focus tabindex="-1">{{ shown.name }}</h1>
+  <div v-else class="member">
+    <div v-if="dress?.banner" class="headline" :style="cssOf(dress.banner)" />
+    <h1 data-focus tabindex="-1">{{ shown.name }}</h1>
+    <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
+  </div>
 </template>

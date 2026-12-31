@@ -2,8 +2,8 @@ const escape = (value: string): string => value.replaceAll('&', '&amp;').replace
 const part = (id: string, inner: string): string => `<module id="${id}Module" class="PageModule StrangeBerryModule MemberProfileModule ${id}Module">${inner}</module>`;
 
 /** An empty copy of a profile as GameBanana builds it, for a member's style to work on. It has no texts, so no fonts are loaded for it. */
-export function skeleton(gameBananaCss: string[], style: string): string {
-  const links = [...gameBananaCss, style].map((href) => `<link rel="stylesheet" href="${escape(href)}">`).join('');
+export function skeleton(gameBananaCss: string[]): string {
+  const links = gameBananaCss.map((href) => `<link rel="stylesheet" href="${escape(href)}">`).join('');
   const parts = [
     part('Identity', '<div class="Content"><div class="UserTitle"></div></div>'),
     part('CoreStats', '<h2></h2><div class="Content"><p></p></div>'),

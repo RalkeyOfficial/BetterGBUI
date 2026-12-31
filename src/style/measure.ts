@@ -1,3 +1,4 @@
+import { readCss } from './cssFiles';
 import { skeleton } from './skeleton';
 
 const PROPS = [
@@ -31,7 +32,21 @@ function valuesOf(page: Document, selector: string): Values {
   return Object.fromEntries(PROPS.map((name) => [name, style[name as keyof CSSStyleDeclaration] as string]));
 }
 
-/** Lets the browser apply a member's style to an empty copy of GameBanana's page, and reads the result. */
+/** Adds the member's style last. Tells whether there was one, also when something it imports is missing. */
+async function addStyle(page: Document, href: string, limit: Promise<void>): Promise<boolean> {
+  const link = page.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  const outcome = new Promise<string>((resolve) => {
+    link.onload = () => resolve('loaded');
+    link.onerror = () => resolve('failed');
+  });
+  page.head.append(link);
+  const end = await Promise.race([outcome, limit]);
+  return end === 'failed' ? (await readCss(href)) !== '' : link.sheet !== null;
+}
+
+/** Lets the browser apply a member's style to an empty copy of GameBanana's page, and reads the result. Null when the style did not arrive. */
 export async function measureStyle(gameBananaCss: string[], style: string): Promise<Measured | null> {
   const frame = document.createElement('iframe');
   // Styles are made for a desktop window, also when this one is that of a phone.
@@ -39,21 +54,21 @@ export async function measureStyle(gameBananaCss: string[], style: string): Prom
   frame.setAttribute('sandbox', 'allow-same-origin');
   frame.setAttribute('aria-hidden', 'true');
   frame.inert = true;
-  frame.srcdoc = skeleton(gameBananaCss, style);
+  frame.srcdoc = skeleton(gameBananaCss);
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<void>((resolve) => (timer = setTimeout(resolve, LONGEST)));
   try {
-    let timer: ReturnType<typeof setTimeout>;
-    await new Promise<void>((resolve) => {
-      frame.onload = () => resolve();
-      timer = setTimeout(resolve, LONGEST);
-      document.body.append(frame);
-    });
-    clearTimeout(timer!);
+    const ready = new Promise<void>((resolve) => (frame.onload = () => resolve()));
+    document.body.append(frame);
+    await Promise.race([ready, limit]);
     const page = frame.contentDocument!;
+    if (!(await addStyle(page, style, limit))) return null;
     const one = Object.fromEntries(Object.entries(PLACES).map(([name, selector]) => [name, valuesOf(page, selector)]));
     return { ...one, wrap: AROUND.map((selector) => valuesOf(page, selector)) } as Measured;
   } catch {
     return null;
   } finally {
+    clearTimeout(timer!);
     frame.remove();
   }
 }
