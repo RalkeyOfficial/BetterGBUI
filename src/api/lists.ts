@@ -53,6 +53,14 @@ export async function loadPage<T extends { key: string | number }>(path: string,
   };
 }
 
+/** For the lists on a profile, where it is clear whose they are. */
+export const unsigned =
+  (source: ListSource<Entry>): ListSource<Entry> =>
+  async (number) => {
+    const page = await source(number);
+    return { ...page, items: page.items.map((one) => ({ ...one, by: '' })) };
+  };
+
 const entry = (record: unknown): Entry | null => toEntry(record);
 
 /** GameBanana ends the text at a comma. An underscore stands for any character there, except in an exact match. */
@@ -100,15 +108,15 @@ export const homeFeed =
     );
 
 /** The latest featured first. GameBanana's own list has no other order, so the most liked come from the section's list. */
-export const featuredList = ({ model, game, liked }: { model?: string; game?: number; liked?: boolean }): ListSource<Entry> =>
+export const featuredList = ({ model, game, member, liked }: { model?: string; game?: number; member?: number; liked?: boolean }): ListSource<Entry> =>
   liked && model
     ? sectionList(model, { sort: 'Generic_MostLiked', filters: { Generic_WasFeatured: 'true' } })
-    : (number) => loadPage('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game }, entry);
+    : (number) => loadPage('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game, _idMemberRow: member }, entry);
 
 export const replyList =
-  ({ model, game }: { model?: string; game?: number }): ListSource<Reply> =>
+  ({ model, game, member }: { model?: string; game?: number; /** On what this member posted. */ member?: number }): ListSource<Reply> =>
   (number) =>
-    loadPage('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game }, toReply);
+    loadPage('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game, _idMemberRow: member }, toReply);
 
 export const SEARCH_FIELDS = ['name', 'description', 'article', 'attribs', 'studio', 'owner', 'credits'] as const;
 

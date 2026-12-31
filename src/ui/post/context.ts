@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, inject, type InjectionKey, type Ref } from 'vue';
+import type { Member } from '../../api/people';
 import type { Post, Rights } from '../../api/post';
 import { sectionOf } from '../../nav/sections';
 import { account } from '../account';
@@ -11,6 +12,28 @@ export interface PostContext {
 }
 export const POST: InjectionKey<PostContext> = Symbol('post');
 export const usePost = (): PostContext => inject(POST)!;
+
+/** What comments are about: a post, or the profile of a member. */
+export interface Talk {
+  model: string;
+  id: number;
+  /** How many there are. For a profile the list of comments tells it. */
+  comments: number;
+  commentsMode: Post['commentsMode'];
+  asks: string;
+  by: Member | null;
+}
+export interface TalkContext {
+  talk: Talk;
+  rights: Ref<Rights | null>;
+}
+export const TALK: InjectionKey<TalkContext> = Symbol('talk');
+export function useTalk(): TalkContext {
+  const own = inject(TALK, null);
+  if (own) return own;
+  const { post, rights } = usePost();
+  return { talk: post, rights };
+}
 
 /** What this kind of post is called in a sentence, as in "this mod". */
 export const kindOf = (model: string): string => {
@@ -29,5 +52,5 @@ export const isMember: ComputedRef<boolean> = computed(() => account.value?.logg
 /** These have votes or scores instead. */
 export const WITHOUT_LIKES = ['Poll', 'Idea', 'Review'];
 
-const AUTHORS: Record<string, string> = { Question: 'Asker', Request: 'Requester', Jam: 'Jam boss', Review: 'Reviewer', News: 'Reporter' };
+const AUTHORS: Record<string, string> = { Question: 'Asker', Request: 'Requester', Jam: 'Jam boss', Review: 'Reviewer', News: 'Reporter', Member: 'This member' };
 export const authorWord = (model: string): string => AUTHORS[model] ?? 'Author';

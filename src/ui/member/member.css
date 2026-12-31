@@ -221,6 +221,262 @@
   height: 32px;
 }
 
+/* The parts of a profile */
+.member {
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 40px 48px;
+  }
+
+  .main-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+    min-width: 0;
+  }
+
+  .side-parts {
+    min-width: 0;
+
+    > .part {
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    > .part:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .part {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .part-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+
+    h2 {
+      min-width: 0;
+      font-size: 17px;
+    }
+
+    .link {
+      margin-left: auto;
+      font-size: 14px;
+    }
+  }
+
+  .main-parts .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+
+  .main-parts .part-head h2 {
+    font-size: 20px;
+  }
+
+  .how-many {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .part .chips {
+    margin-bottom: 16px;
+  }
+
+  .ordering {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    select {
+      width: auto;
+      color: var(--text);
+    }
+
+    .btn {
+      width: 40px;
+      padding: 0;
+      justify-content: center;
+    }
+  }
+
+  .about-list {
+    margin-bottom: 14px;
+  }
+
+  .fact-list {
+    display: grid;
+    grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+    gap: 6px 18px;
+    margin: 0;
+
+    dt {
+      max-width: 140px;
+      color: var(--muted);
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  .fact-list.long {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+
+    dt {
+      max-width: none;
+      font-size: 13.5px;
+    }
+
+    dd:not(:last-child) {
+      margin-bottom: 10px;
+    }
+  }
+
+  :is(.faces, .medals, .labels, .log, .guild-list) {
+    list-style: none;
+  }
+
+  .faces,
+  .medals,
+  .labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .faces {
+    a {
+      position: relative;
+      display: block;
+    }
+
+    .portrait {
+      width: 48px;
+      height: 48px;
+    }
+
+    a:hover .over {
+      opacity: 1;
+    }
+  }
+
+  .live.small {
+    right: -3px;
+    bottom: -3px;
+    width: 13px;
+    height: 13px;
+    border-width: 2px;
+  }
+
+  .medals {
+    gap: 6px;
+
+    img {
+      display: block;
+      width: 40px;
+      height: 40px;
+      image-rendering: pixelated;
+    }
+  }
+
+  .labels {
+    gap: 6px;
+  }
+
+  .little {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 8px;
+    border-radius: 4px;
+    background: var(--raised);
+    font-size: 14px;
+
+    img {
+      height: 14px;
+    }
+  }
+
+  a.little:hover {
+    color: var(--accent);
+  }
+
+  .duty-name {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .labels + .duty-name {
+    margin-top: 12px;
+  }
+
+  .guild-list {
+    display: grid;
+    gap: 8px;
+
+    a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    a:hover {
+      color: var(--accent);
+    }
+
+    img {
+      max-width: 100%;
+      max-height: 60px;
+      border-radius: 3px;
+    }
+  }
+
+  .log {
+    display: grid;
+    gap: 8px;
+
+    li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 0 10px;
+    }
+
+    li > span {
+      grid-column: 2;
+    }
+
+    time {
+      font-size: 13.5px;
+    }
+  }
+}
+
 /* A member's own look */
 .dressed {
   position: relative;
@@ -297,8 +553,48 @@
   }
 }
 
+.dressed .member {
+  .overview,
+  .main-parts,
+  .side-parts {
+    gap: 16px;
+  }
+
+  .side-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .part,
+  .side-parts > .part,
+  .comments {
+    padding: 18px 20px;
+    border: var(--frame);
+    border-radius: var(--corner);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+
+  :is(.part-head, .comments > .head) h2 {
+    color: var(--heading);
+    font-family: var(--heading-font);
+    text-transform: var(--heading-case);
+  }
+}
+
+.dressed.barred .member :is(.part-head, .comments > .head) {
+  margin: -18px -20px 14px;
+  padding: 6px 20px;
+  border-radius: calc(var(--corner) - 1px) calc(var(--corner) - 1px) 0 0;
+  background: var(--heading-bar);
+
+  :is(.link, .how-many, .muted) {
+    color: var(--heading);
+  }
+}
+
 .dressed .looks {
-  padding: 0 12px;
+  padding: 6px 12px;
   border-radius: var(--corner);
   background: var(--panel);
 }
@@ -313,6 +609,11 @@
 }
 
 @media (max-width: 1100px) and (min-width: 760px) {
+  .member .overview {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 32px;
+  }
+
   .member .member-head {
     grid-template: 'face who' auto 'face line' auto 'acts acts' auto / 112px minmax(0, 1fr);
   }
@@ -374,14 +675,65 @@
       }
     }
 
+    .overview {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .main-parts,
+    .side-parts {
+      display: contents;
+    }
+
+    .main-parts > * {
+      margin-bottom: 28px;
+    }
+
+    .side-parts > * {
+      order: 1;
+    }
+
+    .comments {
+      order: 2;
+    }
+
+    .main-parts .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .part .chips {
+      flex-wrap: nowrap;
+      margin: -4px -4px 12px;
+      padding: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
     .figures > * {
       flex-basis: 30%;
       padding: 9px 12px;
     }
   }
 
-  .dressed .member .member-head {
+  .dressed .member {
+    .overview {
+      gap: 12px;
+    }
+
+    .main-parts > * {
+      margin-bottom: 0;
+    }
+  }
+
+  .dressed .member :is(.member-head, .part, .side-parts > .part, .comments) {
     padding: 14px;
+  }
+
+  .dressed.barred .member :is(.part-head, .comments > .head) {
+    margin: -14px -14px 12px;
+    padding: 6px 14px;
   }
 
   .headline {

@@ -10,7 +10,7 @@ import type { IconName } from '../icons';
 import CommentActs from './CommentActs.vue';
 import CommentReplies from './CommentReplies.vue';
 import CommentStamps from './CommentStamps.vue';
-import { authorWord, isMember, usePost } from './context';
+import { authorWord, isMember, useTalk } from './context';
 import MemberFace from './MemberFace.vue';
 import MemberName from './MemberName.vue';
 import RichText from './RichText.vue';
@@ -20,9 +20,10 @@ import { copy, say } from './toast';
 
 const props = defineProps<{ comment: Comment }>();
 const emit = defineEmits<{ change: [comment: Comment] }>();
-const { post } = usePost();
+const { talk } = useTalk();
 
 const MARKS: Record<string, [IconName, string]> = { staff: ['pin', 'Pinned by GameBanana'], pinned: ['pin', 'Pinned'], answer: ['circle-check', 'Top answer'], example: ['star', 'Good example'] };
+const writerWord = computed(() => (talk.model === 'Member' && account.value?.id === talk.id ? 'You' : authorWord(talk.model)));
 const mark = computed(() => MARKS[props.comment.mark]);
 const address = computed(() => gb(`/posts/${props.comment.key}`));
 
@@ -43,7 +44,7 @@ function shut(): void {
   part.value = '';
   nextTick(() => does.value?.querySelector<HTMLElement>(`[data-opens="${was}"]`)?.focus({ preventScroll: true }));
 }
-const mayWrite = computed(() => isMember.value && post.commentsMode === 'open');
+const mayWrite = computed(() => isMember.value && talk.commentsMode === 'open');
 
 const start = computed(() => ({
   text: props.comment.text,
@@ -60,7 +61,7 @@ const fresh = ref<Comment[]>([]);
 async function reply(said: Said): Promise<void> {
   const made = await addReply(props.comment.key, said);
   if (made) fresh.value = [made, ...fresh.value];
-  post.comments++;
+  talk.comments++;
   emit('change', { ...props.comment, replies: props.comment.replies + 1 });
   open.value = opened.value = true;
 }
@@ -105,7 +106,7 @@ async function translate(): Promise<void> {
         <p v-if="comment.by || !comment.gone" class="writer">
           <a v-if="comment.by" :href="comment.by.url"><MemberName :who="comment.by" /></a>
           <b v-else>Someone</b>
-          <span v-for="label in comment.labels" :key="label" class="role">{{ label === 'Submitter' ? authorWord(post.model) : label }}</span>
+          <span v-for="label in comment.labels" :key="label" class="role">{{ label === 'Submitter' ? writerWord : label }}</span>
           <span v-if="mark" class="role"><Icon :name="mark[0]" />{{ mark[1] }}</span>
           <small v-if="!comment.gone"><TimeAgo :at="comment.at" /><template v-if="comment.edited">, edited</template></small>
         </p>

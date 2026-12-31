@@ -1,3 +1,4 @@
+import { textOn } from '../ui/readable';
 import { BLACK, brightness, contrast, legible, mix, over, parseColor, type Rgba, writeColor } from './color';
 import { bare, theirs } from './fonts';
 import type { Measured, Values } from './measure';
@@ -109,7 +110,7 @@ export function toDress(look: Measured): Dress | null {
       '--dim': writeColor(text),
       '--accent': writeColor(accent),
       '--accent-hover': writeColor(mix(accent, text, 0.2)),
-      '--on-accent': writeColor(legible([20, 20, 20, 1], accent, OTHER)),
+      '--on-accent': textOn(writeColor(accent)),
       ...Object.fromEntries(Object.entries(STATUS).map(([key, color]) => [key, writeColor(legible(parseColor(color), ground, OTHER))])),
       '--bg': writeColor(ground),
       '--card': towards(0.06),

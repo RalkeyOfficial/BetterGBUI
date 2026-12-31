@@ -9,7 +9,7 @@ const LIST = `Mod/${FULL}/Posts`;
 
 async function open(page: Page, id = FULL) {
   await page.goto(`/mods/${id}`, { waitUntil: 'commit' });
-  await page.locator('bgbui-view').getByRole('button', { name: /^\S+ comments?$/ }).click();
+  await page.locator('bgbui-view').getByRole('button', { name: /^\d\S* comments?$/ }).click();
 }
 
 test('comments are only asked for when someone comes near them', async ({ page, server }) => {

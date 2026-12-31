@@ -9,6 +9,7 @@ import { account, refreshAccount } from '../account';
 import { MEMBER } from '../member/context';
 import MemberHead from '../member/MemberHead.vue';
 import MemberNumbers from '../member/MemberNumbers.vue';
+import MemberOverview from '../member/MemberOverview.vue';
 import MemberTabs from '../member/MemberTabs.vue';
 import StyleSwitch from '../member/StyleSwitch.vue';
 import { TAB_NAMES } from '../member/tabNames';
@@ -25,6 +26,8 @@ const numbers = shallowRef<Partial<Numbers> | null>(null);
 const counts = shallowRef<SectionCount[]>([]);
 const may = ref<boolean | null>(null);
 const tab = ref<MemberTab>('overview');
+/** Once opened, the overview stays, so a text someone is writing there is not lost. */
+const seen = ref(false);
 const styled = shallowRef<Styled | null>(null);
 const { state, dress, setOn } = useStyle(styled);
 provide(GROUND, computed(() => dress.value?.ground));
@@ -83,8 +86,10 @@ watch(
   () => props.view as MemberPage,
   (view, before) => {
     if (view.name !== 'member') return;
+    const same = before?.name === 'member' && before.id === view.id;
     tab.value = view.tab;
-    if (before?.name !== 'member' || before.id !== view.id) open(view.id);
+    seen.value = view.tab === 'overview' || (same && seen.value);
+    if (!same) open(view.id);
     else if (shown.value) name();
   },
   { immediate: true },
@@ -100,6 +105,7 @@ watch(
     <MemberNumbers />
     <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
     <MemberTabs :tab="tab" />
+    <MemberOverview v-if="seen" v-show="tab === 'overview'" />
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>

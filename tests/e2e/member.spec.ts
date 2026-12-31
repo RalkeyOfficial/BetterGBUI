@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { record } from '../fixtures/lists.ts';
 import { bareMember, FULL_MEMBER, fullMember } from '../fixtures/members.ts';
 import { FULL, ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
@@ -194,3 +195,116 @@ for (const width of [1440, 900, 360]) {
     expect(await view(page).locator('.member').evaluate(faint)).toEqual([]);
   });
 }
+
+const part = (page: Page, name: string) => view(page).locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+const titles = (page: Page, column: string) => view(page).locator(`${column} > section h2`).allInnerTexts();
+/** The latest posts of a member. */
+const posts = (server: FakeSite, id: number, records: object[], total = records.length) =>
+  server.set(`Member/${id}/SubFeed`, { body: { _aMetadata: { _nRecordCount: total, _nPerpage: 8, _bIsComplete: total === records.length }, _aRecords: records } });
+const eight = Array.from({ length: 8 }, (_, i) => record('Mod', i + 1));
+
+test('the parts stand in the order the member chose, long ones first', async ({ page, server }) => {
+  posts(server, FULL_MEMBER, eight, 40);
+  await open(page);
+  await expect(part(page, 'Submissions 40').getByRole('article')).toHaveCount(8);
+  await expect(part(page, 'Submissions 40').getByRole('article').first()).not.toContainText('by Maker');
+  expect(await titles(page, '.main-parts')).toEqual(['Announcement', 'Staff bio', 'Submissions 40', expect.stringMatching(/^Comments/)]);
+  expect(await titles(page, '.side-parts')).toEqual(['Bio', 'Contact info', 'Communities', 'Donate', 'Responsibilities', 'Medals 3', 'Buddies 12', 'Subscribers 340', 'Studios', 'Points', 'Unlocks', 'Awards', 'Points log', 'Portfolio', 'Featured 5']);
+  const [main, side] = [await view(page).locator('.main-parts').boundingBox(), await view(page).locator('.side-parts').boundingBox()];
+  expect(side!.x).toBeGreaterThanOrEqual(main!.x + main!.width);
+});
+
+test('what the parts say', async ({ page }) => {
+  await open(page);
+  await expect(part(page, 'Announcement')).toContainText('Hello there');
+  await expect(part(page, 'Bio')).toContainText('Favorite GamesCeleste & more');
+  await expect(part(page, 'Contact info').getByRole('link', { name: 'maker.example' })).toHaveAttribute('href', 'https://maker.example/');
+  await expect(part(page, 'Communities').getByRole('link', { name: 'Join' })).toHaveAttribute('href', 'https://discord.example/abc');
+  await expect(part(page, 'Responsibilities').getByRole('heading', { level: 3 })).toHaveText(['Site staff', 'Studio leader', 'Forum helpers']);
+  await expect(part(page, 'Medals 3').getByRole('img')).toHaveCount(3);
+  await expect(part(page, 'Medals 3').getByRole('link', { name: 'Show all' })).toHaveAttribute('href', `${SITE}/members/stats/medals/20`);
+  await expect(part(page, 'Buddies 12').getByRole('link', { name: 'Maker 3, online' })).toHaveAttribute('href', `${SITE}/members/3`);
+  await expect(part(page, 'Buddies 12').getByRole('link', { name: 'Show all' })).toHaveAttribute('href', `${SITE}/members/network/buddies/20`);
+  await expect(part(page, 'Studios').getByRole('link', { name: 'Studio 7' })).toHaveAttribute('href', `${SITE}/studios/7`);
+  await expect(part(page, 'Points')).toContainText('100 points behind Maker 9');
+  await expect(part(page, 'Points')).toContainText('Dropped 3 ranks overnight');
+  await expect(part(page, 'Awards')).toContainText('Best helper');
+  await expect(part(page, 'Points log').getByRole('listitem')).toHaveText([/^\+10Posted a mod/, /^−5Donated/]);
+  await expect(part(page, 'Portfolio').getByRole('article')).toHaveCount(1);
+});
+
+test('parts that are empty or of an unknown kind are left out, except lists of names and values', async ({ page, server }) => {
+  give(server, 2, { _aProfileModules: ['Bio', 'PcSpecs', 'Widget', 'FavoriteTools', 'Medals'], _aBio: [], _aWidget: { x: 1 }, _aFavoriteTools: [{ _sTitle: 'Editor', _sValue: 'Vim' }], _aMedals: [] });
+  await open(page, '/members/2');
+  await expect(part(page, 'Favorite tools')).toContainText('EditorVim');
+  expect(await titles(page, '.side-parts')).toEqual(['Favorite tools']);
+});
+
+test('submissions show without being chosen, with a button for every section', async ({ page, server }) => {
+  server.set(`Member/${FULL_MEMBER}/ProfilePage`, { body: fullMember(FULL_MEMBER, { _aProfileModules: [] }) });
+  posts(server, FULL_MEMBER, eight, 40);
+  await open(page);
+  const submissions = part(page, 'Submissions 40');
+  await expect(submissions.getByRole('navigation', { name: 'Section' }).getByRole('link')).toHaveText(['Mods30', 'Sounds8', 'Questions2']);
+  await expect(submissions.getByRole('link', { name: 'Sounds' })).toHaveAttribute('href', `${SITE}/members/submissions/sounds/20`);
+  await expect(submissions.getByRole('link', { name: 'Show all' })).toHaveAttribute('href', `${SITE}/members/submissions/sublog/20`);
+});
+
+test('without the page of the member there are no buttons per section', async ({ page, server }) => {
+  posts(server, FULL_MEMBER, eight, 40);
+  server.set(`/members/${FULL_MEMBER}`, { status: 500 });
+  await open(page);
+  await expect(part(page, 'Submissions 40').getByRole('article')).toHaveCount(8);
+  await page.waitForTimeout(300);
+  await expect(view(page).getByRole('navigation', { name: 'Section' })).toHaveCount(0);
+});
+
+test('someone who posted nothing', async ({ page, server }) => {
+  posts(server, 2, []);
+  await open(page, '/members/2');
+  await expect(part(page, 'Submissions')).toContainText('No submissions yet.');
+});
+
+test('a post that was trashed says so, and a sensitive one asks for no picture', async ({ page, server }) => {
+  const [plain, warned] = [record('Mod', 1, { _bIsTrashed: true }), record('Mod', 3)];
+  posts(server, 2, [plain, warned]);
+  await open(page, '/members/2');
+  await expect(view(page).getByRole('article').first()).toContainText('Trashed');
+  const sensitive = view(page).getByRole('article').nth(1);
+  await expect(sensitive.getByRole('button', { name: /^Sensitive content/ })).toBeVisible();
+  await expect.poll(() => server.count('/pictures/Mod-3-sfw.png')).toBe(1);
+  expect(server.hits.filter((h) => /Mod-3-(220|530|full)/.test(h.path))).toEqual([]);
+});
+
+test('when the submissions do not load, the rest still shows', async ({ page, server }) => {
+  server.set(`Member/${FULL_MEMBER}/SubFeed`, { status: 500 });
+  await open(page);
+  await expect(part(page, 'Submissions 40').getByRole('alert')).toContainText('could not be loaded');
+  await expect(part(page, 'Bio')).toBeVisible();
+  posts(server, FULL_MEMBER, eight, 40);
+  await part(page, 'Submissions 40').getByRole('button', { name: 'Try again' }).click();
+  await expect(part(page, 'Submissions 40').getByRole('article')).toHaveCount(8);
+});
+
+test('texts in an own layout, and the apps in it', async ({ page, server }) => {
+  const app = '<?= $d["_aThirdPartyModules"]["_sX"] ?>';
+  const template = `?>${app}<module class="PageModule"><h2>My rules</h2>${'Be kind to each other. '.repeat(10)}</module><module class="PageModule"><h1>Mail</h1>Write to me</module>${app}<?`;
+  give(server, 2, { _aProfileModules: ['Bio'], _aBio: [{ _sTitle: 'Age', _sValue: '30' }], _sProfileTemplate: template });
+  await open(page, '/members/2');
+  await expect(part(page, 'My rules')).toContainText('Be kind');
+  expect(await titles(page, '.main-parts')).toEqual(['My rules', 'Submissions']);
+  expect(await titles(page, '.side-parts')).toEqual(['Bio', 'Mail']);
+  await expect(view(page).locator('.side-parts')).toContainText("2 apps on this profile only work on GameBanana's own page.");
+  await expect(view(page).getByRole('link', { name: 'Open it there' })).toHaveAttribute('href', `${SITE}/members/2?bgbui=original`);
+  await expect(view(page)).not.toContainText('_aThirdPartyModules');
+});
+
+test('on a phone the parts stand in one column', async ({ page, server }) => {
+  posts(server, FULL_MEMBER, eight, 40);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  await expect(part(page, 'Submissions 40').getByRole('article')).toHaveCount(8);
+  const lefts = await view(page).locator(':is(.main-parts, .side-parts) > section').evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().left)))]);
+  expect(lefts).toEqual([16]);
+  expect(await sideways(page)).toBe(0);
+});

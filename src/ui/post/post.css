@@ -1638,7 +1638,7 @@
     font-size: 13.5px;
   }
 
-  .said {
+  span.said {
     margin-left: auto;
     text-align: right;
     font-variant-numeric: tabular-nums;

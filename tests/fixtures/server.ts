@@ -137,6 +137,8 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (isData) return data(res, path, url.searchParams, method);
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
+    // Set for the extension, which reads some pages. The visitor still gets one.
+    if (replies.has(path) && req.headers['sec-fetch-dest'] !== 'document') return data(res, path, url.searchParams, method);
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
     res.writeHead(200, {
