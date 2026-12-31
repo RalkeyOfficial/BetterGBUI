@@ -17,7 +17,7 @@ import { useMember } from './context';
 import DonateForm from './DonateForm.vue';
 import EditProfile from './EditProfile.vue';
 
-const { profile } = useMember();
+const { profile, change } = useMember();
 const href = viewHref({ name: 'member', id: profile.id, tab: 'overview', part: '' });
 const crumbs = [{ name: 'Members', href: gb('/members') }, { name: profile.name, href }];
 const namePicture = computed(() => account.value?.prefs.namePictures !== false && profile.namePicture);
@@ -28,7 +28,7 @@ const donate = useAct(async () => {
   donating.value = true;
 });
 function followed(now: { subscription: number | null; subscribers: number }): void {
-  Object.assign(profile, now, { numbers: { ...profile.numbers, subscribers: now.subscribers } });
+  change({ ...now, numbers: { ...profile.numbers, subscribers: now.subscribers } });
 }
 </script>
 

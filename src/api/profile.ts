@@ -280,14 +280,14 @@ export function toProfile(record: any): Profile {
   };
 }
 
-export const loadProfile = async (id: number): Promise<Profile> => toProfile(await apiGet(`Member/${id}/ProfilePage`));
+export const loadProfile = async (id: number, signal?: AbortSignal): Promise<Profile> => toProfile(await apiGet(`Member/${id}/ProfilePage`, { signal }));
 
 /** The numbers at the top. Those the profile does not have come from the statistics, and are left out when those fail. */
-export async function loadNumbers({ id, numbers }: Profile): Promise<Partial<Numbers>> {
+export async function loadNumbers({ id, numbers }: Profile, signal?: AbortSignal): Promise<Partial<Numbers>> {
   const lacks = (...names: (keyof Numbers)[]) => names.some((name) => numbers[name] === undefined);
   const [stats, medals] = await Promise.all([
-    lacks('submissions', 'featured', 'thanked', 'subscribers') ? apiGet<any>(`Member/${id}/StatsOverview`).catch(() => null) : null,
-    lacks('medals') ? apiGet<any>(`Member/${id}/Medals`).catch(() => null) : null,
+    lacks('submissions', 'featured', 'thanked', 'subscribers') ? apiGet<any>(`Member/${id}/StatsOverview`, { signal }).catch(() => null) : null,
+    lacks('medals') ? apiGet<any>(`Member/${id}/Medals`, { signal }).catch(() => null) : null,
   ]);
   const stat = (group: string, title: string): unknown => list(stats?.[group]?._aStats).find((one) => one?._sTitle === title)?._nValue;
   const found: Partial<Record<keyof Numbers, unknown>> = {
@@ -300,11 +300,11 @@ export async function loadNumbers({ id, numbers }: Profile): Promise<Partial<Num
   return { ...Object.fromEntries(Object.entries(found).filter(([, value]) => typeof value === 'number')), ...numbers };
 }
 
-export const loadMayComment = async (id: number): Promise<boolean> => (await apiGet<any>(`Member/${id}/Config`))?._aAccess?.Post_Add === true;
+export const loadMayComment = async (id: number, signal?: AbortSignal): Promise<boolean> => (await apiGet<any>(`Member/${id}/Config`, { signal }))?._aAccess?.Post_Add === true;
 
 /** The address of the style a member made for their profile, or nothing. */
-export async function loadStyleAddress(id: number): Promise<string> {
-  const address = (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/members/${id}`)}`))?._sUberstyleUrl;
+export async function loadStyleAddress(id: number, signal?: AbortSignal): Promise<string> {
+  const address = (await apiGet<any>(`Member/UiConfig?_sUrl=${encodeURIComponent(`/members/${id}`)}`, { signal }))?._sUberstyleUrl;
   return isGameBanana(address) ? address : '';
 }
 
@@ -316,8 +316,8 @@ export interface MemberPage {
   css: string[];
 }
 
-export async function loadMemberPage(id: number): Promise<MemberPage> {
-  const page = new DOMParser().parseFromString(await pageGet(`members/${id}`), 'text/html');
+export async function loadMemberPage(id: number, signal?: AbortSignal): Promise<MemberPage> {
+  const page = new DOMParser().parseFromString(await pageGet(`members/${id}`, signal), 'text/html');
   const css = [...page.querySelectorAll('link[rel="stylesheet"]')].map((one) => one.getAttribute('href') ?? '');
   const counts = new Map<string, SectionCount>();
   for (const a of page.querySelectorAll(`a[href*="/members/submissions/"]`)) {

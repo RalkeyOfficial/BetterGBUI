@@ -41,8 +41,8 @@ export async function answerBuddy(id: number, accept: boolean): Promise<void> {
   await apiSend('PATCH', `Member/Buddy/${id}/${accept ? 'Accept' : 'Decline'}`);
 }
 /** Looks in the visitor's latest requests, because a profile only says that there is one. */
-export async function whoAsked(id: number, self: number): Promise<'me' | 'them' | null> {
-  const [incoming, outgoing] = await Promise.all([requests(self, 'in')(1), requests(self, 'out')(1)]);
+export async function whoAsked(id: number, self: number, signal?: AbortSignal): Promise<'me' | 'them' | null> {
+  const [incoming, outgoing] = await Promise.all([requests(self, 'in')(1, signal), requests(self, 'out')(1, signal)]);
   if (incoming.items.some(({ who }) => who.id === id)) return 'them';
   return outgoing.items.some(({ who }) => who.id === id) ? 'me' : null;
 }

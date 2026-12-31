@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { answerBuddy, changeBuddy, leaveGuild, revokeSubscriber, unsubscribe } from '../../api/acts';
 import type { Guild } from '../../api/profile';
 import { buddies, type EntryRow, guilds, loadRequestCounts, type PersonRow, requests, subscribers, type SubscriptionKind, subscriptions } from '../../api/profileLists';
-import { after } from '../../queries/changes';
+import { after, write } from '../../queries/changes';
 import { keys } from '../../queries/keys';
 import Choices from '../browse/Choices.vue';
+import { useLoad } from '../browse/useLoad';
 import { day, lasting, longAgo } from '../format';
 import { setQuery, useAddress } from '../views/router';
 import { useMember } from './context';
@@ -17,7 +18,7 @@ import RowAct, { type RowChoice } from './RowAct.vue';
 import RowList from './RowList.vue';
 
 const props = defineProps<{ part: string }>();
-const { profile, numbers } = useMember();
+const { profile, numbers, change } = useMember();
 const { id } = profile;
 const PARTS = { buddies: 'Buddies', subscribers: 'Subscribers', subscriptions: 'Subscriptions', studios: 'Studios', clubs: 'Clubs' };
 
@@ -37,9 +38,9 @@ const KINDS: { model: SubscriptionKind; name: string }[] = [
 const kind = computed(() => KINDS[Number(inner.value)]?.model ?? 'Content');
 
 const way = computed(() => (profile.own ? ({ 1: 'in', 2: 'out' } as const)[Number(inner.value)] : undefined));
-const waiting = ref<{ in: number; out: number }>();
+const waitingKey = [...keys.member(id), 'requests', 'counts'];
 // Without it only the numbers are missing.
-if (profile.own) loadRequestCounts(id).then((found) => (waiting.value = found), () => {});
+const { data: waiting } = useLoad((signal) => loadRequestCounts(id, signal), () => waitingKey, () => profile.own);
 const buddyLists = computed(() => [
   { value: '0', name: 'Your buddies' },
   { value: '1', name: 'Requests to you', count: waiting.value?.in },
@@ -63,19 +64,19 @@ const stop = ({ row, entry }: EntryRow): RowChoice[] => [{ name: 'Unsubscribe', 
 // The rest of the profile shows these too.
 const not = (gone: number) => (one: { id: number }) => one.id !== gone;
 function parted({ who }: PersonRow): void {
-  Object.assign(profile, { buddies: Math.max(0, profile.buddies - 1), friends: profile.friends.filter(not(who.id)) });
+  change({ buddies: Math.max(0, profile.buddies - 1), friends: profile.friends.filter(not(who.id)) });
 }
 function answered({ who }: PersonRow, choice: string): void {
-  if (waiting.value) waiting.value = { ...waiting.value, [way.value!]: Math.max(0, waiting.value[way.value!] - 1) };
-  if (choice === 'Accept') Object.assign(profile, { buddies: profile.buddies + 1, friends: [who, ...profile.friends] });
+  const which = way.value!;
+  write<{ in: number; out: number }>(waitingKey, (all) => ({ ...all, [which]: Math.max(0, all[which] - 1) }));
+  if (choice === 'Accept') change({ buddies: profile.buddies + 1, friends: [who, ...profile.friends] });
 }
 function removed({ who }: PersonRow): void {
   const left = Math.max(0, (profile.numbers.subscribers ?? numbers.value?.subscribers ?? profile.subscribers) - 1);
-  Object.assign(profile, { subscribers: left, numbers: { ...profile.numbers, subscribers: left }, followers: profile.followers.filter(not(who.id)) });
+  change({ subscribers: left, numbers: { ...profile.numbers, subscribers: left }, followers: profile.followers.filter(not(who.id)) });
 }
 function left({ id: gone, model }: Guild): void {
-  if (model === 'Studio') profile.studios = profile.studios.filter(not(gone));
-  else profile.clubs = profile.clubs.filter(not(gone));
+  change(model === 'Studio' ? { studios: profile.studios.filter(not(gone)) } : { clubs: profile.clubs.filter(not(gone)) });
 }
 </script>
 

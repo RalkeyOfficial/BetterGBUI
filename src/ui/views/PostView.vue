@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { loadArtwork } from '../../api/games';
 import { gateOf, loadPost, loadRights, type Post } from '../../api/post';
 import type { View } from '../../mode';
-import { write } from '../../queries/changes';
 import { keys } from '../../queries/keys';
 import { account, refreshAccount } from '../account';
 import Artwork from '../browse/Artwork.vue';
@@ -22,6 +21,7 @@ import PostTodos from '../post/PostTodos.vue';
 import PostUpdates from '../post/PostUpdates.vue';
 import '../post/post.css';
 import { toast } from '../post/toast';
+import { useShown } from './useShown';
 
 type PostViewName = Extract<View, { name: 'post' }>;
 const props = defineProps<{ view: View }>();
@@ -30,16 +30,14 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 /** The post in the address. */
 const asked = shallowRef(props.view as PostViewName);
 const askedKey = () => keys.post(asked.value.model, asked.value.id);
-const { data, failed, error } = useLoad((signal) => loadPost(asked.value.model, asked.value.id, signal), askedKey);
-const { data: given } = useLoad((signal) => loadRights(asked.value.model, asked.value.id, signal), () => [...askedKey(), 'rights'], () => isMember.value && data.value !== null);
+const loaded = useLoad((signal) => loadPost(asked.value.model, asked.value.id, signal), askedKey);
+const { data: given } = useLoad((signal) => loadRights(asked.value.model, asked.value.id, signal), () => [...askedKey(), 'rights'], () => isMember.value && loaded.data.value !== null);
 const rights = computed(() => (isMember.value ? given.value : null));
 
-const shown = shallowRef<Post | null>(null);
 const artwork = ref('');
 const tab = ref<PostViewName['tab']>('overview');
 const top = useTemplateRef('top');
-/** Whether "Loading" has the focus, which the title should then get. */
-const waiting = () => !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
+const { shown, start, change } = useShown(loaded, (post) => keys.post(post.model, post.id), { root: top, opened, failed: (error) => emit('failed', error) });
 
 // Everything below is drawn anew for another post, so what it gets is always about the post on screen.
 provide(POST, {
@@ -48,10 +46,7 @@ provide(POST, {
   },
   get change() {
     const post = shown.value!;
-    return (patch: Partial<Post>) => {
-      Object.assign(post, patch);
-      write<Post>(keys.post(post.model, post.id), (old) => ({ ...old, ...patch }));
-    };
+    return (patch: Partial<Post>) => change(post, patch);
   },
   rights,
 });
@@ -98,25 +93,14 @@ watch(
   { immediate: true },
 );
 
-function show(post: Post): void {
-  const focus = waiting();
-  shown.value = shallowReactive({ ...post });
-  if (focus) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
+function opened(): void {
+  const { key, game } = shown.value!;
   emit('ready');
   if (tab.value === 'files') jump('files');
-  if (post.game) loadArtwork(post.game.id).then((src) => shown.value?.key === post.key && (artwork.value = src));
+  if (game) loadArtwork(game.id).then((src) => shown.value?.key === key && (artwork.value = src));
   if (!account.value) refreshAccount().catch(() => {});
 }
-watch(
-  data,
-  (post) => {
-    if (!post) return;
-    if (post.key === shown.value?.key) Object.assign(shown.value, post);
-    else show(post);
-  },
-  { immediate: true },
-);
-watch(failed, (now) => now && emit('failed', error.value), { immediate: true });
+start();
 watch([() => props.view, title], () => shown.value && (document.title = title.value), { immediate: true });
 </script>
 

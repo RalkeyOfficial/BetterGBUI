@@ -31,8 +31,8 @@ provide(TALK, {
 const known = computed(() => ({ ...numbers.value, ...profile.numbers }));
 const to = (tab: MemberTab, part = '') => viewHref({ name: 'member', id: profile.id, tab, part });
 
-const own = readTemplate(profile.template);
-const chosen = [...new Set(profile.parts)];
+const own = computed(() => readTemplate(profile.template));
+const chosen = computed(() => [...new Set(profile.parts)]);
 
 /** The parts beside the text that have something to show. */
 const THERE: Record<string, () => boolean> = {
@@ -49,7 +49,7 @@ const THERE: Record<string, () => boolean> = {
   Portfolio: () => profile.portfolio.length > 0,
   FeaturedSubs: () => profile.featured.length > 0,
 };
-const beside = chosen.filter((part) => THERE[part]?.() ?? profile.facts[part]?.length);
+const beside = computed(() => chosen.value.filter((part) => THERE[part]?.() ?? profile.facts[part]?.length));
 </script>
 
 <template>
