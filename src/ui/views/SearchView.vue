@@ -5,6 +5,7 @@ import { loadArtwork, loadGame } from '../../api/games';
 import { SEARCH_FIELDS, searchList, type SectionCount } from '../../api/lists';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
 import Artwork from '../browse/Artwork.vue';
 import EntryList from '../browse/EntryList.vue';
 import GamePicker from '../browse/GamePicker.vue';
@@ -83,7 +84,7 @@ watch(
 
 const source = (model: string) => searchList({ ...asked.value, model: model || undefined, game: asked.value.game || undefined });
 const list = useList<Entry>(
-  () => JSON.stringify(asked.value),
+  () => [...keys.search, asked.value],
   () => (valid.value ? source(asked.value.model) : async () => ({ items: [], total: 0, done: true })),
 );
 

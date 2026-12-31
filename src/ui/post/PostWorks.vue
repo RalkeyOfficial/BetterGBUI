@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { type Works, workList } from '../../api/postLists';
+import { keys } from '../../queries/keys';
 import EntryTile from '../browse/EntryTile.vue';
 import { useList } from '../browse/useList';
 import { full } from '../format';
@@ -13,7 +14,7 @@ const { post } = usePost();
 
 const FEW = 6;
 const all = ref(false);
-const list = useList(() => post.key, () => workList(post.model, post.id, props.works), false);
+const list = useList(() => [...keys.post(post.model, post.id), props.works], () => workList(post.model, post.id, props.works), false);
 const shown = computed(() => (all.value ? list.items.value : list.items.value.slice(0, FEW)));
 const none = computed(() => list.state.value === 'done' && !list.items.value.length);
 

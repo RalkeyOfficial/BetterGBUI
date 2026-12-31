@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { prizeList } from '../../api/postLists';
+import { keys } from '../../queries/keys';
 import { useList } from '../browse/useList';
 import { full } from '../format';
 import Icon from '../Icon.vue';
@@ -12,7 +13,7 @@ const { post } = usePost();
 
 const FEW = 5;
 const all = ref(false);
-const list = useList(() => post.key, () => prizeList(post.model, post.id), false);
+const list = useList(() => [...keys.post(post.model, post.id), 'winners'], () => prizeList(post.model, post.id), false);
 const shown = computed(() => (all.value ? list.items.value : list.items.value.slice(0, FEW)));
 
 function open(): void {

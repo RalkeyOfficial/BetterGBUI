@@ -2,6 +2,7 @@
 import { updateList } from '../../api/postLists';
 import { sectionOf } from '../../nav/sections';
 import { original } from '../../origin';
+import { keys } from '../../queries/keys';
 import MoreBelow from '../browse/MoreBelow.vue';
 import { useList } from '../browse/useList';
 import Icon from '../Icon.vue';
@@ -9,7 +10,7 @@ import { has, usePost } from './context';
 import UpdateItem from './UpdateItem.vue';
 
 const { post, rights } = usePost();
-const list = useList(() => post.key, () => updateList(post.model, post.id));
+const list = useList(() => [...keys.post(post.model, post.id), 'updates'], () => updateList(post.model, post.id));
 const updates = list.items;
 </script>
 

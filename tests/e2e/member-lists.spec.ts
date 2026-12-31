@@ -56,8 +56,31 @@ test('more load while scrolling, and are still there after Back', async ({ page,
   await expect.poll(async () => (await down(page), tiles(page).count())).toBe(40);
   await view(page).getByRole('link', { name: 'Discussions' }).evaluate((e) => (e as HTMLElement).click());
   await expect(tiles(page)).toHaveCount(0);
+  const before = asked(server, SUBLOG).length;
   await page.evaluate(() => history.back());
   await expect(tiles(page)).toHaveCount(40);
+  expect(asked(server, SUBLOG)).toHaveLength(before);
+});
+
+/** Clicks and gives the number of tiles a moment later, before an answer can be there. */
+const tilesAfter = (page: Page, link: RegExp) =>
+  view(page).getByRole('link', { name: link }).first().evaluate(async (e) => {
+    (e as HTMLElement).click();
+    await new Promise((done) => setTimeout(done, 100));
+    return (e.getRootNode() as ShadowRoot).querySelectorAll('article').length;
+  });
+
+test('the list is asked for once, and is there at once when the tab is opened again', async ({ page, server }) => {
+  forty(server);
+  await open(page, '20');
+  await expect(view(page).getByRole('heading', { name: /Submissions/ })).toContainText('40');
+  await expect(tiles(page).first()).toBeVisible();
+  expect(await tilesAfter(page, /^Submissions/)).toBeGreaterThanOrEqual(15);
+  await expect(page).toHaveURL(`${SITE}/members/submissions/sublog/20`);
+  await view(page).getByRole('link', { name: 'Overview' }).click();
+  expect(await tilesAfter(page, /^Submissions/)).toBeGreaterThanOrEqual(15);
+  // The end of the list can come in view and bring the next page.
+  expect(asked(server, SUBLOG).filter((query) => query._nPage === '1')).toHaveLength(1);
 });
 
 test('a search without a result can be undone', async ({ page, server }) => {

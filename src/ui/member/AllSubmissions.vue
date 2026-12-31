@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { unsigned } from '../../api/lists';
-import { sublog, SUBLOG_SORTS } from '../../api/profileLists';
+import { SUBLOG_SORTS } from '../../api/profileLists';
 import EntryList from '../browse/EntryList.vue';
 import { useList } from '../browse/useList';
 import Icon from '../Icon.vue';
 import { setQuery, useAddress } from '../views/router';
 import { useMember } from './context';
+import { submissions, submissionsKey } from './submissions';
 
 const { profile } = useMember();
 const address = useAddress();
@@ -17,10 +17,8 @@ const sort = computed(() => SUBLOG_SORTS.find(({ value }) => value === asked('_s
 const usual = computed(() => sort.value !== 'name');
 const down = computed(() => (asked('_sDirection') ? asked('_sDirection') !== 'ASC' : usual.value));
 const name = computed(() => asked('_sName'));
-const list = useList(
-  () => JSON.stringify([sort.value, down.value, name.value.trim()]),
-  () => unsigned(sublog(profile.id, { sort: sort.value, down: down.value, name: name.value })),
-);
+const order = computed(() => ({ sort: sort.value, down: down.value, name: name.value }));
+const list = useList(() => submissionsKey(profile.id, order.value), () => submissions(profile.id, order.value));
 
 const setSort = (event: Event) => {
   const { value } = event.target as HTMLSelectElement;

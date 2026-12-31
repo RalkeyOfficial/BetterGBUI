@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
-import type { Entry } from '../../api/entries';
-import { type Page, type SectionCount, unsigned } from '../../api/lists';
+import type { SectionCount } from '../../api/lists';
 import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type MemberPage as PageOfMember, type Numbers, type Profile } from '../../api/profile';
-import { sublog } from '../../api/profileLists';
+import { LATEST_FIRST } from '../../api/profileLists';
 import type { MemberTab, View } from '../../mode';
 import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
 import { account, refreshAccount } from '../account';
+import { useFirstPage } from '../browse/useList';
 import BanNotice from '../member/BanNotice.vue';
 import { MEMBER } from '../member/context';
 import MemberFeatured from '../member/MemberFeatured.vue';
@@ -21,6 +21,7 @@ import MemberSubmissions from '../member/MemberSubmissions.vue';
 import MemberTabs from '../member/MemberTabs.vue';
 import MemberTalks from '../member/MemberTalks.vue';
 import StyleSwitch from '../member/StyleSwitch.vue';
+import { submissions, submissionsKey } from '../member/submissions';
 import { TAB_NAMES } from '../member/tabNames';
 import '../post/post.css';
 import '../member/member.css';
@@ -33,7 +34,8 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 const shown = shallowRef<Profile | null>(null);
 const numbers = shallowRef<Partial<Numbers> | null>(null);
 const counts = shallowRef<SectionCount[]>([]);
-const posted = shallowRef<Page<Entry> | null>();
+const id = computed(() => (props.view.name === 'member' ? props.view.id : 0));
+const posted = useFirstPage(() => submissionsKey(id.value, LATEST_FIRST), () => submissions(id.value, LATEST_FIRST), () => !!shown.value && !shown.value.banned && shown.value.id === id.value);
 const may = ref<boolean | null>(null);
 const tab = ref<MemberTab>('overview');
 const part = ref('');
@@ -76,7 +78,6 @@ async function open(id: number): Promise<void> {
   shown.value = null;
   numbers.value = null;
   counts.value = [];
-  posted.value = undefined;
   may.value = null;
   styled.value = null;
   const address = styleAddress(id);
@@ -94,7 +95,6 @@ async function open(id: number): Promise<void> {
   }
   if (shown.value.banned) return;
   loadNumbers(shown.value).then((found) => mine === turn && (numbers.value = found));
-  unsigned(sublog(id, { sort: 'udate', down: true, name: '' }))(1).catch(() => null).then((found) => mine === turn && (posted.value = found));
   let page: Promise<PageOfMember> | null = null;
   const readPage = async (): Promise<PageOfMember> => {
     try {

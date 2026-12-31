@@ -11,7 +11,7 @@ export interface MemberContext {
   /** How many of everything they posted. Empty until it is known. */
   counts: Ref<SectionCount[]>;
   /** The start of the list of all submissions. Its total differs from the number GameBanana puts in the head. Undefined until it is known, null when it did not load. */
-  posted: Ref<Page<Entry> | null | undefined>;
+  posted: Readonly<Ref<Page<Entry> | null | undefined>>;
   /** Whether the visitor may comment. Null until it is known, and for guests. */
   may: Ref<boolean | null>;
 }

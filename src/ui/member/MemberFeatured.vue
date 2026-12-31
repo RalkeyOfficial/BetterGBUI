@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { featuredList, unsigned } from '../../api/lists';
+import { keys } from '../../queries/keys';
 import EntryList from '../browse/EntryList.vue';
 import { useList } from '../browse/useList';
 import { useMember } from './context';
 
 const { profile } = useMember();
-const list = useList(() => '', () => unsigned(featuredList({ member: profile.id })));
+const list = useList(() => [...keys.member(profile.id), 'featured'], () => unsigned(featuredList({ member: profile.id })));
 </script>
 
 <template>

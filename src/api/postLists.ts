@@ -61,14 +61,15 @@ export function toUpdate(record: any): Update | null {
 
 export const updateList =
   (model: string, id: number): ListSource<Update> =>
-  (page) =>
-    loadPage(`${model}/${id}/Updates`, { _nPage: page, _nPerpage: 5 }, toUpdate);
+  (page, signal) =>
+    loadPage(`${model}/${id}/Updates`, { _nPage: page, _nPerpage: 5 }, toUpdate, signal);
 
 export const todoList =
   (model: string, id: number, done?: boolean): ListSource<Todo> =>
-  (page) =>
+  (page, signal) =>
     loadPage(`${model}/${id}/Todos`, { _nPage: page, _nPerpage: done === false ? 5 : 30, _bIsComplete: done }, (t: any) =>
       t?._idRow ? { key: t._idRow, text: text(t._sText), priority: text(t._sPriority), percent: count(t._nCompletion), done: t._bIsComplete === true } : null,
+      signal,
     );
 
 export function toIssue(record: any): Issue | null {
@@ -89,17 +90,17 @@ export function toIssue(record: any): Issue | null {
 
 export const issueList =
   (model: string, id: number): ListSource<Issue> =>
-  (page) =>
-    loadPage(`${model}/${id}/Issues`, { _nPage: page }, toIssue);
+  (page, signal) =>
+    loadPage(`${model}/${id}/Issues`, { _nPage: page }, toIssue, signal);
 
 /** Rows without a number of their own. The same member can be in a list twice. */
 const rows = <T>(path: string, params: Record<string, number>, read: (record: any) => T | null): ListSource<T & { key: string }> =>
-  (page) => {
+  (page, signal) => {
     let i = 0;
     return loadPage(path, { _nPage: page, ...params }, (record: any) => {
       const row = record && read(record);
       return row ? { ...row, key: String(record._idRow ?? `${page}.${i++}`) } : null;
-    });
+    }, signal);
   };
 
 export type PeopleKind = 'likes' | 'subscribers' | 'thankers';
@@ -149,8 +150,8 @@ export const giverList = (model: string, id: number): ListSource<Row & { points:
 export type Works = 'Entries' | 'Wips' | 'FinishedWorks';
 export const workList =
   (model: string, id: number, works: Works): ListSource<Entry> =>
-  (page) =>
-    loadPage(`${model}/${id}/${works}`, { _nPage: page }, (r) => toEntry(r));
+  (page, signal) =>
+    loadPage(`${model}/${id}/${works}`, { _nPage: page }, (r) => toEntry(r), signal);
 
 export interface Around {
   title: string;

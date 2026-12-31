@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { personList, type PeopleKind } from '../../api/postLists';
+import { keys } from '../../queries/keys';
 import MoreBelow from '../browse/MoreBelow.vue';
 import { useList } from '../browse/useList';
 import { amount } from '../format';
@@ -10,7 +11,7 @@ import TimeAgo from './TimeAgo.vue';
 
 const props = defineProps<{ kind: PeopleKind }>();
 const { post } = usePost();
-const list = useList(() => props.kind, () => personList(post.model, post.id, props.kind));
+const list = useList(() => [...keys.post(post.model, post.id), props.kind], () => personList(post.model, post.id, props.kind));
 const people = list.items;
 </script>
 

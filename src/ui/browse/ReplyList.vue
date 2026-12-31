@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import type { Reply } from '../../api/entries';
 import { replyList } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
 import { ago } from '../format';
 import Icon from '../Icon.vue';
 import { useAddress } from '../views/router';
@@ -39,7 +40,7 @@ const chips = computed(() => [
 ]);
 
 const list = useList(
-  () => JSON.stringify([props.game, props.member, model.value]),
+  () => [...keys.feed('replies'), { game: props.game, member: props.member, model: model.value }],
   () => replyList({ model: model.value || undefined, game: props.game, member: props.member }),
 );
 watch(list.state, (state) => {

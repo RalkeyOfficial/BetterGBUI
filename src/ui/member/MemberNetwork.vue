@@ -85,26 +85,26 @@ function left({ id: gone, model }: Guild): void {
     <PartLinks tab="network" :parts="PARTS" :current="props.part" />
     <template v-if="part === 'buddies'">
       <Choices v-if="profile.own" v-model="inner" class="inner" label="Buddies" :options="buddyLists" />
-      <RowList v-if="way" :key="way" v-slot="{ rows, drop }" :source="requests(id, way)" one="request" :empty="way === 'in' ? 'Nobody is waiting for an answer.' : 'You are not waiting for an answer.'">
+      <RowList v-if="way" :key="way" v-slot="{ rows, drop }" :of="[...keys.member(id), 'requests', way]" :source="requests(id, way)" one="request" :empty="way === 'in' ? 'Nobody is waiting for an answer.' : 'You are not waiting for an answer.'">
         <PersonRows v-slot="{ row }" :rows="rows" :note="asked"><RowAct :choices="answers(row)" @gone="(choice) => (drop(row), answered(row, choice))" /></PersonRows>
       </RowList>
-      <RowList v-else key="buddies" v-slot="{ rows, drop }" :source="buddies(id)" one="buddy" more="buddies" empty="No buddies yet.">
+      <RowList v-else key="buddies" v-slot="{ rows, drop }" :of="[...keys.member(id), 'buddies']" :source="buddies(id)" one="buddy" more="buddies" empty="No buddies yet.">
         <PersonRows v-slot="{ row }" :rows="rows" :note="aboutBuddy"><RowAct v-if="profile.own" :choices="unbuddy(row)" @gone="drop(row), parted(row)" /></PersonRows>
       </RowList>
     </template>
-    <RowList v-else-if="part === 'subscribers'" key="subscribers" v-slot="{ rows, drop }" :source="subscribers(id)" one="subscriber" empty="No subscribers yet.">
+    <RowList v-else-if="part === 'subscribers'" key="subscribers" v-slot="{ rows, drop }" :of="[...keys.member(id), 'subscribers']" :source="subscribers(id)" one="subscriber" empty="No subscribers yet.">
       <PersonRows v-slot="{ row }" :rows="rows" :note="since"><RowAct v-if="profile.own" :choices="remove(row)" @gone="drop(row), removed(row)" /></PersonRows>
     </RowList>
     <template v-else-if="part === 'subscriptions'">
       <Choices v-model="inner" class="inner" label="Kind" :options="KINDS.map(({ name }, i) => ({ value: String(i), name }))" />
-      <RowList :key="kind" v-slot="{ rows, drop }" :source="subscriptions(id, kind)" one="subscription">
+      <RowList :key="kind" v-slot="{ rows, drop }" :of="[...keys.member(id), 'subscriptions', kind]" :source="subscriptions(id, kind)" one="subscription">
         <EntryRows v-slot="{ row }" :rows="rows" :model="kind"><RowAct v-if="profile.own" :choices="stop(row)" @gone="drop(row)" /></EntryRows>
       </RowList>
     </template>
-    <RowList v-else-if="part === 'studios'" key="studios" v-slot="{ rows, drop }" :source="guilds(id, 'Studio')" one="studio" empty="Not in a studio.">
+    <RowList v-else-if="part === 'studios'" key="studios" v-slot="{ rows, drop }" :of="[...keys.member(id), 'studios']" :source="guilds(id, 'Studio')" one="studio" empty="Not in a studio.">
       <GuildRows v-slot="{ row }" :rows="rows"><RowAct v-if="profile.own" :choices="leave(row)" @gone="drop(row), left(row)" /></GuildRows>
     </RowList>
-    <RowList v-else key="clubs" v-slot="{ rows, drop }" :source="guilds(id, 'Club')" one="club" empty="Not in a club.">
+    <RowList v-else key="clubs" v-slot="{ rows, drop }" :of="[...keys.member(id), 'clubs']" :source="guilds(id, 'Club')" one="club" empty="Not in a club.">
       <GuildRows v-slot="{ row }" :rows="rows"><RowAct v-if="profile.own" :choices="leave(row)" @gone="drop(row), left(row)" /></GuildRows>
     </RowList>
   </section>

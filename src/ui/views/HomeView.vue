@@ -5,6 +5,7 @@ import { type GameSet, loadPicks, loadSpotlight, loadTopGames } from '../../api/
 import { type FeedSort, homeFeed } from '../../api/lists';
 import { type View, viewHref } from '../../mode';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import { account } from '../account';
 import Artwork from '../browse/Artwork.vue';
 import Choices from '../browse/Choices.vue';
@@ -60,7 +61,7 @@ const order = computed<FeedSort>({
 });
 const followed = computed(() => !!account.value?.loggedIn && address.value.searchParams.get(FOLLOWED) === 'true');
 const list = useList(
-  () => JSON.stringify([order.value, followed.value, hiddenGames.value.map((g) => g.id)]),
+  () => [...keys.feed('home'), order.value, followed.value, hiddenGames.value.map((g) => g.id)],
   () => homeFeed(order.value, { followed: followed.value, hidden: hiddenGames.value.map((g) => g.id) }),
 );
 

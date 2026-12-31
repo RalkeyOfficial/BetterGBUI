@@ -4,6 +4,7 @@ import type { Post } from '../../api/post';
 import { giverList } from '../../api/postLists';
 import { sectionOf } from '../../nav/sections';
 import { original } from '../../origin';
+import { keys } from '../../queries/keys';
 import { useList } from '../browse/useList';
 import { full } from '../format';
 import Icon from '../Icon.vue';
@@ -17,7 +18,7 @@ const page = computed(() => original(`/${sectionOf(post.model).slug}/${post.id}`
 
 const FEW = 4;
 const all = ref(false);
-const list = useList(() => post.key, () => giverList(post.model, post.id), false);
+const list = useList(() => [...keys.post(post.model, post.id), 'givers'], () => giverList(post.model, post.id), false);
 const shown = computed(() => (all.value ? list.items.value : list.items.value.slice(0, FEW)));
 
 function open(): void {

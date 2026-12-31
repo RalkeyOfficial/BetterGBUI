@@ -28,7 +28,7 @@ const unlike = ({ entry }: EntryRow): RowChoice[] => [{ name: 'Remove like', act
   <section class="part">
     <h2 class="sr">Lists</h2>
     <PartLinks tab="lists" :parts="PARTS" :current="part" />
-    <RowList :key="part" v-slot="{ rows, drop }" :source="memberList(profile.id, part)" one="submission" :empty="part === 'likes' && profile.own ? 'You have not liked anything yet.' : undefined">
+    <RowList :key="part" v-slot="{ rows, drop }" :of="[...keys.member(profile.id), part]" :source="memberList(profile.id, part)" one="submission" :empty="part === 'likes' && profile.own ? 'You have not liked anything yet.' : undefined">
       <EntryRows v-slot="{ row }" :rows="rows"><RowAct v-if="part === 'likes' && profile.own" :choices="unlike(row)" @gone="drop(row)" /></EntryRows>
     </RowList>
   </section>

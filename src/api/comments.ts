@@ -78,13 +78,13 @@ export function toComment(record: any): Comment | null {
 
 export const commentList =
   (model: string, id: number, order: Order): ListSource<Comment> =>
-  (page) =>
-    loadPage(`${model}/${id}/Posts`, { _nPage: page, _nPerpage: 15, _sSort: order }, toComment);
+  (page, signal) =>
+    loadPage(`${model}/${id}/Posts`, { _nPage: page, _nPerpage: 15, _sSort: order }, toComment, signal);
 
 export const replyList =
   (id: number): ListSource<Comment> =>
-  (page) =>
-    loadPage(`Post/${id}/Posts`, { _nPage: page, _nPerpage: 20 }, toComment);
+  (page, signal) =>
+    loadPage(`Post/${id}/Posts`, { _nPage: page, _nPerpage: 20 }, toComment, signal);
 
 /** Who placed the stamps on a comment. Each person is a link, as HTML. */
 export async function loadStampers(id: number): Promise<(Stamp & { people: string[] })[]> {

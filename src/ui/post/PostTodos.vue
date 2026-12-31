@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { todoList } from '../../api/postLists';
 import { sectionOf } from '../../nav/sections';
 import { original } from '../../origin';
+import { keys } from '../../queries/keys';
 import MoreBelow from '../browse/MoreBelow.vue';
 import { useList } from '../browse/useList';
 import Icon from '../Icon.vue';
@@ -10,7 +11,7 @@ import { has, usePost } from './context';
 import TodoItem from './TodoItem.vue';
 
 const { post, rights } = usePost();
-const list = useList(() => post.key, () => todoList(post.model, post.id));
+const list = useList(() => [...keys.post(post.model, post.id), 'todos'], () => todoList(post.model, post.id));
 const todos = computed(() => [...list.items.value].sort((a, b) => Number(a.done) - Number(b.done)));
 </script>
 

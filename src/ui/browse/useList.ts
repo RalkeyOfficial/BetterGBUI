@@ -1,105 +1,192 @@
-import { onScopeDispose, type Ref, shallowRef, watch } from 'vue';
-import { type ListSource, type Page, type SectionCount } from '../../api/lists';
+import { type InfiniteData, keepPreviousData, type QueryFunctionContext, type QueryKey, useInfiniteQuery } from '@tanstack/vue-query';
+import { computed, nextTick, type Ref, shallowRef, watch } from 'vue';
 import { unique } from '../../api/entries';
-import { pagesToShow, rememberPages } from '../views/router';
+import type { ListSource, Page, SectionCount } from '../../api/lists';
+import { put, write } from '../../queries/changes';
+import { FRESH, queryClient } from '../../queries/client';
+import { cameBack, pagesToShow, rememberPages, useAddress } from '../views/router';
 
 export type ListState = 'loading' | 'ready' | 'failed' | 'done';
 
 export interface List<T> {
-  items: Ref<T[]>;
-  total: Ref<number>;
-  sections: Ref<SectionCount[]>;
-  state: Ref<ListState>;
+  items: Readonly<Ref<T[]>>;
+  total: Readonly<Ref<number>>;
+  sections: Readonly<Ref<SectionCount[]>>;
+  state: Readonly<Ref<ListState>>;
   /** How many pages are on screen. */
-  pages: Ref<number>;
+  pages: Readonly<Ref<number>>;
   /** The items still belong to the previous order or filter. */
-  stale: Ref<boolean>;
-  error: Ref<unknown>;
+  stale: Readonly<Ref<boolean>>;
+  error: Readonly<Ref<unknown>>;
   more(): void;
   retry(): void;
   /** Takes out an item that is no longer in the list. */
   drop(key: string | number): void;
+  /** Puts an item on top. */
+  add(item: T): void;
+  /** Replaces the item with the same key. */
+  change(item: T): void;
 }
 
+interface Item {
+  key: string | number;
+}
+interface Ask {
+  page: number;
+  /** How many pages before it to read again, because items that left moved others to them. */
+  back: number;
+  /** How many had left by then. */
+  left: number;
+}
+interface Known<T> extends Page<T> {
+  /** What left it since it was read. */
+  dropped?: (string | number)[];
+  /** From `Ask`. */
+  left?: number;
+}
+type Pages<T> = InfiniteData<Known<T>, Ask>;
+
+const droppedFrom = <T>(pages: Known<T>[]) => pages.flatMap((page) => page.dropped ?? []);
+
+function nextAsk<T>(last: Known<T>, pages: Known<T>[]): Ask | undefined {
+  if (last.done) return undefined;
+  const left = droppedFrom(pages).length;
+  const perPage = Math.max(1, pages[0]!.items.length + (pages[0]!.dropped?.length ?? 0));
+  return { page: pages.length + 1, back: Math.min(pages.length, Math.ceil((left - (last.left ?? 0)) / perPage)), left };
+}
+
+/** Loads several pages at the same time, where TanStack would wait for each before the next. */
+function loadTogether<T extends Item>(queryKey: QueryKey, load: ListSource<T>, count: number): void {
+  let started: Promise<Known<T>>[] | undefined;
+  const queryFn = ({ pageParam, signal }: QueryFunctionContext<QueryKey, Ask>) => {
+    started ??= Array.from({ length: count }, (_, i) => load(i + 1, signal));
+    // The first that fails is enough to know.
+    for (const page of started) page.catch(() => {});
+    return started[pageParam.page - 1]!;
+  };
+  queryClient
+    .fetchInfiniteQuery({ queryKey, queryFn, initialPageParam: { page: 1, back: 0, left: 0 }, getNextPageParam: nextAsk<T>, pages: count, staleTime: 0 })
+    .catch(() => {});
+}
+
+function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, { open, enabled, placeholder }: { open?: (first: boolean) => void; enabled?: () => boolean; placeholder?: boolean }) {
+  const settings = () => {
+    const load = source();
+    return {
+      queryKey: key(),
+      queryFn: async ({ pageParam: { page, back, left }, signal }: QueryFunctionContext<QueryKey, Ask>): Promise<Known<T>> => {
+        const read = await Promise.all(Array.from({ length: back + 1 }, (_, i) => load(page - back + i, signal)));
+        return { ...read[0]!, items: read.flatMap(({ items }) => items), done: read.some(({ done }) => done), left };
+      },
+      initialPageParam: { page: 1, back: 0, left: 0 },
+      getNextPageParam: nextAsk<T>,
+      enabled: enabled?.() ?? true,
+      ...(placeholder && { placeholderData: keepPreviousData }),
+      // Back shows what was there, without asking for all of it again.
+      staleTime: cameBack() ? ('static' as const) : FRESH,
+    };
+  };
+  open?.(true);
+  const options = shallowRef(settings());
+  const settle = () => nextTick(() => (options.value = { ...options.value, staleTime: FRESH }));
+  settle();
+  watch([() => JSON.stringify(key()), () => enabled?.()], () => {
+    open?.(false);
+    options.value = settings();
+    settle();
+  });
+  return useInfiniteQuery(options, queryClient);
+}
+
+const totalOf = <T>(pages: Known<T>[]) => pages.at(-1)?.total ?? 0;
+
 /** A list that grows page by page and starts over when its key changes. The one list a page is about comes back as long as it was, others do not. */
-export function useList<T extends { key: string | number }>(key: () => string, source: () => ListSource<T>, comesBack = true): List<T> {
-  const items = shallowRef<T[]>([]);
-  const total = shallowRef(0);
-  const sections = shallowRef<SectionCount[]>([]);
-  const state = shallowRef<ListState>('loading');
-  const stale = shallowRef(false);
-  const error = shallowRef<unknown>(null);
-  let load: ListSource<T>;
-  const shown = shallowRef(0);
+export function useList<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, comesBack = true): List<T> {
+  const find = () => queryClient.getQueryCache().find<Pages<T>>({ queryKey: key() });
+  const address = useAddress();
+  let at: URL | null = null;
+  /** Counts the times something was asked for, so only the last one says when it is done. */
   let turn = 0;
-  let perPage = 0;
-  const dropped = new Set<string | number>();
-  /** How many items moved to a page that was already read, because others left. */
-  let moved = 0;
+  const asking = shallowRef(false);
 
-  async function add(count: number) {
-    const mine = turn;
-    state.value = 'loading';
-    const making = moved;
-    const back = making ? Math.min(shown.value, Math.ceil(making / Math.max(1, perPage))) : 0;
-    let pages: Page<T>[];
-    try {
-      pages = await Promise.all(Array.from({ length: back + count }, (_, i) => load(shown.value - back + i + 1)));
-    } catch (reason) {
-      if (mine !== turn) return;
-      if (shown.value === 0) items.value = [];
-      stale.value = false;
-      error.value = reason;
-      state.value = 'failed';
-      return;
-    }
-    if (mine !== turn) return;
-    // Things move up a page while someone reads, so the next page can repeat a few.
-    const before = shown.value === 0 ? [] : items.value;
-    if (shown.value === 0) perPage = pages[0]!.items.length;
-    shown.value += count;
-    moved -= making;
-    items.value = [...before, ...unique(pages.flatMap((page) => page.items), before).filter((item) => !dropped.has(item.key))];
-    total.value = pages[0]!.total;
-    if (pages[0]!.sections) sections.value = pages[0]!.sections;
-    stale.value = false;
-    if (comesBack) rememberPages(shown.value);
-    state.value = !moved && pages.some((page) => page.done) ? 'done' : 'ready';
+  const { data, error, isPlaceholderData, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = usePages(key, source, {
+    placeholder: true,
+    open() {
+      turn++;
+      asking.value = false;
+      const back = comesBack && cameBack() && at !== address.value;
+      at = address.value;
+      const query = find();
+      const known = query?.state.data;
+      const count = back ? pagesToShow() : 1;
+      if (known && !back && known.pages.length > 1) put(query, { pages: known.pages.slice(0, 1), pageParams: known.pageParams.slice(0, 1) });
+      else if (count > (known?.pages.length ?? 0) && count > 1 && !known?.pages.at(-1)!.done) loadTogether(key(), source(), count);
+    },
+  });
+
+  const pages = computed(() => data.value?.pages ?? []);
+  const shown = computed(() => (isPlaceholderData.value ? 0 : pages.value.length));
+  if (comesBack) watch(shown, (count) => count && rememberPages(count), { immediate: true });
+
+  const state = computed<ListState>(() => {
+    if (asking.value || isFetchingNextPage.value || isPlaceholderData.value) return 'loading';
+    if (!data.value) return error.value ? 'failed' : 'loading';
+    if (isFetchNextPageError.value) return 'failed';
+    return pages.value.at(-1)!.done ? 'done' : 'ready';
+  });
+
+  async function next(): Promise<void> {
+    const mine = ++turn;
+    asking.value = true;
+    const query = find()!;
+    const count = shown.value;
+    // A refresh that is under way would end when the next page is asked for.
+    if (query.state.fetchStatus !== 'idle') await query.promise?.catch(() => {});
+    const { isInvalidated } = query.state;
+    if (mine === turn && query.state.data?.pages.length === count) await fetchNextPage({ cancelRefetch: false });
+    // The pages before it did not get newer.
+    if (isInvalidated) query.invalidate();
+    if (mine === turn) asking.value = false;
   }
 
-  function drop(key: string | number) {
-    const left = items.value.filter((item) => item.key !== key);
-    if (left.length === items.value.length) return;
-    dropped.add(key);
-    moved++;
-    items.value = left;
-    total.value = Math.max(0, total.value - 1);
+  async function edit(change: (pages: Known<T>[]) => Known<T>[]): Promise<void> {
+    const query = find();
+    if (!query) return;
+    if (!query.state.data) await query.promise?.catch(() => {});
+    const cut = query.state.fetchStatus !== 'idle' && !!query.state.fetchMeta?.fetchMore;
+    await write<Pages<T>>(query.queryKey, (old) => ({ ...old, pages: change(old.pages) }));
+    if (cut && find() === query) next();
   }
-
-  function start(count: number) {
-    turn++;
-    shown.value = 0;
-    moved = 0;
-    dropped.clear();
-    load = source();
-    stale.value = items.value.length > 0;
-    add(count);
-  }
-
-  watch(key, () => start(1));
-  start(comesBack ? pagesToShow() : 1);
-  onScopeDispose(() => turn++);
+  const counted = (all: Known<T>[], more: number) => all.map((page, i) => (i === all.length - 1 ? { ...page, total: Math.max(0, page.total + more) } : page));
 
   return {
-    items,
-    total,
-    sections,
+    items: computed(() => {
+      const gone = new Set(droppedFrom(pages.value));
+      // Things move up a page while someone reads, so a page can repeat a few of the one before.
+      return unique(pages.value.flatMap((page) => page.items)).filter((item) => !gone.has(item.key));
+    }),
+    total: computed(() => totalOf(pages.value)),
+    sections: computed(() => pages.value.findLast((page) => page.sections)?.sections ?? []),
     state,
     pages: shown,
-    stale,
+    stale: isPlaceholderData,
     error,
-    more: () => void (state.value === 'ready' && add(1)),
-    retry: () => void (state.value === 'failed' && add(1)),
-    drop,
+    more: () => void (state.value === 'ready' && next()),
+    retry: () => void (state.value === 'failed' && (data.value ? next() : refetch())),
+    drop: (gone) =>
+      void edit((all) => {
+        const from = all.findIndex((page) => page.items.some(({ key }) => key === gone));
+        if (from < 0) return all;
+        const left = all.map((page, i) => ({ ...page, items: page.items.filter(({ key }) => key !== gone), ...(i === from && { dropped: [...(page.dropped ?? []), gone] }) }));
+        return counted(left, -1);
+      }),
+    add: (item) => void edit(([first, ...rest]) => counted([{ ...first!, items: [item, ...first!.items.filter(({ key }) => key !== item.key)] }, ...rest], 1)),
+    change: (item) => void edit((all) => all.map((page) => ({ ...page, items: page.items.map((one) => (one.key === item.key ? item : one)) }))),
   };
+}
+
+/** The first page of a list, which can also be on screen as a list. Undefined until it is known, null when it cannot be loaded. */
+export function useFirstPage<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, wanted: () => boolean): Readonly<Ref<Page<T> | null | undefined>> {
+  const { data, error } = usePages(key, source, { enabled: wanted });
+  return computed(() => (data.value ? { ...data.value.pages[0]!, total: totalOf(data.value.pages) } : error.value ? null : undefined));
 }

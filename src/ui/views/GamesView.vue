@@ -5,6 +5,7 @@ import { findGames, type GameSet, loadConfig, loadTopGames } from '../../api/gam
 import { filterKey, type ListSource, readQuery, sectionList } from '../../api/lists';
 import type { View } from '../../mode';
 import { gb } from '../../origin';
+import { keys } from '../../queries/keys';
 import Choices from '../browse/Choices.vue';
 import EntryList from '../browse/EntryList.vue';
 import GameTile from '../browse/GameTile.vue';
@@ -46,14 +47,14 @@ const sets = useLoad(loadTopGames);
 /** GameBanana's list only knows full names. People also type "FNF". */
 function gamesNamed(wanted: string): ListSource<Entry> {
   const list = sectionList('Game', { ...query.value, sort: order.value });
-  return async (page) => {
-    const [found, short] = await Promise.all([list(page), page === 1 && wanted ? findGames(wanted).catch(() => []) : []]);
+  return async (page, signal) => {
+    const [found, short] = await Promise.all([list(page, signal), page === 1 && wanted ? findGames(wanted).catch(() => []) : []]);
     const extra = short.filter((g) => !g.name.toLowerCase().includes(wanted.toLowerCase()) && !found.items.some((e) => e.id === g.id));
     return { ...found, items: [...extra.map((g) => ({ key: `Game${g.id}`, id: g.id, model: 'Game', name: g.name, url: g.url, icon: g.icon, banner: '' }) as Entry), ...found.items] };
   };
 }
 const list = useList(
-  () => JSON.stringify([order.value, query.value.filters]),
+  () => [...keys.feed('games'), order.value, query.value.filters],
   () => gamesNamed(name.value),
 );
 

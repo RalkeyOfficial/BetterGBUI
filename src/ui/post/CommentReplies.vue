@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { type Comment, replyList } from '../../api/comments';
+import { keys } from '../../queries/keys';
 import { useList } from '../browse/useList';
 import CommentItem from './CommentItem.vue';
 import ListMore from './ListMore.vue';
 
 const props = defineProps<{ to: number; fresh: Comment[] }>();
-const list = useList(() => '', () => replyList(props.to), false);
+const list = useList(() => keys.replies(props.to), () => replyList(props.to), false);
 
 const changes = ref<Record<number, Comment>>({});
 const replies = computed(() => {

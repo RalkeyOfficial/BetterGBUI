@@ -105,6 +105,28 @@ test('Back returns to the same place in the list', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
 });
 
+test('Back brings a long list at once and asks nothing, a link starts it at its first page', async ({ page, server }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page, '/mods');
+  for (const count of [15, 30, 40]) {
+    await expect.poll(() => tiles(page).count()).toBeGreaterThanOrEqual(count);
+    await toEnd(page);
+  }
+  await tiles(page).nth(38).scrollIntoViewIfNeeded();
+  const [y, count, before] = [await page.evaluate(() => window.scrollY), await tiles(page).count(), server.count('Mod/Index')];
+  await tiles(page).nth(38).getByRole('link', { name: /Mod 39/ }).click();
+  await expect(page).toHaveURL(`${SITE}/mods/39`);
+  server.set('Mod/Index', { delayMs: 3000 });
+  await page.evaluate(() => history.back());
+  await expect(tiles(page)).toHaveCount(count, { timeout: 1000 });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  expect(server.count('Mod/Index')).toBe(before);
+  await tiles(page).nth(38).getByRole('link', { name: /Mod 39/ }).click();
+  await view(page).getByRole('link', { name: 'Mods', exact: true }).first().click();
+  await expect(page).toHaveURL(`${SITE}/mods`);
+  await expect(tiles(page)).toHaveCount(15, { timeout: 1000 });
+});
+
 test('sections of text are lines', async ({ page }) => {
   await open(page, '/articles');
   const line = view(page).getByRole('listitem').first();

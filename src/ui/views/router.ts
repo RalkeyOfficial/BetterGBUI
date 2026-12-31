@@ -52,6 +52,9 @@ export const useView = (): Ref<View> => view as Ref<View>;
 /** The address on screen, with the order and filters of a list. */
 export const useAddress = (): Ref<URL> => address;
 
+/** Whether the visitor came to what is on screen with Back or Forward. */
+export const cameBack = (): boolean => back !== null;
+
 /** The number of pages to load at once, more than one after coming back to a list. */
 export const pagesToShow = (): number => Math.min(back?.pages ?? 1, 6);
 

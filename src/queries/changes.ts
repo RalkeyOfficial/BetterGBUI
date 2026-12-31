@@ -1,4 +1,4 @@
-import type { QueryKey } from '@tanstack/vue-query';
+import type { Query, QueryKey } from '@tanstack/vue-query';
 import { queryClient } from './client';
 import { keys } from './keys';
 
@@ -14,15 +14,19 @@ export async function madeOld(all: QueryKey[]): Promise<void> {
   }
 }
 
+/** Puts this in the place of what was loaded. Only a part of it changed, so the rest does not count as newer. */
+export function put<T>(query: Query<T>, data: T): void {
+  const { dataUpdatedAt, isInvalidated } = query.state;
+  queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
+  if (isInvalidated) query.invalidate();
+}
+
 /** Changes what was loaded, if it was. A refresh from before the change may not undo it. */
 export async function write<T>(queryKey: QueryKey, change: (old: T) => T): Promise<void> {
-  const query = queryClient.getQueryCache().find({ queryKey });
+  const query = queryClient.getQueryCache().find<T>({ queryKey });
   if (query?.state.data === undefined) return;
   await queryClient.cancelQueries({ queryKey, exact: true });
-  const { dataUpdatedAt, isInvalidated } = query.state;
-  // Only this changed, so the rest does not count as newer.
-  queryClient.setQueryData<T>(queryKey, (old) => (old === undefined ? old : change(old)), { updatedAt: dataUpdatedAt });
-  if (isInvalidated) query.invalidate();
+  if (query.state.data !== undefined) put(query, change(query.state.data));
 }
 
 const part = (of: QueryKey, ...names: string[]): QueryKey[] => names.map((name) => [...of, name]);

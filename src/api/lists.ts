@@ -16,7 +16,7 @@ export interface Page<T> {
   sections?: SectionCount[];
 }
 /** Gives one page of a list, counted from 1. */
-export type ListSource<T> = (page: number) => Promise<Page<T>>;
+export type ListSource<T> = (page: number, signal?: AbortSignal) => Promise<Page<T>>;
 
 /** The order and filters in an address, under GameBanana's own names. */
 export interface Query {
@@ -38,10 +38,10 @@ export const hasFilters = (query: Query): boolean => Object.keys(query.filters).
 
 type Params = Record<string, string | number | boolean | undefined>;
 
-export async function loadPage<T extends { key: string | number }>(path: string, params: Params, read: (record: unknown) => T | null): Promise<Page<T>> {
+export async function loadPage<T extends { key: string | number }>(path: string, params: Params, read: (record: unknown) => T | null, signal?: AbortSignal): Promise<Page<T>> {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key, String(value));
-  const answer = await apiGet<any>(`${path}?${search}`);
+  const answer = await apiGet<any>(`${path}?${search}`, { signal });
   if (!Array.isArray(answer?._aRecords)) throw new ApiError('shape');
   const { _aMetadata: about = {}, _aRecords: records } = answer;
   const sections = about._aSectionMatchCounts?.map((s: any) => ({ model: s._sModelName, name: s._sPluralTitle, count: s._nMatchCount }));
@@ -56,8 +56,8 @@ export async function loadPage<T extends { key: string | number }>(path: string,
 /** For the lists on a profile, where it is clear whose they are. */
 export const unsigned =
   (source: ListSource<Entry>): ListSource<Entry> =>
-  async (number) => {
-    const page = await source(number);
+  async (number, signal) => {
+    const page = await source(number, signal);
     return { ...page, items: page.items.map((one) => ({ ...one, by: '' })) };
   };
 
@@ -75,12 +75,13 @@ export function sectionList(model: string, query: Query, fixed: Record<string, s
     filterKey(name),
     name === 'Generic_Name' ? nameFilter(String(value)) : value,
   ]);
-  return (number) =>
+  return (number, signal) =>
     loadPage(
       `${model}/Index`,
       { _nPerpage: 15, _nPage: number, _sSort: query.sort, ...Object.fromEntries(filters) },
       // Studios and clubs do not say what they are everywhere.
       (record: any) => toEntry(record, record?._sModelName ?? model),
+      signal,
     );
 }
 
@@ -89,12 +90,12 @@ export type FeedSort = 'default' | 'new' | 'updated';
 /** GameBanana's own ranking of a game. The only filter it takes is a text in the title. */
 export const gameFeed =
   (game: number, sort: FeedSort, model?: string, name?: string): ListSource<Entry> =>
-  (number) =>
-    loadPage(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model, _sName: name }, entry);
+  (number, signal) =>
+    loadPage(`Game/${game}/Subfeed`, { _sSort: sort, _nPage: number, _csvModelInclusions: model, _sName: name }, entry, signal);
 
 export const homeFeed =
   (sort: FeedSort, { followed, hidden }: { followed: boolean; hidden: number[] }): ListSource<Entry> =>
-  (number) =>
+  (number, signal) =>
     loadPage(
       'Util/Homepage/Submissions',
       {
@@ -105,18 +106,19 @@ export const homeFeed =
         _csvGameRowIdExclusions: hidden.join() || undefined,
       },
       entry,
+      signal,
     );
 
 /** The latest featured first. GameBanana's own list has no other order, so the most liked come from the section's list. */
 export const featuredList = ({ model, game, member, liked }: { model?: string; game?: number; member?: number; liked?: boolean }): ListSource<Entry> =>
   liked && model
     ? sectionList(model, { sort: 'Generic_MostLiked', filters: { Generic_WasFeatured: 'true' } })
-    : (number) => loadPage('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game, _idMemberRow: member }, entry);
+    : (number, signal) => loadPage('Util/List/Featured', { _nPage: number, _sModelName: model, _idGameRow: game, _idMemberRow: member }, entry, signal);
 
 export const replyList =
   ({ model, game, member }: { model?: string; game?: number; /** On what this member posted. */ member?: number }): ListSource<Reply> =>
-  (number) =>
-    loadPage('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game, _idMemberRow: member }, toReply);
+  (number, signal) =>
+    loadPage('Util/Generic/Discussions', { _nPage: number, _nPerpage: 10, _sModelName: model, _idGameRow: game, _idMemberRow: member }, toReply, signal);
 
 export const SEARCH_FIELDS = ['name', 'description', 'article', 'attribs', 'studio', 'owner', 'credits'] as const;
 
@@ -130,9 +132,10 @@ export interface Search {
 
 export const searchList =
   ({ term, model, game, order = 'best_match', fields = [...SEARCH_FIELDS] }: Search): ListSource<Entry> =>
-  (number) =>
+  (number, signal) =>
     loadPage(
       'Util/Search/Results',
       { _sSearchString: term, _sOrder: order, _csvFields: fields.join(), _nPage: number, _sModelName: model, _idGameRow: game },
       entry,
+      signal,
     );

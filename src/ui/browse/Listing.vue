@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { type ListConfig, loadConfig } from '../../api/games';
 import { featuredList, filterKey, gameFeed, hasFilters, readQuery, sectionList, unsigned } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
+import { keys } from '../../queries/keys';
 import Icon from '../Icon.vue';
 import { setQuery, useAddress } from '../views/router';
 import Choices from './Choices.vue';
@@ -73,7 +74,7 @@ const switches = computed(() => config.value?.switches.filter((one) => !props.fe
 const active = computed(() => Object.keys(query.value.filters).length);
 
 const list = useList(
-  () => JSON.stringify([props.model, props.game, props.category, order.value, query.value.filters, mixed.value]),
+  () => [...keys.feed(props.featured ? 'featured' : 'section'), { model: props.model, game: props.game, category: props.category, submitter: props.submitter }, order.value, query.value.filters, mixed.value],
   () => {
     const { model, game, category, submitter } = props;
     if (order.value === OWN_ORDER.value && props.featured) return featuredList({ model });

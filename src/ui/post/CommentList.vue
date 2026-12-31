@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { type Comment, commentList, type Order } from '../../api/comments';
+import { keys } from '../../queries/keys';
 import { useList } from '../browse/useList';
 import CommentItem from './CommentItem.vue';
 import { useTalk } from './context';
@@ -8,7 +9,7 @@ import ListMore from './ListMore.vue';
 
 const props = defineProps<{ order: Order }>();
 const { talk } = useTalk();
-const list = useList(() => props.order, () => commentList(talk.model, talk.id, props.order), false);
+const list = useList(() => [...keys.comments(talk.model, talk.id), props.order], () => commentList(talk.model, talk.id, props.order), false);
 /** Written during this visit. On top, where the one who wrote it sees it. */
 const fresh = ref<Comment[]>([]);
 const comments = computed(() => [...fresh.value, ...list.items.value.filter((c) => !fresh.value.some((f) => f.key === c.key))]);
@@ -17,7 +18,8 @@ const { stale, state } = list;
 watch(list.total, (total) => talk.model === 'Member' && (talk.comments = total));
 
 function change(comment: Comment): void {
-  for (const all of [fresh, list.items]) all.value = all.value.map((c) => (c.key === comment.key ? comment : c));
+  fresh.value = fresh.value.map((c) => (c.key === comment.key ? comment : c));
+  list.change(comment);
 }
 const add = (comment: Comment) => (fresh.value = [comment, ...fresh.value]);
 defineExpose({ add });
