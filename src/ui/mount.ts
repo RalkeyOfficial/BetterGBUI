@@ -1,6 +1,8 @@
+import { VueQueryPlugin } from '@tanstack/vue-query';
 import { createApp, type Component } from 'vue';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
+import { queryClient } from '../queries/client';
 import './base.css';
 
 let font: FontFace | undefined;
@@ -32,6 +34,7 @@ export async function mountUi(
     onMount(container) {
       container.classList.add('bgbui-root');
       const app = createApp(component, props);
+      app.use(VueQueryPlugin, { queryClient });
       if (onError) app.config.errorHandler = onError;
       app.mount(container);
       return app;

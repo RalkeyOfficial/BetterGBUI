@@ -18,6 +18,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "@tanstack/vue-query": "^5.108.9",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-details": "^3.35.3",
     "@tiptap/extension-highlight": "^3.35.3",

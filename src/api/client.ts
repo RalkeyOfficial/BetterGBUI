@@ -23,15 +23,16 @@ function reasonOf(body: any): string {
 
 const codeOf = (body: any): string => (typeof body?._sErrorCode === 'string' ? body._sErrorCode : '');
 
-async function request(path: string, init: RequestInit, timeoutMs: number, root = '/apiv13/'): Promise<Response> {
+async function request(path: string, init: RequestInit, timeoutMs: number, root = '/apiv13/', cancel?: AbortSignal): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(gb(root + path), {
       ...init,
       credentials: 'include',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(cancel ? [cancel] : [])]),
     });
   } catch (error) {
+    cancel?.throwIfAborted();
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
   }
   if (!response.ok) {
@@ -41,11 +42,12 @@ async function request(path: string, init: RequestInit, timeoutMs: number, root 
   return response;
 }
 
-async function read<T>(response: Response): Promise<T> {
+async function read<T>(response: Response, cancel?: AbortSignal): Promise<T> {
   let body: any;
   try {
     body = await response.json();
   } catch (error) {
+    cancel?.throwIfAborted();
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'shape');
   }
   if (body?._sErrorCode) throw new ApiError('http', response.status, reasonOf(body), codeOf(body));
@@ -57,8 +59,24 @@ const AT_ONCE = 5;
 let running = 0;
 const waiting: (() => void)[] = [];
 
-async function inTurn<T>(get: () => Promise<T>): Promise<T> {
-  if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+function myTurn(cancel?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      cancel?.removeEventListener('abort', leave);
+      resolve();
+    };
+    const leave = () => {
+      waiting.splice(waiting.indexOf(start), 1);
+      reject(cancel!.reason);
+    };
+    cancel?.addEventListener('abort', leave, { once: true });
+    waiting.push(start);
+  });
+}
+
+async function inTurn<T>(get: () => Promise<T>, cancel?: AbortSignal): Promise<T> {
+  cancel?.throwIfAborted();
+  if (running >= AT_ONCE) await myTurn(cancel);
   else running++;
   try {
     return await get();
@@ -70,11 +88,19 @@ async function inTurn<T>(get: () => Promise<T>): Promise<T> {
   }
 }
 
+export interface Ask {
+  timeoutMs?: number;
+  /** Cancels the request, also while it waits for its turn. */
+  signal?: AbortSignal;
+}
+
 // GameBanana lets browsers keep a guest's answer for ten minutes, which would outlive logging in.
-export const apiGet = <T>(path: string, timeoutMs = 10_000): Promise<T> => inTurn(async () => read<T>(await request(path, { cache: 'no-store' }, timeoutMs)));
+export const apiGet = <T>(path: string, { timeoutMs = 10_000, signal }: Ask = {}): Promise<T> =>
+  inTurn(async () => read<T>(await request(path, { cache: 'no-store' }, timeoutMs, undefined, signal), signal), signal);
 
 /** One of GameBanana's own pages, for what only its HTML says. */
-export const pageGet = (path: string): Promise<string> => inTurn(async () => (await request(path, { cache: 'no-store' }, 10_000, '/')).text());
+export const pageGet = (path: string, signal?: AbortSignal): Promise<string> =>
+  inTurn(async () => (await request(path, { cache: 'no-store' }, 10_000, '/', signal)).text(), signal);
 
 /** Changes something on the account and gives the answer. A form can hold files. */
 export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
