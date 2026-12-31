@@ -1,6 +1,7 @@
 import type { Query, QueryKey } from '@tanstack/vue-query';
 import { queryClient } from './client';
 import { keys } from './keys';
+import { tellTabs } from './tabs';
 
 /** Has these asked for again the next time they are opened. What is on screen stays as it is, so nothing jumps. */
 export async function madeOld(all: QueryKey[]): Promise<void> {
@@ -33,7 +34,9 @@ export async function write<T>(queryKey: QueryKey, change: (old: T) => T): Promi
   const query = queryClient.getQueryCache().find<T>({ queryKey });
   if (query?.state.data === undefined) return;
   await queryClient.cancelQueries({ queryKey, exact: true });
-  if (query.state.data !== undefined) put(query, change(query.state.data));
+  if (query.state.data === undefined) return;
+  put(query, change(query.state.data));
+  tellTabs([queryKey]);
 }
 
 const part = (of: QueryKey, ...names: string[]): QueryKey[] => names.map((name) => [...of, name]);

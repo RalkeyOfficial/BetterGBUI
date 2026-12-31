@@ -4,6 +4,7 @@ import { originalHref, showOriginal } from '../mode';
 import { forgetOthers, madeOld } from '../queries/changes';
 import { queryClient } from '../queries/client';
 import { keys } from '../queries/keys';
+import { tellTabs } from '../queries/tabs';
 import { type Account, cachedAccount, loadAccount, rememberAccount } from '../session';
 
 /** The visitor, shared by everything we draw. Null until the tab or the feed knows. */
@@ -13,7 +14,10 @@ async function ask(): Promise<Account> {
   const before = account.value;
   const fresh = await loadAccount(location.pathname);
   account.value = fresh;
-  if (before && before.id !== fresh.id) await forgetOthers();
+  if (before && before.id !== fresh.id) {
+    await forgetOthers();
+    tellTabs([keys.account]);
+  }
   return fresh;
 }
 

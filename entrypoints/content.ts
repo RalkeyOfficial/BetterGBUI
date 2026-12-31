@@ -4,9 +4,10 @@ import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '..
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
+import { listenToTabs } from '../src/queries/tabs';
 import { replacePage } from '../src/replace';
 import { cachedAccount } from '../src/session';
-import { account, refreshAccount } from '../src/ui/account';
+import { account, refreshAccount, reloadAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
 import OriginalButton from '../src/ui/OriginalButton.vue';
@@ -24,6 +25,7 @@ export default defineContentScript({
     if (document.contentType !== 'text/html') return;
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
+    if (mode.kind !== 'original') listenToTabs(reloadAccount);
     if (mode.kind === 'replaced') return replaced(ctx, mode.view);
     if (mode.kind === 'framed') return framed(ctx);
     return original(ctx, mode.failed);

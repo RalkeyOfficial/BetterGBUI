@@ -5,6 +5,7 @@ import { gb } from '../../origin';
 import { madeOld } from '../../queries/changes';
 import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
+import { tellTabs } from '../../queries/tabs';
 import { account, refreshAccount, reloadAccount } from '../account';
 
 export interface Act {
@@ -40,6 +41,7 @@ export function useAct(act: () => Promise<void>, changes: (me: number) => QueryK
         const old = changes(account.value!.id!);
         // Whether it worked can only be found out by asking again.
         await madeOld(error ? [[]] : old);
+        tellTabs(old);
         if (old.includes(keys.account)) reloadAccount();
       },
     },
