@@ -1,4 +1,4 @@
-# The data behind the browsing and post pages
+# The data behind the browsing, post and profile pages
 
 All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026-12-30. Requests of the top bar and the account are in `gamebanana-navigation.md`.
 
@@ -102,3 +102,39 @@ What members do on these pages. Everything here can be seen by others or changes
 - Analytics exist only for posts where they were turned on, and count from that moment. Turning them on is a setting of each post, "Analytics" in the part "Settings" of the edit form, and off by default. It needs the unlock `analytics`, which costs 2,000 points or comes with Ripe; `_aEnabledUnlocks` of `Member/UiConfig` has it then. Nearly all kinds of posts have the setting, site bugs do not.
 - `{Model}/{id}/AnalyticsPage?_akPeriod=last_7_days` answers `ANALYTICS_DISABLED` when they are off, with or without the unlock, and `ANALYTICS_NOT_RECORDED` when there are no numbers yet.
 - Links cannot open the part "Settings" of the edit form, its parts are hidden until someone clicks them.
+
+## Member profiles
+
+Checked on 2026-12-31. `{id}` is the member.
+
+| Request | Gives |
+| --- | --- |
+| `Member/{id}/ProfilePage` | The whole overview except the lists below. `_aProfileModules` has the parts the member chose, in order, and `_sProfileTemplate` their own layout |
+| `Member/{id}/Config` | `_aAccess.Post_Add`, whether this visitor may comment |
+| `Member/{id}/SubFeed?_nPage=&_nPerpage=` | The latest posts |
+| `Member/{id}/Submissions/Sublog?_nPage=&_sSort=&_sDirection=ASC\|DESC&_sName=&_sNameOperator=contains` | All posts, also trashed ones (`_bIsTrashed`, `_bIsWithheld`). `_sSort` is `udate`, `date`, `name`, `views`, `downloads` or `likes` |
+| `{Model}/Index?_aFilters[Generic_Submitter]={id}` | The posts of one section |
+| `Member/{id}/Posts` | Comments on the profile, as on posts |
+| `Util/List/Featured?_idMemberRow=`, `Util/Generic/Discussions?_idMemberRow=` | Featured posts, and the latest comments on what this member posted |
+| `Member/{id}/Buddies`, `/Subscribers`, `/Studios`, `/Clubs`, `/Subscriptions?_sModelName=Content\|Member\|Studio\|Game` | The lists of Network |
+| `Member/{id}/BuddiesSummary`, `/IncomingBuddyRequests`, `/OutgoingBuddyRequests` | Buddy requests, for the owner |
+| `Member/{id}/Medals`, `/MedalProgress` | Medals |
+| `Member/{id}/LikedSubmissions`, `/ThankedSubmissions`, `/VotedPolls`, `/RatedIdeas`, `/ContributedBounties`, `/AwardedBounties`, `/ParticipatedContests`, `/SolvedQuestions` | The lists under Lists |
+| `Member/UiConfig?_sUrl=/members/{id}` | `_sUberstyleUrl`, the member's own CSS |
+
+- `_aCoreStats` is only there when the member shows that part. `Member/{id}/StatsOverview` has the same numbers for everyone: `Submissions` "Current Submissions", `Featurings` "Featured", `Thanks` "Received", `Subscribers` "Current".
+- `_bBuddyRequestExistsWithAccessor` does not say who asked whom.
+- The number of posts per section is only in the HTML of `/members/{id}`, in `<itemCount>` in the links of the menu.
+- `_sProfileTemplate` is HTML with rows and columns, in which `<?= $d["_aModules"]["_sX"] ?>` stands for a part and `_aThirdPartyModules` for an app by others.
+- GameBanana refuses to be shown in a frame (`x-frame-options: DENY`).
+- An Uberstyle is at `files.gamebanana.com`, which passes it on to a numbered server without allowing pages to read it. A `<link>` works, `fetch` does not. It can import CSS and use pictures and fonts of other sites.
+- `Member/{id}/BuddiesSummary` answers everyone, also about the requests of others. Only show it to the owner.
+
+What can be done here, besides what is under "Posts". The same warning goes for these:
+
+| Action | Request |
+| --- | --- |
+| Accept or decline a buddy | `PATCH Member/Buddy/{id}/Accept` or `/Decline` |
+| Remove a subscriber | `DELETE Subscription/{row}/Revoke` |
+| Leave a studio or club | `PATCH Member/{own id}/LeaveGuild` with `_sGuildType` (`Studio` or `Club`) and `_idGuildRow` |
+| Donate points | `POST Member/{id}/DonatePoints` with `_nAmount` and `_sMessage` |
