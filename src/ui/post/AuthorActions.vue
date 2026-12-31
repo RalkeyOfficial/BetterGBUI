@@ -24,7 +24,7 @@ async function befriend(): Promise<void> {
 
 <template>
   <div class="row-acts">
-    <FollowButton plain model="Member" :id="post.by!.id" :subscription="post.by!.subscription" :subscribers="post.by!.subscribers" @change="change({ by: { ...post.by!, ...$event } })" @failed="refused = $event" />
+    <FollowButton plain model="Member" :id="post.by!.id" :subscription="post.by!.subscription" :subscribers="post.by!.subscribers" :done="(now) => change({ by: { ...post.by!, ...now } })" @failed="refused = $event" />
     <ThankMenu v-if="may(rights, 'Thank_Add')" />
     <ConfirmButton v-if="post.by!.buddy" class="btn on" sure="End this friendship?" :disabled="buddy.busy.value" @yes="befriend">Buddies</ConfirmButton>
     <button v-else type="button" class="btn" :disabled="buddy.busy.value" @click="befriend">{{ post.by!.asked ? 'Take request back' : 'Add buddy' }}</button>

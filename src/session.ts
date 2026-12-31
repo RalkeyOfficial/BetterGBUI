@@ -37,6 +37,8 @@ export interface Account {
 const ACCOUNT = 'bgbui:account';
 const WITHHELD = 'bgbui:withheld';
 const STAFF = 'bgbui:staff';
+/** Who visited last. Unlike the account it stays after our own Log out, to notice that someone else is visiting. */
+const LAST = 'bgbui:last';
 const FIVE_MINUTES = 300_000;
 
 function read<T>(key: string): T | null {
@@ -105,7 +107,11 @@ export async function loadAccount(path: string): Promise<Account> {
   return account;
 }
 
-export const rememberAccount = (account: Account): void => write(ACCOUNT, account);
+export function rememberAccount(account: Account): void {
+  write(ACCOUNT, account);
+  write(LAST, { id: account.id });
+}
+export const lastVisitor = () => read<Pick<Account, 'id'>>(LAST);
 
 /** How many posts of the member GameBanana holds back. Good for five minutes, also after loading a new page. */
 export function withheldQuery(member: number | null) {

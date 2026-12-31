@@ -212,3 +212,33 @@ test('another post is not mixed up with the one before it', async ({ page, serve
   await quiet(server);
   expect(asked(server).slice(before)).toEqual([]);
 });
+
+test('following a post counts, also when you leave before the answer', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Subscription/Add`, { body: { _bAccessorIsSubscribed: true, _idAccessorSubscriptionRow: 91, _nSubscriberCount: 35 }, delayMs: 700 });
+  await open(page);
+  await button(page, /^Subscribe/).click();
+  await leave(page);
+  await page.waitForTimeout(900);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(button(page, /^Subscribed/)).toContainText('35');
+});
+
+test('a comment counts, also when you leave before the answer', async ({ page, server }) => {
+  const mine = commentOf(900, { _aPoster: maker(ME), _sText: '<p>Lovely work</p>' });
+  server.set(`Mod/${FULL}/Post/Add`, { body: { _aPost: mine }, delayMs: 700 });
+  await open(page);
+  await view(page).getByRole('button', { name: /^\S+ comments$/ }).click();
+  await expect(top(page).first()).toBeVisible();
+  await comments(page).getByRole('button', { name: 'Add comment' }).click();
+  await page.keyboard.type('Lovely work');
+  await comments(page).getByRole('button', { name: 'Post comment' }).click();
+  await leave(page);
+  await page.waitForTimeout(900);
+  server.set(`Mod/${FULL}/Posts`, (query) => {
+    const { body } = commentsOf(23)(query) as { body: any };
+    return { body: { ...body, _aRecords: [mine, ...body._aRecords] } };
+  });
+  await page.goBack({ waitUntil: 'commit' });
+  await comments(page).scrollIntoViewIfNeeded();
+  await expect(top(page).first()).toContainText('Lovely work');
+});

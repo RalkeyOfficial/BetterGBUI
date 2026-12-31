@@ -253,6 +253,46 @@ test('stamps are chosen together, and locked ones say why', async ({ page, serve
   expect(sent(server)).toEqual([{ call: 'PATCH Post/2/Stamp', body: { _aStampIds: ['1', '2'] } }]);
 });
 
+test('more stamps keep those placed before, also when the answer about them is slow', async ({ page, server }) => {
+  const placed = (...names: string[]) => server.set('Post/2/Stamp', { body: { _aStamps: names.map((name) => ({ _sTitle: name, _sCategory: 'positive', _nCount: 1 })) } });
+  server.set('Post/2/AccessorStamps', { body: [] });
+  placed('Agree');
+  await toComments(page);
+  const second = top(page).nth(1);
+  const open = () => second.getByRole('button', { name: 'Stamp', exact: true }).click();
+  await open();
+  await second.getByRole('button', { name: 'Agree' }).click();
+  await second.getByRole('button', { name: 'Place stamps' }).click();
+  await expect(second.getByRole('button', { name: 'Place stamps' })).toHaveCount(0);
+  server.set('Post/2/AccessorStamps', { body: ['1'], delayMs: 800 });
+  placed('Agree', 'Rude');
+  await open();
+  await second.getByRole('button', { name: 'Rude' }).click();
+  await second.getByRole('button', { name: 'Place stamps' }).click();
+  await expect.poll(() => sent(server).map((s) => s.body._aStampIds)).toEqual([['1'], ['1', '2']]);
+});
+
+test('stamps you placed elsewhere stay when you add one before the answer about them is there', async ({ page, server }) => {
+  server.set('Post/2/AccessorStamps', { body: [] });
+  await toComments(page);
+  const second = top(page).nth(1);
+  const stamp = second.getByRole('button', { name: 'Stamp', exact: true });
+  await stamp.click();
+  await expect(second.getByRole('button', { name: 'Agree' })).toHaveAttribute('aria-pressed', 'false');
+  await stamp.click();
+  // Pinning is a change to the comments, so the picker asks again.
+  server.set('Post/1/Stamp', { body: { _aStamps: [] } });
+  const first = top(page).first();
+  await first.getByRole('button', { name: 'Stamp', exact: true }).click();
+  await first.getByRole('button', { name: 'Place stamps' }).click();
+  await expect(first.getByRole('button', { name: 'Place stamps' })).toHaveCount(0);
+  server.set('Post/2/AccessorStamps', { body: ['1'], delayMs: 600 });
+  await stamp.click();
+  await second.getByRole('button', { name: 'Rude' }).click();
+  await expect(second.getByRole('button', { name: 'Agree' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(second.getByRole('button', { name: 'Rude' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('pictures and free styles only for who unlocked them', async ({ page, server }) => {
   await write(page);
   await expect(comments(page).getByText('Add pictures')).toHaveCount(0);

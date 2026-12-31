@@ -116,7 +116,7 @@ test('logging out clears the account but not the choice for the original', async
   await withheldCount(5);
   sessionStorage.setItem('bgbui:original', '1');
   clearAccount();
-  expect(Object.keys(sessionStorage)).toEqual(['bgbui:original']);
+  expect(Object.keys(sessionStorage)).toEqual(['bgbui:last', 'bgbui:original']);
 });
 
 test('damaged cache is ignored', () => {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import type { Stamp } from '../../api/comments';
-import { loadStamps, saveStamps } from '../../api/writing';
-import { after } from '../../queries/changes';
+import { loadStamps, saveStamps, type StampChoice } from '../../api/writing';
+import { after, write } from '../../queries/changes';
 import { keys } from '../../queries/keys';
 import { account } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
@@ -16,22 +16,11 @@ const props = defineProps<{ comment: number }>();
 const emit = defineEmits<{ placed: [stamps: Stamp[]]; close: [] }>();
 
 const { talk } = useTalk();
-const { data: stamps, failed: missing, retry } = useLoad(
-  (signal) => loadStamps(props.comment, account.value?.prefs.unlocks ?? [], signal),
-  () => [...keys.comments(talk.model, talk.id), 'own stamps', props.comment],
-);
-const chosen = reactive(new Set<string>());
-/** From then on a refresh leaves the choice alone. */
-let touched = false;
-watch(
-  stamps,
-  (all) => {
-    if (touched || !all) return;
-    chosen.clear();
-    all.forEach((s) => s.on && chosen.add(s.id));
-  },
-  { immediate: true },
-);
+const own = [...keys.comments(talk.model, talk.id), 'own stamps', props.comment];
+const { data: stamps, failed: missing, retry } = useLoad((signal) => loadStamps(props.comment, account.value?.prefs.unlocks ?? [], signal), () => own);
+/** Only what was clicked, so a refresh still brings the others. */
+const clicked = reactive(new Map<string, boolean>());
+const chosen = computed(() => new Set(stamps.value?.filter((s) => clicked.get(s.id) ?? s.on).map((s) => s.id)));
 
 const showLocked = ref(false);
 const locked = computed(() => stamps.value?.filter((s) => s.locked).length ?? 0);
@@ -39,12 +28,14 @@ const groups = computed(() =>
   (['positive', 'negative', 'neutral'] as const).map((category) => ({ category, stamps: (stamps.value ?? []).filter((s) => s.category === category && (showLocked.value || !s.locked)) })).filter((g) => g.stamps.length),
 );
 const NAMES = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
-function flip(id: string): void {
-  touched = true;
-  if (!chosen.delete(id)) chosen.add(id);
-}
+const flip = (id: string) => clicked.set(id, !chosen.value.has(id));
 
-const { busy, failed, run } = useAct(async () => emit('placed', await saveStamps(props.comment, [...chosen])), () => after.comment(talk.model, talk.id));
+const { busy, failed, run } = useAct(async () => {
+  const now = new Set(chosen.value);
+  const stamps = await saveStamps(props.comment, [...now]);
+  await write<StampChoice[]>(own, (all) => all.map((s) => ({ ...s, on: now.has(s.id) })));
+  emit('placed', stamps);
+}, () => after.comment(talk.model, talk.id));
 </script>
 
 <template>

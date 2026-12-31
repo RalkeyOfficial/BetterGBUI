@@ -81,6 +81,11 @@ function loadTogether<T extends Item>(queryKey: QueryKey, load: ListSource<T>, c
 function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, { open, enabled, placeholder, always }: { open?: () => void; enabled?: () => boolean; placeholder?: boolean; always?: boolean }) {
   const settings = () => {
     const load = source();
+    const wanted = enabled?.() ?? true;
+    const known = queryClient.getQueryCache().find<Pages<T>>({ queryKey: key() })?.state;
+    const madeOld = known?.isInvalidated;
+    const length = known?.data?.pages.length ?? 0;
+    if (cameBack() && madeOld && wanted && !always && length > 1 && known!.fetchStatus === 'idle') loadTogether(key(), load, length);
     return {
       queryKey: key(),
       queryFn: async ({ pageParam: { page, back, left }, signal }: QueryFunctionContext<QueryKey, Ask>): Promise<Known<T>> => {
@@ -89,11 +94,11 @@ function usePages<T extends Item>(key: () => QueryKey, source: () => ListSource<
       },
       initialPageParam: { page: 1, back: 0, left: 0 },
       getNextPageParam: nextAsk<T>,
-      enabled: enabled?.() ?? true,
+      enabled: wanted,
       ...(placeholder && { placeholderData: keepPreviousData }),
       ...(always && { refetchOnMount: 'always' as const }),
-      // Back shows what was there, without asking for all of it again.
-      staleTime: cameBack() && !always ? ('static' as const) : FRESH,
+      // Back shows what was there, without asking for all of it again, unless something changed it.
+      staleTime: cameBack() && !madeOld && !always ? ('static' as const) : FRESH,
     };
   };
   open?.();

@@ -138,6 +138,21 @@ for (const [what, path, counted, click, sure, sent] of [
   });
 }
 
+test('what you no longer follow is gone from your list after Back', async ({ page, server }) => {
+  const mod = subscription(700, 'Mod', { ...record('Mod', 11), _bAccessorIsSubscribed: true });
+  server.set(`Member/${ME}/Subscriptions`, list([mod]));
+  server.set('Mod/11/ProfilePage', { body: { _idRow: 11, _sName: 'Mod 11', _bIsPrivate: false, _tsDateAdded: NOW, _bAccessorIsSubscribed: true, _idAccessorSubscriptionRow: 700, _nSubscriberCount: 1, _aSubmitter: maker(7) } });
+  server.set('Subscription/700', { body: { _bAccessorIsSubscribed: false, _nSubscriberCount: 0 } });
+  await open(page, `network/subscriptions/${ME}`);
+  await rows(page).first().getByRole('link').first().click();
+  await view(page).locator('.post-head').getByRole('button', { name: /^Subscribed/ }).click();
+  await expect(view(page).locator('.post-head').getByRole('button', { name: /^Subscribe\b/ })).toBeVisible();
+  server.set(`Member/${ME}/Subscriptions`, list([]));
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(parts(page)).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+});
+
 test('the numbers elsewhere on your profile follow', async ({ page, server }) => {
   fill(server, ME);
   await open(page, `${ME}`);

@@ -65,3 +65,15 @@ test('after another login elsewhere nothing of the one before shows on the next 
   await quiet(server);
   expect(server.hits.length).toBe(before);
 });
+
+test('Log out in one tab is seen in the other', async ({ page, other, server }) => {
+  await open(other, '/games');
+  await expect(bar(other).getByRole('button', { name: /^Your account/ })).toBeVisible();
+  await open(page, '/games');
+  await quiet(server);
+  await bar(page).getByRole('button', { name: /^Your account/ }).click();
+  asGuest(server);
+  await bar(page).getByRole('link', { name: 'Log out' }).click();
+  await expect(bar(page).getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(bar(other).getByRole('link', { name: 'Log in' })).toBeVisible();
+});

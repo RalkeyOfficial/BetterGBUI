@@ -164,9 +164,10 @@ test('from a link it starts at its first page, and only that is refreshed when i
   expect(calls).toHaveLength(1);
 });
 
-test('Back shows all of it from memory and asks nothing, also when it is old', async () => {
+test('Back shows all of it from memory and asks nothing, also after a while', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   await read(3);
-  await madeOld([['test']]);
+  vi.setSystemTime(Date.now() + 5 * 60_000);
   comeBack(3);
   const remember = vi.spyOn(router, 'rememberPages');
   const { list, calls, keys } = setup();
@@ -175,6 +176,42 @@ test('Back shows all of it from memory and asks nothing, also when it is old', a
   expect(remember).toHaveBeenLastCalledWith(3);
   await flushPromises();
   expect(calls).toHaveLength(0);
+});
+
+test('Back to a list that a change made old shows it, and asks all its pages again together', async () => {
+  await read(3);
+  await madeOld([['test']]);
+  comeBack(3);
+  const { list, calls, keys, answer } = setup();
+  expect(keys()).toEqual([2, 3, 4, 5, 6, 7]);
+  await flushPromises();
+  expect(calls.map((c) => c.page)).toEqual([1, 2, 3]);
+  await answer();
+  expect(calls).toHaveLength(3);
+  expect(keys()).toEqual([2, 3, 4, 5, 6, 7]);
+  expect(list.state.value).toBe('done');
+});
+
+test('Back to a list below the one a page is about asks it again when a change made it old', async () => {
+  await read(3);
+  await madeOld([['test']]);
+  comeBack(3);
+  const { calls, keys } = setup(3, false);
+  expect(keys()).toEqual([2, 3]);
+  await flushPromises();
+  expect(calls.map((c) => c.page)).toEqual([1]);
+});
+
+test('the number of a long list that a change made old asks its pages together too', async () => {
+  await read(3);
+  await madeOld([['test']]);
+  comeBack(3);
+  const { calls, answer } = setup();
+  const scope = effectScope();
+  scopes.push(scope);
+  scope.run(() => useFirstPage(() => ['test', 'a'], () => () => Promise.reject(new Error('not this one'))));
+  await answer();
+  expect(calls.map((c) => c.page)).toEqual([1, 2, 3]);
 });
 
 test('Back to a list that was opened anew in between makes it as long as it was', async () => {

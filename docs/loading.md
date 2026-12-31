@@ -32,8 +32,9 @@ What is marked old is not asked again while it is on screen, so nothing jumps. I
 
 ## Things to know
 
-- A list opened by a link starts at its first page. With Back it comes back as long as it was, without a request.
+- A list opened by a link starts at its first page. With Back it comes back as long as it was, and is only asked again when a change made it old.
 - A refresh that fails leaves what is on screen. `failed` is only true when there is nothing to show.
+- An event of a component is lost once it left the screen. What an act changed therefore goes through a function, such as `change` or `write`.
 - What is read once in the setup of a component does not follow a refresh. Use `computed`.
 - A `watch` on something loaded needs `immediate`, because it can be there already.
 - In a unit test, call `queryClient.clear()` after each test.

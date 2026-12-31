@@ -7,6 +7,8 @@ import member from '../fixtures/api/Member/UiConfig.json';
 import { queryClient } from '../../src/queries/client';
 import { keys } from '../../src/queries/keys';
 import { account, forgetDot, refreshAccount, reloadAccount } from '../../src/ui/account';
+import { clearAccount } from '../../src/session';
+import * as tabs from '../../src/queries/tabs';
 import { json, stubFetch } from './fetch';
 
 beforeEach(() => sessionStorage.clear());
@@ -85,4 +87,19 @@ test('the same account, or the first one a tab hears of, changes nothing', async
   expect(known()).toEqual(['mine', 'shown', 'same']);
   expect(queryClient.getQueryState(['post', 'Mod', 7])!.isInvalidated).toBe(false);
   end();
+});
+
+test('other tabs hear of a login that ended, also after our own Log out', async () => {
+  const tell = vi.spyOn(tabs, 'tellTabs');
+  answers(member);
+  await refreshAccount();
+  expect(tell).not.toHaveBeenCalled();
+  // The click on Log out, and the page after it.
+  clearAccount();
+  queryClient.clear();
+  account.value = null;
+  answers(guest);
+  await refreshAccount();
+  expect(tell).toHaveBeenCalledExactlyOnceWith([keys.account]);
+  tell.mockRestore();
 });

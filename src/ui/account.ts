@@ -5,13 +5,13 @@ import { forgetOthers, madeOld } from '../queries/changes';
 import { queryClient } from '../queries/client';
 import { keys } from '../queries/keys';
 import { tellTabs } from '../queries/tabs';
-import { type Account, cachedAccount, loadAccount, rememberAccount } from '../session';
+import { type Account, cachedAccount, lastVisitor, loadAccount, rememberAccount } from '../session';
 
 /** The visitor, shared by everything we draw. Null until the tab or the feed knows. */
 export const account = shallowRef<Account | null>(cachedAccount());
 
 async function ask(): Promise<Account> {
-  const before = account.value;
+  const before = account.value ?? lastVisitor();
   const fresh = await loadAccount(location.pathname);
   account.value = fresh;
   if (before && before.id !== fresh.id) {

@@ -69,7 +69,7 @@ function followed(now: { subscription: number | null; subscribers: number }): vo
     <div v-if="!profile.banned" class="acts member-acts">
       <EditProfile v-if="profile.own" />
       <template v-else>
-        <FollowButton uncounted :class="{ main: !profile.subscription }" model="Member" :id="profile.id" :subscription="profile.subscription" :subscribers="profile.subscribers" @change="followed" @failed="refused = $event" />
+        <FollowButton uncounted :class="{ main: !profile.subscription }" model="Member" :id="profile.id" :subscription="profile.subscription" :subscribers="profile.subscribers" :done="followed" @failed="refused = $event" />
         <BuddyButton @failed="refused = $event" />
       </template>
       <MenuButton label="More" icon="ellipsis" icon-only fixed>
