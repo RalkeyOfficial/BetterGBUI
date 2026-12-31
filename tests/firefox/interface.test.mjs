@@ -89,3 +89,22 @@ test('a comment on a mod, written with shortcuts', async () => {
   assert.deepEqual(sent.map((hit) => hit.path), ['Mod/700/Post/Add']);
   assert.equal(JSON.parse(sent[0].body)._sText, '<p>Nice <strong>work<span class="Spoiler">!</span></strong></p>');
 });
+
+test('the row of pictures of a mod, dragged with the mouse', async () => {
+  site.reset();
+  // Narrow enough for the row to be wider than its place.
+  await ff.driver.manage().window().setRect({ width: 500, height: 800 });
+  await ff.open('/mods/700');
+  const strip = await ff.inShadow('bgbui-view', '.strip');
+  const thumb = await ff.inShadow('bgbui-view', '.strip button:nth-child(2)');
+  await ff.driver.executeScript((el) => {
+    el.style.width = '200px';
+    el.scrollIntoView({ block: 'center' });
+  }, strip);
+  const start = await ff.driver.executeScript((el) => el.scrollLeft, strip);
+  await ff.driver.actions().move({ origin: thumb }).press().move({ origin: 'pointer', x: -40, duration: 100 }).move({ origin: 'pointer', x: -40, duration: 100 }).release().perform();
+  const { moved, at } = await ff.driver.executeScript((el) => ({ moved: el.scrollLeft, at: el.closest('.shots').querySelector('.under-shot').textContent }), strip);
+  assert.equal(moved, start + 80);
+  assert.match(at, /1 of 4/);
+  await ff.driver.manage().window().setRect({ width: 1440, height: 900 });
+});

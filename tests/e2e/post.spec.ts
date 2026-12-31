@@ -128,6 +128,85 @@ test('the pictures turn by button, thumb and key, and open at full size', async 
   await expect(gallery(page)).toContainText('4 of 4');
 });
 
+test('a picture shows small at once, until it is there at full size', async ({ page }) => {
+  let arrive = () => {};
+  const wait = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/shot-2.jpg', async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await open(page);
+  await gallery(page).getByRole('button', { name: 'Picture 2', exact: true }).click();
+  const shown = gallery(page).locator('.shot-view img');
+  await expect(shown).toHaveJSProperty('complete', true);
+  await expect(shown).toHaveCSS('background-image', 'none');
+  const before = await shown.boundingBox();
+  await shown.evaluate((img) => (img.dataset.last = 'yes'));
+  await gallery(page).getByRole('button', { name: 'Next picture' }).click();
+  await expect(gallery(page)).toContainText('3 of 4');
+  // An element that is used again keeps the last picture until the next one is in.
+  await expect(shown).not.toHaveAttribute('data-last');
+  await expect(shown).toHaveCSS('background-image', `url("${SITE}/pictures/shot-2-220.webp")`);
+  expect(await shown.boundingBox()).toEqual(before);
+  await gallery(page).getByRole('button', { name: 'Show picture 3 larger' }).click();
+  const full = view(page).getByRole('dialog', { name: 'Picture' }).locator('img');
+  await expect(full).toHaveCSS('background-image', `url("${SITE}/pictures/shot-2-220.webp")`);
+  arrive();
+  await expect(full).toHaveCSS('background-image', 'none');
+  await expect(shown).toHaveCSS('background-image', 'none');
+});
+
+test('the row of pictures can be dragged, without choosing the one that is let go of', async ({ page, server }) => {
+  const shots = Array.from({ length: 20 }, (_, i) => ({ _sBaseUrl: `${SITE}/pictures`, _sFile: `many-${i}.jpg`, _sFile100: `many-${i}-100.webp` }));
+  give(server, { _aEmbeddedMedia: [], _aPreviewContent: { screenshots: shots } });
+  await open(page);
+  const strip = gallery(page).locator('.strip');
+  const thumb = gallery(page).getByRole('button', { name: 'Picture 5', exact: true });
+  const scrolled = () => strip.evaluate((el) => el.scrollLeft);
+  await thumb.scrollIntoViewIfNeeded();
+  const box = (await thumb.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y, { steps: 5 });
+  await page.mouse.move(x - 300, y + 200, { steps: 5 });
+  expect(await scrolled()).toBe(300);
+  await page.mouse.move(x - 200, y, { steps: 5 });
+  await page.mouse.up();
+  expect(await scrolled()).toBe(200);
+  await page.mouse.move(x - 100, y);
+  expect(await scrolled()).toBe(200);
+  await expect(gallery(page)).toContainText('1 of 20');
+  await thumb.focus();
+  await page.keyboard.press('Enter');
+  await expect(gallery(page)).toContainText('5 of 20');
+  await gallery(page).getByRole('button', { name: 'Picture 6', exact: true }).click();
+  await expect(gallery(page)).toContainText('6 of 20');
+});
+
+test('headings stand out from what is below them', async ({ page }) => {
+  await open(page);
+  const look = (at: Locator) =>
+    at.first().evaluate((el) => {
+      const { fontSize, fontWeight, color } = getComputedStyle(el);
+      return { size: parseFloat(fontSize), weight: Number(fontWeight), color };
+    });
+  const text = part(page, 'About this mod');
+  const section = await look(text.locator('> h2'));
+  expect(section.size).toBeGreaterThan((await look(text.locator('.prose h3'))).size);
+  for (const name of ['Files 5', 'Author', 'Credits', 'Details', 'Comments 23']) expect(await look(view(page).getByRole('heading', { name, exact: true, level: 2 })), name).toEqual(section);
+  const credits = part(page, 'Credits');
+  const group = await look(credits.getByRole('heading', { name: 'Key Authors' }));
+  const name = await look(credits.getByRole('listitem').locator('b'));
+  const role = await look(credits.getByRole('listitem').locator('small'));
+  expect(group.size).toBeLessThan(section.size);
+  expect(group.size).toBeGreaterThanOrEqual(name.size);
+  expect(group.weight).toBeGreaterThan(name.weight);
+  expect(group.color).toBe(section.color);
+  expect(group.color).not.toBe(role.color);
+  expect(await look(files(page).getByRole('heading', { name: 'Also on' }))).toEqual(group);
+});
+
 test('nothing goes to YouTube before a video is played', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => r.url().includes('youtube') && asked.push(r.url()));

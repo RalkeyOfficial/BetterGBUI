@@ -18,6 +18,21 @@
     }
   }
 
+  h2 {
+    font-size: 20px;
+  }
+
+  :is(.modal-head, .points) h2 {
+    font-size: 17px;
+  }
+
+  /* The name of a group within a section. */
+  :is(.card, .credits) > h3 {
+    margin: 18px 0 6px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--line);
+  }
+
   .post-line,
   .counts {
     display: flex;
@@ -328,6 +343,7 @@
       width: 100%;
       height: min(56vw, 520px);
       object-fit: contain;
+      background: center / contain no-repeat;
     }
   }
 
@@ -409,6 +425,12 @@
     overflow-x: auto;
     scroll-padding: 4px;
     scrollbar-width: thin;
+    user-select: none;
+
+    &.dragging,
+    &.dragging button {
+      cursor: grabbing;
+    }
 
     button {
       position: relative;
@@ -455,6 +477,7 @@
       width: 100%;
       height: calc(100dvh - 64px);
       object-fit: contain;
+      background: center / contain no-repeat;
     }
 
     > p {
@@ -646,10 +669,6 @@
       padding: 1px 0;
       cursor: pointer;
     }
-  }
-
-  .card h3 {
-    margin: 12px 0 4px;
   }
 
   .needs li {
@@ -875,15 +894,12 @@
   }
 
   .credits {
-    h3 {
-      margin: 12px 0 4px;
-      color: var(--muted);
-      font-size: 14px;
-      font-weight: 400;
+    > h3:first-of-type {
+      margin-top: 0;
     }
 
-    h3:first-of-type {
-      margin-top: 0;
+    b {
+      font-weight: 400;
     }
 
     li {
@@ -1276,11 +1292,11 @@
     }
 
     h3 {
-      font-size: 20px;
+      font-size: 18px;
     }
 
     h4 {
-      font-size: 18px;
+      font-size: 17px;
     }
 
     > :first-child {
