@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { type ListConfig, loadConfig } from '../../api/games';
-import { featuredList, filterKey, gameFeed, hasFilters, readQuery, sectionList } from '../../api/lists';
+import { featuredList, filterKey, gameFeed, hasFilters, readQuery, sectionList, unsigned } from '../../api/lists';
 import { sectionOf } from '../../nav/sections';
 import Icon from '../Icon.vue';
 import { setQuery, useAddress } from '../views/router';
@@ -13,6 +13,8 @@ const props = defineProps<{
   model: string;
   game?: number;
   category?: number;
+  /** Only what this member posted. */
+  submitter?: number;
   /** What to call the entries in the search field. */
   what?: string;
   /** Only what was featured, the latest first. */
@@ -73,14 +75,15 @@ const active = computed(() => Object.keys(query.value.filters).length);
 const list = useList(
   () => JSON.stringify([props.model, props.game, props.category, order.value, query.value.filters, mixed.value]),
   () => {
-    const { model, game, category } = props;
+    const { model, game, category, submitter } = props;
     if (order.value === OWN_ORDER.value && props.featured) return featuredList({ model });
     if (order.value === OWN_ORDER.value) return gameFeed(game!, 'default', mixed.value ? undefined : model, name.value.text || undefined);
-    return sectionList(
+    const list = sectionList(
       model,
       { ...query.value, sort: order.value },
-      { ...(props.featured && { [FEATURED]: 'true' }), ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
+      { ...(props.featured && { [FEATURED]: 'true' }), ...(submitter && { Generic_Submitter: submitter }), ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
     );
+    return submitter ? unsigned(list) : list;
   },
 );
 

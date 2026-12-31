@@ -4,8 +4,10 @@ import alignJustify from 'lucide-static/icons/align-justify.svg?raw';
 import alignLeft from 'lucide-static/icons/align-left.svg?raw';
 import alignRight from 'lucide-static/icons/align-right.svg?raw';
 import archive from 'lucide-static/icons/archive.svg?raw';
+import arrowDown from 'lucide-static/icons/arrow-down.svg?raw';
 import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
+import arrowUp from 'lucide-static/icons/arrow-up.svg?raw';
 import atSign from 'lucide-static/icons/at-sign.svg?raw';
 import award from 'lucide-static/icons/award.svg?raw';
 import bell from 'lucide-static/icons/bell.svg?raw';
@@ -127,8 +129,10 @@ export const icons = {
   activity,
   'align-center': alignCenter,
   archive,
+  'arrow-down': arrowDown,
   'arrow-left': arrowLeft,
   'arrow-right': arrowRight,
+  'arrow-up': arrowUp,
   'at-sign': atSign,
   award,
   bell,

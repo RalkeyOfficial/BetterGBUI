@@ -7,10 +7,13 @@ import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
 import { account, refreshAccount } from '../account';
 import { MEMBER } from '../member/context';
+import MemberFeatured from '../member/MemberFeatured.vue';
 import MemberHead from '../member/MemberHead.vue';
 import MemberNumbers from '../member/MemberNumbers.vue';
 import MemberOverview from '../member/MemberOverview.vue';
+import MemberSubmissions from '../member/MemberSubmissions.vue';
 import MemberTabs from '../member/MemberTabs.vue';
+import MemberTalks from '../member/MemberTalks.vue';
 import StyleSwitch from '../member/StyleSwitch.vue';
 import { TAB_NAMES } from '../member/tabNames';
 import '../post/post.css';
@@ -26,6 +29,7 @@ const numbers = shallowRef<Partial<Numbers> | null>(null);
 const counts = shallowRef<SectionCount[]>([]);
 const may = ref<boolean | null>(null);
 const tab = ref<MemberTab>('overview');
+const part = ref('');
 /** Once opened, the overview stays, so a text someone is writing there is not lost. */
 const seen = ref(false);
 const styled = shallowRef<Styled | null>(null);
@@ -88,6 +92,7 @@ watch(
     if (view.name !== 'member') return;
     const same = before?.name === 'member' && before.id === view.id;
     tab.value = view.tab;
+    part.value = view.part;
     seen.value = view.tab === 'overview' || (same && seen.value);
     if (!same) open(view.id);
     else if (shown.value) name();
@@ -106,6 +111,9 @@ watch(
     <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
     <MemberTabs :tab="tab" />
     <MemberOverview v-if="seen" v-show="tab === 'overview'" />
+    <MemberSubmissions v-if="tab === 'submissions'" :part="part" />
+    <MemberFeatured v-else-if="tab === 'featured'" />
+    <MemberTalks v-else-if="tab === 'discussions'" />
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>

@@ -13,6 +13,8 @@ const props = defineProps<{
   /** The sections to choose from. */
   models: string[];
   game?: number;
+  /** Only on what this member posted. */
+  member?: number;
 }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
@@ -35,8 +37,8 @@ const chips = computed(() => [
 ]);
 
 const list = useList(
-  () => JSON.stringify([props.game, model.value]),
-  () => replyList({ model: model.value || undefined, game: props.game }),
+  () => JSON.stringify([props.game, props.member, model.value]),
+  () => replyList({ model: model.value || undefined, game: props.game, member: props.member }),
 );
 watch(list.state, (state) => {
   if (state === 'loading') return;
