@@ -116,6 +116,7 @@ export function toDress(look: Measured): Dress | null {
       '--hover': towards(0.08),
       '--raised': towards(0.12),
       '--lift': towards(0.2),
+      '--over': towards(0.17),
       '--line': towards(0.22),
       '--sunk': towards(0.12),
       '--tint': writeColor(mix(ground, accent, 0.2)),

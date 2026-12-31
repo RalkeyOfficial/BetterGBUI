@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
 }
 
 .search > .go:hover {
-  background: #323232;
+  background: var(--over);
   color: var(--text);
 }
 

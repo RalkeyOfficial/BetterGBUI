@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
 
 .panel a:hover,
 .panel button:hover {
-  background: #323232;
+  background: var(--over);
 }
 
 .panel .icon {

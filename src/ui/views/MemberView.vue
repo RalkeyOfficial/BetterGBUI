@@ -1,58 +1,105 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, shallowRef, watch } from 'vue';
-import { loadMemberPage, loadProfile, loadStyleAddress, type Profile } from '../../api/profile';
-import type { View } from '../../mode';
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+import type { SectionCount } from '../../api/lists';
+import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type Numbers, type Profile } from '../../api/profile';
+import type { MemberTab, View } from '../../mode';
 import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
-import '../member/member.css';
+import { account, refreshAccount } from '../account';
+import { MEMBER } from '../member/context';
+import MemberHead from '../member/MemberHead.vue';
+import MemberNumbers from '../member/MemberNumbers.vue';
+import MemberTabs from '../member/MemberTabs.vue';
 import StyleSwitch from '../member/StyleSwitch.vue';
+import { TAB_NAMES } from '../member/tabNames';
+import '../post/post.css';
+import '../member/member.css';
+import { toast } from '../post/toast';
 
 type MemberPage = Extract<View, { name: 'member' }>;
 const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
 const shown = shallowRef<Profile | null>(null);
+const numbers = shallowRef<Partial<Numbers> | null>(null);
+const counts = shallowRef<SectionCount[]>([]);
+const may = ref<boolean | null>(null);
+const tab = ref<MemberTab>('overview');
 const styled = shallowRef<Styled | null>(null);
 const { state, dress, setOn } = useStyle(styled);
 provide(GROUND, computed(() => dress.value?.ground));
+const top = useTemplateRef('top');
 let turn = 0;
+/** Whether "Loading" has the focus, which the name should then get. */
+const waiting = () => !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
 onBeforeUnmount(() => turn++);
+
+// Everything below is drawn anew for another member, so this one is always the member on screen.
+provide(MEMBER, {
+  get profile() {
+    return shown.value!;
+  },
+  numbers,
+  counts,
+  may,
+});
+
+function name(): void {
+  document.title = [tab.value === 'overview' ? '' : TAB_NAMES[tab.value], shown.value?.name, 'GameBanana'].filter(Boolean).join(' - ');
+}
 
 async function open(id: number): Promise<void> {
   const mine = ++turn;
   shown.value = null;
+  numbers.value = null;
+  counts.value = [];
+  may.value = null;
   styled.value = null;
   const address = loadStyleAddress(id).catch(() => '');
   try {
-    const profile = await loadProfile(id);
+    const profile = shallowReactive(await loadProfile(id));
     if (mine !== turn) return;
+    const focus = waiting();
     shown.value = profile;
-    document.title = `${profile.name} - GameBanana`;
+    if (focus) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
     emit('ready');
+    name();
   } catch (error) {
     if (mine === turn) emit('failed', error);
     return;
   }
+  loadNumbers(shown.value).then((found) => mine === turn && (numbers.value = found));
   const page = loadMemberPage(id);
-  page.catch(() => {});
-  const style = await address;
-  if (mine === turn) styled.value = { id, style, css: async () => (await page).css };
+  // Without it the numbers per section are missing.
+  page.then((found) => mine === turn && (counts.value = found.counts), () => {});
+  address.then((style) => mine === turn && (styled.value = { id, style, css: async () => (await page).css }));
+  const visitor = account.value ?? (await refreshAccount().catch(() => null));
+  if (!visitor?.loggedIn) return;
+  const allowed = await loadMayComment(id).catch(() => null);
+  if (mine === turn) may.value = allowed;
 }
 
 watch(
   () => props.view as MemberPage,
   (view, before) => {
-    if (view.name === 'member' && (before?.name !== 'member' || before.id !== view.id)) open(view.id);
+    if (view.name !== 'member') return;
+    tab.value = view.tab;
+    if (before?.name !== 'member' || before.id !== view.id) open(view.id);
+    else if (shown.value) name();
   },
   { immediate: true },
 );
 </script>
 
 <template>
-  <p v-if="!shown" class="nothing" role="status" data-focus tabindex="-1">Loading…</p>
-  <div v-else class="member">
-    <div v-if="dress?.banner" class="headline" :style="cssOf(dress.banner)" />
-    <h1 data-focus tabindex="-1">{{ shown.name }}</h1>
+  <div v-if="!shown" ref="top"><p class="nothing" role="status" data-focus tabindex="-1">Loading…</p></div>
+  <div v-else :key="shown.id" ref="top" class="post member">
+    <MemberHead>
+      <div v-if="dress?.banner" class="headline" :style="cssOf(dress.banner)" />
+    </MemberHead>
+    <MemberNumbers />
     <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
+    <MemberTabs :tab="tab" />
+    <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>

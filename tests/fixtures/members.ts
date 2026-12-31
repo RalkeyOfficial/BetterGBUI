@@ -1,6 +1,6 @@
 // Made-up members, in the shape of GameBanana's `ProfilePage`.
 import { record } from './lists.ts';
-import { maker } from './posts.ts';
+import { maker, ME } from './posts.ts';
 
 const SITE = 'http://localhost:47200';
 const NOW = Math.floor(Date.now() / 1000);
@@ -73,10 +73,25 @@ export const fullMember = (id: number, more: object = {}): any =>
     ...more,
   });
 
+/** The member with everything. */
+export const FULL_MEMBER = 20;
+
+/** The menu on GameBanana's own page of a member, which is the only place with the numbers per section. */
+export function memberMenu(id: number): string {
+  const counts = [['sublog', 'Sublog'], ['mods', 'Mods', 30], ['sounds', 'Sounds', 8], ['questions', 'Questions', 2], ['updates', 'Updates', 90], ['posts', 'Posts', 1200], ['bitpit', 'Bitpit Files', 4], ['collections', 'Collections', 3], ['support', 'Support Tickets', 1]];
+  const shown = id === FULL_MEMBER ? counts : counts.slice(0, 1);
+  return shown.map(([slug, name, count]) => `<a href="/members/submissions/${slug}/${id}"><span>${name}</span> ${count ? `<itemCount>${count}</itemCount>` : ''}</a>`).join('');
+}
+
 /** The usual answers about members. */
 export function answerMember(path: string, _query: URLSearchParams, method: string): unknown {
   const [, id, part] = /^Member\/(\d+)\/(.+)$/.exec(path) ?? [];
   if (!id || method !== 'GET') return undefined;
-  if (part === 'ProfilePage') return Number(id) === 404 ? undefined : bareMember(Number(id));
+  if (part === 'ProfilePage') {
+    if (Number(id) === 404) return undefined;
+    if (Number(id) === FULL_MEMBER) return fullMember(FULL_MEMBER, { _sName: 'Maker 20' });
+    if (Number(id) === ME) return fullMember(ME, { _sName: 'Sam', _bAccessorIsSubmitter: true });
+    return bareMember(Number(id));
+  }
   return undefined;
 }

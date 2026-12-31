@@ -1128,7 +1128,7 @@
   }
 
   :is(button.stamps:hover, .stamps[aria-expanded='true']) > * {
-    background: #303030;
+    background: var(--over);
   }
 
   :is(.stamps, .stampers) .positive {

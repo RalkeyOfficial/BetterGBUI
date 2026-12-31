@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { answer, artwork } from './lists.ts';
-import { answerMember } from './members.ts';
+import { answerMember, memberMenu } from './members.ts';
 import { answerPost } from './posts.ts';
 
 export const PORT = 47200;
@@ -76,7 +76,7 @@ function page(path: string): [string, string] {
     `<!doctype html><html><head><title>Original</title><style>${STYLES}</style>${/^\/members\/\d+$/.test(path) ? MEMBER_HEAD : ''}</head><body>
     <div id="BodyWrapper"><nav id="PrimaryNav"><a href="/">GameBanana</a><div id="SiteMenu">Menu</div></nav>
     <section id="MainContent"><h1>Original ${path}</h1>
-    ${path.startsWith('/members/settings/') ? FORM : ''}</section>`,
+    ${path.startsWith('/members/settings/') ? FORM : ''}${/^\/members\/\d+$/.test(path) ? memberMenu(Number(path.split('/')[2])) : ''}</section>`,
     `<div id="PageFooter">Footer</div></div><aside id="SecondaryNav">Icons</aside><script src="/late.js"></script></body></html>`,
   ];
 }

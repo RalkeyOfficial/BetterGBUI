@@ -21,6 +21,7 @@ import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
 import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import chevronsDownUp from 'lucide-static/icons/chevrons-down-up.svg?raw';
 import circleCheck from 'lucide-static/icons/circle-check.svg?raw';
+import circleDot from 'lucide-static/icons/circle-dot.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
 import circleX from 'lucide-static/icons/circle-x.svg?raw';
 import clipboardCheck from 'lucide-static/icons/clipboard-check.svg?raw';
@@ -143,6 +144,7 @@ export const icons = {
   'chevron-right': chevronRight,
   'chevrons-down-up': chevronsDownUp,
   'circle-check': circleCheck,
+  'circle-dot': circleDot,
   'circle-help': circleHelp,
   'circle-x': circleX,
   'clipboard-check': clipboardCheck,
