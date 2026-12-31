@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
 import { loadArtwork } from '../../api/games';
-import { gateOf, loadPost, loadRights, type Post, type Rights } from '../../api/post';
+import { gateOf, loadPost, loadRights, type Post } from '../../api/post';
 import type { View } from '../../mode';
+import { write } from '../../queries/changes';
+import { keys } from '../../queries/keys';
 import { account, refreshAccount } from '../account';
 import Artwork from '../browse/Artwork.vue';
 import { isShown, showAnyway } from '../browse/shown';
-import { POST } from '../post/context';
+import { useLoad } from '../browse/useLoad';
+import { isMember, POST } from '../post/context';
 import PostCollections from '../post/PostCollections.vue';
 import PostGate from '../post/PostGate.vue';
 import PostHead from '../post/PostHead.vue';
@@ -24,20 +27,31 @@ type PostViewName = Extract<View, { name: 'post' }>;
 const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
+/** The post in the address. */
+const asked = shallowRef(props.view as PostViewName);
+const askedKey = () => keys.post(asked.value.model, asked.value.id);
+const { data, failed, error } = useLoad((signal) => loadPost(asked.value.model, asked.value.id, signal), askedKey);
+const { data: given } = useLoad((signal) => loadRights(asked.value.model, asked.value.id, signal), () => [...askedKey(), 'rights'], () => isMember.value && data.value !== null);
+const rights = computed(() => (isMember.value ? given.value : null));
+
 const shown = shallowRef<Post | null>(null);
-const rights = shallowRef<Rights | null>(null);
 const artwork = ref('');
 const tab = ref<PostViewName['tab']>('overview');
 const top = useTemplateRef('top');
-let turn = 0;
 /** Whether "Loading" has the focus, which the title should then get. */
 const waiting = () => !!top.value && (top.value.getRootNode() as ShadowRoot).activeElement === top.value.querySelector('[data-focus]');
-onBeforeUnmount(() => turn++);
 
-// Everything below is drawn anew for another post, so this one is always about the post on screen.
+// Everything below is drawn anew for another post, so what it gets is always about the post on screen.
 provide(POST, {
   get post() {
     return shown.value!;
+  },
+  get change() {
+    const post = shown.value!;
+    return (patch: Partial<Post>) => {
+      Object.assign(post, patch);
+      write<Post>(keys.post(post.model, post.id), (old) => ({ ...old, ...patch }));
+    };
   },
   rights,
 });
@@ -55,32 +69,7 @@ const overview = computed(() => tab.value === 'overview' || tab.value === 'files
 /** Once opened, the overview stays, so a text someone is writing there is not lost. */
 const seen = ref(false);
 
-function name(): void {
-  document.title = [overview.value ? '' : TAB_NAMES[tab.value as keyof typeof TAB_NAMES], shown.value?.name, shown.value?.game?.name, 'GameBanana'].filter(Boolean).join(' - ');
-}
-
-async function open(model: string, id: number): Promise<void> {
-  const mine = ++turn;
-  shown.value = null;
-  rights.value = null;
-  artwork.value = '';
-  try {
-    const post = shallowReactive(await loadPost(model, id));
-    if (mine !== turn) return;
-    const focus = waiting();
-    shown.value = post;
-    if (focus) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
-    emit('ready');
-    name();
-    if (post.game) loadArtwork(post.game.id).then((src) => mine === turn && (artwork.value = src));
-    if ((account.value ?? (await refreshAccount())).loggedIn) {
-      const found = await loadRights(model, id).catch(() => null);
-      if (mine === turn) rights.value = found;
-    }
-  } catch (error) {
-    if (mine === turn && !shown.value) emit('failed', error);
-  }
-}
+const title = computed(() => [overview.value ? '' : TAB_NAMES[tab.value as keyof typeof TAB_NAMES], shown.value?.name, shown.value?.game?.name, 'GameBanana'].filter(Boolean).join(' - '));
 
 async function jump(part: string): Promise<void> {
   await nextTick();
@@ -94,17 +83,41 @@ function onClick(event: MouseEvent): void {
 
 watch(
   () => props.view as PostViewName,
-  async (view, before) => {
+  (view, before) => {
     if (view.name !== 'post') return;
     const same = before?.name === 'post' && before.model === view.model && before.id === view.id;
+    if (!same) {
+      shown.value = null;
+      artwork.value = '';
+      asked.value = view;
+    }
     tab.value = view.tab;
     seen.value = overview.value || (same && seen.value);
-    if (!same) await open(view.model, view.id);
-    else if (shown.value) name();
-    if (props.view === view && view.tab === 'files') jump('files');
+    if (same && shown.value && view.tab === 'files') jump('files');
   },
   { immediate: true },
 );
+
+function show(post: Post): void {
+  const focus = waiting();
+  shown.value = shallowReactive({ ...post });
+  if (focus) nextTick(() => top.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }));
+  emit('ready');
+  if (tab.value === 'files') jump('files');
+  if (post.game) loadArtwork(post.game.id).then((src) => shown.value?.key === post.key && (artwork.value = src));
+  if (!account.value) refreshAccount().catch(() => {});
+}
+watch(
+  data,
+  (post) => {
+    if (!post) return;
+    if (post.key === shown.value?.key) Object.assign(shown.value, post);
+    else show(post);
+  },
+  { immediate: true },
+);
+watch(failed, (now) => now && emit('failed', error.value), { immediate: true });
+watch([() => props.view, title], () => shown.value && (document.title = title.value), { immediate: true });
 </script>
 
 <template>

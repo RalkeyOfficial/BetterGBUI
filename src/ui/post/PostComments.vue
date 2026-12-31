@@ -13,7 +13,7 @@ import CommentList from './CommentList.vue';
 import { isMember, may, useTalk } from './context';
 import { useNear } from './useNear';
 
-const { talk, rights } = useTalk();
+const { talk, change, rights } = useTalk();
 const root = useTemplateRef('root');
 const near = useNear(root);
 const list = useTemplateRef('list');
@@ -28,7 +28,7 @@ const mayWrite = computed(() => isMember.value && talk.commentsMode === 'open' &
 
 async function send(said: Said): Promise<void> {
   const made = await addComment(talk.model, talk.id, said);
-  talk.comments++;
+  change({ comments: talk.comments + 1 });
   if (made) list.value?.add(made);
 }
 function close(): void {

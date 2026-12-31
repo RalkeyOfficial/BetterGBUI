@@ -38,7 +38,8 @@ export function useAct(act: () => Promise<void>, changes: (me: number) => QueryK
       onSettled: async (_, error) => {
         if (error && refused(error)) return;
         const old = changes(account.value!.id!);
-        await madeOld(old);
+        // Whether it worked can only be found out by asking again.
+        await madeOld(error ? [[]] : old);
         if (old.includes(keys.account)) reloadAccount();
       },
     },

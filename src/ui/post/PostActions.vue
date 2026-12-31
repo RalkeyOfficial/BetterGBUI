@@ -15,14 +15,13 @@ import OwnershipForm from './OwnershipForm.vue';
 import { copy } from './toast';
 import { useAct } from './useAct';
 
-const { post, rights } = usePost();
+const { post, rights, change } = usePost();
 
 const refused = ref('');
 const claiming = ref(false);
 const like = useAct(async () => {
   const liked = !post.liked;
-  post.likes = (await setLike(post.model, post.id, liked)) ?? post.likes + (liked ? 1 : -1);
-  post.liked = liked;
+  change({ likes: (await setLike(post.model, post.id, liked)) ?? post.likes + (liked ? 1 : -1), liked });
 }, (me) => after.like(post.model, post.id, me));
 
 async function toggleLike(): Promise<void> {
@@ -49,7 +48,7 @@ const shares = computed(() => {
     <button v-if="!post.own && !WITHOUT_LIKES.includes(post.model) && may(rights, post.liked ? 'Like_Trash' : 'Like_Add')" type="button" class="btn" :class="{ on: post.liked }" :aria-pressed="post.liked" :disabled="like.busy.value" @click="toggleLike">
       <Icon name="heart" class="full" />{{ post.liked ? 'Liked' : 'Like' }}<span class="n">{{ short(post.likes) }}</span>
     </button>
-    <FollowButton v-if="!post.own" :model="post.model" :id="post.id" :subscription="post.subscription" :subscribers="post.subscribers" @change="Object.assign(post, $event)" @failed="refused = $event" />
+    <FollowButton v-if="!post.own" :model="post.model" :id="post.id" :subscription="post.subscription" :subscribers="post.subscribers" @change="change" @failed="refused = $event" />
     <OwnerActions />
     <CollectMenu />
     <MenuButton label="More" icon="ellipsis" icon-only fixed>

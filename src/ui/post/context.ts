@@ -5,8 +5,10 @@ import { sectionOf } from '../../nav/sections';
 import { account } from '../account';
 
 export interface PostContext {
-  /** Changes when the visitor does something with it. */
-  post: Post;
+  /** Follows what is remembered of it, so also a refresh. */
+  post: Readonly<Post>;
+  /** For when the visitor did something with it. */
+  change(patch: Partial<Post>): void;
   /** What the visitor may do. Null until it is known, and for guests. */
   rights: Ref<Rights | null>;
 }
@@ -24,15 +26,16 @@ export interface Talk {
   by: Member | null;
 }
 export interface TalkContext {
-  talk: Talk;
+  talk: Readonly<Talk>;
+  change(patch: { comments: number }): void;
   rights: Ref<Rights | null>;
 }
 export const TALK: InjectionKey<TalkContext> = Symbol('talk');
 export function useTalk(): TalkContext {
   const own = inject(TALK, null);
   if (own) return own;
-  const { post, rights } = usePost();
-  return { talk: post, rights };
+  const { post, change, rights } = usePost();
+  return { talk: post, change, rights };
 }
 
 /** What this kind of post is called in a sentence, as in "this mod". */

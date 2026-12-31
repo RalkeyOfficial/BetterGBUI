@@ -70,8 +70,8 @@ export interface OwnCollection {
   /** Whether the post is in it. */
   has: boolean;
 }
-export async function loadCollections(model: string, id: number): Promise<OwnCollection[]> {
-  const answer = await apiGet<any>(`${model}/${id}/AccessorCollections`);
+export async function loadCollections(model: string, id: number, signal?: AbortSignal): Promise<OwnCollection[]> {
+  const answer = await apiGet<any>(`${model}/${id}/AccessorCollections`, { signal });
   const all: any[] = Array.isArray(answer?._aAllCollections) ? answer._aAllCollections : [];
   const inside: number[] = Array.isArray(answer?._aCollectionInclusions) ? answer._aCollectionInclusions : [];
   return all.map((c) => ({ id: count(c._idRow), name: nameFrom(c._sName), isPrivate: c._bIsPrivate === true, has: inside.includes(c._idRow) }));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { issueList } from '../../api/postLists';
 import { gb } from '../../origin';
 import { keys } from '../../queries/keys';
@@ -12,17 +12,15 @@ import IssueForm from './IssueForm.vue';
 import IssueItem from './IssueItem.vue';
 
 const { post } = usePost();
-const version = ref(0);
 const writing = ref(false);
 const place = `issue/${post.model}/${post.id}`;
 const begun = computed(() => !writing.value && readDraft(place) !== null);
-const list = useList(() => [...keys.post(post.model, post.id), 'issues', version.value], () => issueList(post.model, post.id));
+const list = useList(() => [...keys.post(post.model, post.id), 'issues'], () => issueList(post.model, post.id));
 const issues = list.items;
-watch(list.total, (total) => (post.issues = total));
 
 function added(): void {
   writing.value = false;
-  version.value++;
+  list.reload();
 }
 </script>
 

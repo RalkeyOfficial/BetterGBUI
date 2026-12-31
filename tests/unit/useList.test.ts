@@ -259,6 +259,28 @@ test('something can be put on top and be changed, and stays so', async () => {
   expect(setup().list.items.value).toEqual([{ key: 50 }, { key: 2 }, { key: 3, name: 'new' }]);
 });
 
+test('what is put on top while the list has it already is not counted twice', async () => {
+  const { list, answer, keys } = setup();
+  list.add({ key: 3 });
+  await answer();
+  expect(keys()).toEqual([3, 2]);
+  expect(list.total.value).toBe(6);
+});
+
+test('asking again gives the first page and leaves what is there until then', async () => {
+  const { calls, list, answer, keys } = setup();
+  await answer();
+  list.more();
+  await answer(1);
+  list.reload();
+  await flushPromises();
+  expect(keys()).toEqual([2, 3]);
+  expect(calls.map((c) => c.page)).toEqual([1, 2, 1]);
+  await answer(2);
+  expect(list.state.value).toBe('ready');
+  expect(calls).toHaveLength(3);
+});
+
 test('another order shows the old one until it is there, and a known one at once', async () => {
   const { key, list, calls, keys, answer } = setup();
   await answer();

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue';
+import { ref } from 'vue';
 import { addCollection, collect, loadCollections, type OwnCollection } from '../../api/acts';
 import { viewHref } from '../../mode';
-import { after } from '../../queries/changes';
+import { after, write } from '../../queries/changes';
 import { keys } from '../../queries/keys';
+import { account } from '../account';
+import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import { isMember, usePost } from './context';
@@ -11,28 +13,21 @@ import { useAct } from './useAct';
 
 const { post } = usePost();
 
-const all = shallowRef<OwnCollection[] | null>(null);
-const broken = ref(false);
+const mine = () => [...keys.member(account.value?.id ?? 0), 'collections'];
+const here = () => [...mine(), post.model, post.id];
+const opened = ref(false);
+const { data: all, failed: broken, retry } = useLoad((signal) => loadCollections(post.model, post.id, signal), here, () => opened.value && isMember.value);
 const adding = ref(false);
 const name = ref('');
 const hidden = ref(false);
 const password = ref('');
 let chosen: OwnCollection;
 
-async function load(): Promise<void> {
-  if (all.value) return;
-  broken.value = false;
-  await loadCollections(post.model, post.id).then(
-    (found) => (all.value = found),
-    () => (broken.value = true),
-  );
-}
-
 const put = useAct(async () => {
   const { id, has } = chosen;
   await collect(post.model, post.id, id, !has);
-  all.value = all.value!.map((c) => (c.id === id ? { ...c, has: !has } : c));
-}, () => after.part(post.model, post.id, 'collections'));
+  await write<OwnCollection[]>(here(), (known) => known.map((c) => (c.id === id ? { ...c, has: !has } : c)));
+}, () => [...after.part(post.model, post.id, 'collections'), keys.post('Collection', chosen.id)]);
 function toggle(collection: OwnCollection): void {
   chosen = collection;
   put.run();
@@ -41,19 +36,19 @@ function toggle(collection: OwnCollection): void {
 const add = useAct(async () => {
   const id = await addCollection(name.value.trim(), hidden.value, password.value);
   const made = { id, name: name.value.trim(), isPrivate: hidden.value, has: false };
-  all.value = [...(all.value ?? []), made];
+  await write<OwnCollection[]>(here(), (known) => [...known, made]);
   name.value = '';
   password.value = '';
   adding.value = hidden.value = false;
   toggle(made);
-}, (me) => [[...keys.member(me), 'collections']]);
+}, () => [mine()]);
 </script>
 
 <template>
   <button v-if="!isMember" type="button" class="btn" @click="put.run"><Icon name="folder-plus" />Collect</button>
-  <MenuButton v-else label="Collect" fixed @open="load">
+  <MenuButton v-else label="Collect" fixed @open="opened = true">
     <template #button><Icon name="folder-plus" />Collect</template>
-    <p v-if="broken" class="panel-text" role="alert">Your collections could not be loaded. <button type="button" class="link" @click="load">Try again</button></p>
+    <p v-if="broken" class="panel-text" role="alert">Your collections could not be loaded. <button type="button" class="link" @click="retry">Try again</button></p>
     <p v-else-if="!all" class="panel-text">Loading…</p>
     <p v-else-if="!all.length" class="panel-text">You have no collections yet.</p>
     <button v-for="c in all ?? []" :key="c.id" type="button" class="collection" :aria-pressed="c.has" :disabled="put.busy.value" @click="toggle(c)">

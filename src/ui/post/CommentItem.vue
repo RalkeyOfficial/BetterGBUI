@@ -21,7 +21,7 @@ import { copy, say } from './toast';
 
 const props = defineProps<{ comment: Comment }>();
 const emit = defineEmits<{ change: [comment: Comment] }>();
-const { talk } = useTalk();
+const { talk, change } = useTalk();
 
 const changes = () => after.comment(talk.model, talk.id);
 const MARKS: Record<string, [IconName, string]> = { staff: ['pin', 'Pinned by GameBanana'], pinned: ['pin', 'Pinned'], answer: ['circle-check', 'Top answer'], example: ['star', 'Good example'] };
@@ -63,7 +63,7 @@ const fresh = ref<Comment[]>([]);
 async function reply(said: Said): Promise<void> {
   const made = await addReply(props.comment.key, said);
   if (made) fresh.value = [made, ...fresh.value];
-  talk.comments++;
+  change({ comments: talk.comments + 1 });
   emit('change', { ...props.comment, replies: props.comment.replies + 1 });
   open.value = opened.value = true;
 }

@@ -1,4 +1,4 @@
-import { type InfiniteData, keepPreviousData, type QueryFunctionContext, type QueryKey, useInfiniteQuery } from '@tanstack/vue-query';
+import { type InfiniteData, keepPreviousData, type Query, type QueryFunctionContext, type QueryKey, useInfiniteQuery } from '@tanstack/vue-query';
 import { computed, nextTick, type Ref, shallowRef, watch } from 'vue';
 import { unique } from '../../api/entries';
 import type { ListSource, Page, SectionCount } from '../../api/lists';
@@ -21,6 +21,8 @@ export interface List<T> {
   error: Readonly<Ref<unknown>>;
   more(): void;
   retry(): void;
+  /** Asks for the first page again, while what is there stays. */
+  reload(): void;
   /** Takes out an item that is no longer in the list. */
   drop(key: string | number): void;
   /** Puts an item on top. */
@@ -54,6 +56,12 @@ function nextAsk<T>(last: Known<T>, pages: Known<T>[]): Ask | undefined {
   const left = droppedFrom(pages).length;
   const perPage = Math.max(1, pages[0]!.items.length + (pages[0]!.dropped?.length ?? 0));
   return { page: pages.length + 1, back: Math.min(pages.length, Math.ceil((left - (last.left ?? 0)) / perPage)), left };
+}
+
+/** Leaves only the first page. */
+function trim<T>(query: Query<Pages<T>>): void {
+  const known = query.state.data;
+  if (known && known.pages.length > 1) put(query, { pages: known.pages.slice(0, 1), pageParams: known.pageParams.slice(0, 1) });
 }
 
 /** Loads several pages at the same time, where TanStack would wait for each before the next. */
@@ -122,8 +130,8 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
       const query = find();
       const known = query?.state.data;
       const count = back ? pagesToShow() : 1;
-      if (known && !back && known.pages.length > 1) put(query, { pages: known.pages.slice(0, 1), pageParams: known.pageParams.slice(0, 1) });
-      else if (count > (known?.pages.length ?? 0) && count > 1 && !known?.pages.at(-1)!.done) loadTogether(key(), source(), count);
+      if (query && !back) trim(query);
+      if (count > (known?.pages.length ?? 0) && count > 1 && !known?.pages.at(-1)!.done) loadTogether(key(), source(), count);
     },
   });
 
@@ -176,6 +184,11 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
     error,
     more: () => void (state.value === 'ready' && next()),
     retry: () => void (state.value === 'failed' && (data.value ? next() : refetch())),
+    reload() {
+      const query = find();
+      if (query) trim(query);
+      refetch();
+    },
     drop: (gone) =>
       void edit((all) => {
         const from = all.findIndex((page) => page.items.some(({ key }) => key === gone));
@@ -183,17 +196,23 @@ export function useList<T extends Item>(key: () => QueryKey, source: () => ListS
         const left = all.map((page, i) => ({ ...page, items: page.items.filter(({ key }) => key !== gone), ...(i === from && { dropped: [...(page.dropped ?? []), gone] }) }));
         return counted(left, -1);
       }),
-    add: (item) => void edit(([first, ...rest]) => counted([{ ...first!, items: [item, ...first!.items.filter(({ key }) => key !== item.key)] }, ...rest], 1)),
+    add: (item) =>
+      void edit((all) => {
+        const [first, ...rest] = all;
+        const more = all.some((page) => page.items.some(({ key }) => key === item.key)) ? 0 : 1;
+        return counted([{ ...first!, items: [item, ...first!.items.filter(({ key }) => key !== item.key)] }, ...rest], more);
+      }),
     change: (item) => void edit((all) => all.map((page) => ({ ...page, items: page.items.map((one) => (one.key === item.key ? item : one)) }))),
   };
 }
 
 /** The first page of a list, which can also be on screen as a list. */
 export function useFirstPage<T extends Item>(key: () => QueryKey, source: () => ListSource<T>, wanted?: () => boolean): Loaded<Page<T>> {
-  const { data, isLoadingError, refetch } = usePages(key, source, { enabled: wanted });
+  const { data, error, isLoadingError, refetch } = usePages(key, source, { enabled: wanted });
   return {
     data: computed(() => (data.value ? { ...data.value.pages[0]!, total: totalOf(data.value.pages) } : null)),
     failed: isLoadingError,
+    error,
     retry: () => void refetch(),
   };
 }

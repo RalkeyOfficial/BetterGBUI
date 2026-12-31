@@ -8,13 +8,12 @@ import { isMember, usePost } from './context';
 import { say } from './toast';
 import { useAct } from './useAct';
 
-const { post } = usePost();
+const { post, change } = usePost();
 
 const points = ref(10);
 const given = ref(0);
 const { busy, failed, run } = useAct(async () => {
-  post.thanks = (await thank(post.model, post.id, points.value)) ?? post.thanks + 1;
-  post.thanked = true;
+  change({ thanks: (await thank(post.model, post.id, points.value)) ?? post.thanks + 1, thanked: true });
   given.value = points.value;
   say(`You thanked ${post.by!.name} with ${full(points.value)} points.`);
 }, (me) => after.thank(post.model, post.id, post.by!.id, me));

@@ -22,8 +22,10 @@ import MedalGrid from './MedalGrid.vue';
 import ProfilePart from './ProfilePart.vue';
 
 const { profile, numbers, may } = useMember();
+const talk = shallowReactive<Talk>({ model: 'Member', id: profile.id, comments: 0, commentsMode: 'open', asks: '', by: profile });
 provide(TALK, {
-  talk: shallowReactive<Talk>({ model: 'Member', id: profile.id, comments: 0, commentsMode: 'open', asks: '', by: profile }),
+  talk,
+  change: (patch) => void Object.assign(talk, patch),
   rights: computed(() => (may.value === null ? null : { Post_Add: may.value })),
 });
 const known = computed(() => ({ ...numbers.value, ...profile.numbers }));

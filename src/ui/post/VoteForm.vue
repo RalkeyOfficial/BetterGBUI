@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { castVote, takeVoteBack } from '../../api/acts';
 import type { Vote } from '../../api/post';
 import { after } from '../../queries/changes';
@@ -9,18 +9,22 @@ import { useAct } from './useAct';
 
 const props = defineProps<{ vote: Vote }>();
 const emit = defineEmits<{ done: [] }>();
-const { post } = usePost();
+const { post, change } = usePost();
 
 const idea = post.model === 'Idea';
 const choice = ref<number | null>(props.vote.mine?.choice ?? null);
 const anonymous = ref(props.vote.mine?.anonymous ?? false);
+// A refresh can tell of a vote from elsewhere. Without one, what is being chosen stays.
+watch([() => props.vote.mine?.choice, () => props.vote.mine?.anonymous], ([chosen, hidden]) => {
+  choice.value = chosen ?? null;
+  anonymous.value = hidden ?? false;
+});
 
 /** Counts the member's own vote again without asking for the whole post. */
 function count(mine: Vote['mine']): void {
   const before = props.vote.mine?.choice;
   const choices = props.vote.choices.map((c) => ({ ...c, votes: c.votes - Number(c.value === before) + Number(c.value === mine?.choice) }));
-  post.votes += Number(!!mine) - Number(!!props.vote.mine);
-  post.vote = { ...props.vote, choices, mine };
+  change({ votes: post.votes + Number(!!mine) - Number(!!props.vote.mine), vote: { ...props.vote, choices, mine } });
 }
 
 const votes = (me: number) => after.vote(post.model, post.id, me);
@@ -33,7 +37,6 @@ const place = useAct(async () => {
 const undo = useAct(async () => {
   await takeVoteBack(post.model, post.id);
   count(null);
-  choice.value = null;
 }, votes);
 const busy = () => place.busy.value || undo.busy.value;
 </script>
