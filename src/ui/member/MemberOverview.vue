@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, shallowReactive } from 'vue';
 import { readTemplate } from '../../api/ownTexts';
-import { inWords } from '../../api/profile';
 import { type MemberTab, viewHref } from '../../mode';
 import { gb, original } from '../../origin';
 import EntryTile from '../browse/EntryTile.vue';
@@ -10,10 +9,12 @@ import { TALK, type Talk } from '../post/context';
 import MemberName from '../post/MemberName.vue';
 import PostComments from '../post/PostComments.vue';
 import RichText from '../post/RichText.vue';
+import AddToProfile from './AddToProfile.vue';
 import { useMember } from './context';
 import DutyList from './DutyList.vue';
 import FaceGrid from './FaceGrid.vue';
 import FactList from './FactList.vue';
+import { factTitle, FORMS, OWN_TEXT } from './forms';
 import GuildList from './GuildList.vue';
 import LatestPosts from './LatestPosts.vue';
 import LogLines from './LogLines.vue';
@@ -30,9 +31,6 @@ const to = (tab: MemberTab, part = '') => viewHref({ name: 'member', id: profile
 
 const own = readTemplate(profile.template);
 const chosen = [...new Set(profile.parts)];
-
-const FACT_TITLES: Record<string, string> = { ContactInfo: 'Contact info', PcSpecs: 'PC specs', DonationMethods: 'Donate' };
-const factTitle = (part: string) => FACT_TITLES[part] ?? inWords(part);
 
 /** The parts beside the text that have something to show. */
 const THERE: Record<string, () => boolean> = {
@@ -55,9 +53,9 @@ const beside = chosen.filter((part) => THERE[part]?.() ?? profile.facts[part]?.l
 <template>
   <div class="overview">
     <div class="main-parts">
-      <ProfilePart v-if="profile.announcement && chosen.includes('Gsa')" title="Announcement"><RichText :html="profile.announcement" /></ProfilePart>
-      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="one.wide" :title="one.title"><RichText :html="one.html" /></ProfilePart></template>
-      <ProfilePart v-if="profile.staffBio && chosen.includes('StaffProfile')" title="Staff bio"><RichText :html="profile.staffBio" /></ProfilePart>
+      <ProfilePart v-if="profile.announcement && chosen.includes('Gsa')" title="Announcement" :form="FORMS.Gsa"><RichText :html="profile.announcement" /></ProfilePart>
+      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="one.wide" :title="one.title" :form="OWN_TEXT"><RichText :html="one.html" /></ProfilePart></template>
+      <ProfilePart v-if="profile.staffBio && chosen.includes('StaffProfile')" title="Staff bio" :form="FORMS.StaffProfile"><RichText :html="profile.staffBio" /></ProfilePart>
       <LatestPosts />
       <PostComments v-if="chosen.includes('PostsList')" />
     </div>
@@ -81,10 +79,11 @@ const beside = chosen.filter((part) => THERE[part]?.() ?? profile.facts[part]?.l
         <ProfilePart v-else-if="part === 'PointsLog'" title="Points log" :href="gb(`/members/logs/pointslog/${profile.id}`)"><LogLines :lines="profile.pointsLog" /></ProfilePart>
         <ProfilePart v-else-if="part === 'Portfolio'" title="Portfolio"><div class="tiles"><EntryTile v-for="entry in profile.portfolio" :key="entry.key" :entry="entry" with-game small /></div></ProfilePart>
         <ProfilePart v-else-if="part === 'FeaturedSubs'" title="Featured" :count="known.featured" :href="to('featured')"><div class="tiles"><EntryTile v-for="entry in profile.featured" :key="entry.key" :entry="entry" with-game small /></div></ProfilePart>
-        <ProfilePart v-else :title="factTitle(part)"><FactList :facts="profile.facts[part]!" /></ProfilePart>
+        <ProfilePart v-else :title="factTitle(part)" :form="FORMS[part]"><FactList :facts="profile.facts[part]!" /></ProfilePart>
       </template>
-      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="!one.wide" :title="one.title"><RichText :html="one.html" /></ProfilePart></template>
+      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="!one.wide" :title="one.title" :form="OWN_TEXT"><RichText :html="one.html" /></ProfilePart></template>
       <section v-if="own.apps" class="part"><p class="muted">{{ own.apps === 1 ? 'One app on this profile only works' : `${own.apps} apps on this profile only work` }} on GameBanana's own page. <a class="link" :href="original(`/members/${profile.id}`)">Open it there</a></p></section>
+      <AddToProfile v-if="profile.own" />
     </div>
   </div>
 </template>

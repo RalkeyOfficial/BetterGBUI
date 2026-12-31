@@ -278,6 +278,86 @@
     }
   }
 
+  .edit {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    margin: -4px 0;
+    place-items: center;
+    border-radius: var(--radius);
+    color: var(--muted);
+
+    &:hover {
+      background: var(--raised);
+      color: var(--text);
+    }
+
+    .icon,
+    .icon svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .first-post {
+    margin-top: 12px;
+  }
+
+  .side-parts > .to-add {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+
+    ul {
+      list-style: none;
+    }
+
+    li a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+    }
+
+    li a:hover {
+      color: var(--accent);
+    }
+
+    .icon,
+    .icon svg {
+      width: 16px;
+      height: 16px;
+      color: var(--accent);
+    }
+
+    > p {
+      margin-top: 8px;
+      font-size: 14px;
+    }
+  }
+
+  .side-parts > .to-add:first-child {
+    margin-top: 0;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+  }
+
+  .who-is:last-child {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+
+  .ban {
+    max-width: 760px;
+    margin-top: 24px;
+
+    .fact-list,
+    .rich {
+      margin-top: 12px;
+    }
+  }
+
   .main-parts .tiles {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
@@ -729,13 +809,19 @@
   }
 }
 
+.dressed .member .side-parts > .to-add {
+  margin-top: 0;
+  border: var(--frame);
+  border-style: dashed;
+}
+
 .dressed.barred .member :is(.part-head, .comments > .head) {
   margin: -18px -20px 14px;
   padding: 6px 20px;
   border-radius: calc(var(--corner) - 1px) calc(var(--corner) - 1px) 0 0;
   background: var(--heading-bar);
 
-  :is(.link, .how-many, .muted) {
+  :is(.link, .how-many, .muted, .edit) {
     color: var(--heading);
   }
 }
@@ -842,6 +928,10 @@
       order: 1;
     }
 
+    .side-parts > .to-add {
+      margin-bottom: 28px;
+    }
+
     .comments {
       order: 2;
     }
@@ -869,7 +959,8 @@
       gap: 12px;
     }
 
-    .main-parts > * {
+    .main-parts > *,
+    .side-parts > .to-add {
       margin-bottom: 0;
     }
   }

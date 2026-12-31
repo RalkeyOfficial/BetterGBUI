@@ -10,6 +10,7 @@ import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import arrowUp from 'lucide-static/icons/arrow-up.svg?raw';
 import atSign from 'lucide-static/icons/at-sign.svg?raw';
 import award from 'lucide-static/icons/award.svg?raw';
+import ban from 'lucide-static/icons/ban.svg?raw';
 import bell from 'lucide-static/icons/bell.svg?raw';
 import bold from 'lucide-static/icons/bold.svg?raw';
 import bookOpen from 'lucide-static/icons/book-open.svg?raw';
@@ -135,6 +136,7 @@ export const icons = {
   'arrow-up': arrowUp,
   'at-sign': atSign,
   award,
+  ban,
   bell,
   bold,
   'book-open': bookOpen,

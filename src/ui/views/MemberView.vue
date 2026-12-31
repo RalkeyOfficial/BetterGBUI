@@ -6,6 +6,7 @@ import type { MemberTab, View } from '../../mode';
 import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
 import { account, refreshAccount } from '../account';
+import BanNotice from '../member/BanNotice.vue';
 import { MEMBER } from '../member/context';
 import MemberFeatured from '../member/MemberFeatured.vue';
 import MemberHead from '../member/MemberHead.vue';
@@ -55,7 +56,7 @@ provide(MEMBER, {
 });
 
 function name(): void {
-  document.title = [tab.value === 'overview' ? '' : TAB_NAMES[tab.value], shown.value?.name, 'GameBanana'].filter(Boolean).join(' - ');
+  document.title = [tab.value === 'overview' || shown.value?.banned ? '' : TAB_NAMES[tab.value], shown.value?.name, 'GameBanana'].filter(Boolean).join(' - ');
 }
 
 async function open(id: number): Promise<void> {
@@ -78,6 +79,7 @@ async function open(id: number): Promise<void> {
     if (mine === turn) emit('failed', error);
     return;
   }
+  if (shown.value.banned) return;
   loadNumbers(shown.value).then((found) => mine === turn && (numbers.value = found));
   const page = loadMemberPage(id);
   // Without it the numbers per section are missing.
@@ -110,16 +112,19 @@ watch(
     <MemberHead>
       <div v-if="dress?.banner" class="headline" :style="cssOf(dress.banner)" />
     </MemberHead>
-    <MemberNumbers />
-    <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
-    <MemberTabs :tab="tab" />
-    <MemberOverview v-if="seen" v-show="tab === 'overview'" />
-    <MemberSubmissions v-if="tab === 'submissions'" :part="part" />
-    <MemberFeatured v-else-if="tab === 'featured'" />
-    <MemberTalks v-else-if="tab === 'discussions'" />
-    <MemberNetwork v-else-if="tab === 'network'" :part="part" />
-    <MemberMedals v-else-if="tab === 'medals'" :part="part" />
-    <MemberLists v-else-if="tab === 'lists'" :part="part" />
+    <BanNotice v-if="shown.banned" :ban="shown.banned" />
+    <template v-else>
+      <MemberNumbers />
+      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" />
+      <MemberTabs :tab="tab" />
+      <MemberOverview v-if="seen" v-show="tab === 'overview'" />
+      <MemberSubmissions v-if="tab === 'submissions'" :part="part" />
+      <MemberFeatured v-else-if="tab === 'featured'" />
+      <MemberTalks v-else-if="tab === 'discussions'" />
+      <MemberNetwork v-else-if="tab === 'network'" :part="part" />
+      <MemberMedals v-else-if="tab === 'medals'" :part="part" />
+      <MemberLists v-else-if="tab === 'lists'" :part="part" />
+    </template>
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>

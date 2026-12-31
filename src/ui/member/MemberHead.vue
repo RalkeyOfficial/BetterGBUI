@@ -15,6 +15,7 @@ import { useAct } from '../post/useAct';
 import BuddyButton from './BuddyButton.vue';
 import { useMember } from './context';
 import DonateForm from './DonateForm.vue';
+import EditProfile from './EditProfile.vue';
 
 const { profile } = useMember();
 const href = viewHref({ name: 'member', id: profile.id, tab: 'overview', part: '' });
@@ -37,18 +38,21 @@ function followed(now: { subscription: number | null; subscribers: number }): vo
   <header class="member-head">
     <div class="big-face">
       <MemberFace :who="profile" />
-      <span v-if="profile.online?.now" class="live" title="Online" />
+      <span v-if="profile.online?.now && !profile.banned" class="live" title="Online" />
     </div>
     <div class="who-is">
       <div class="names">
         <h1 data-focus tabindex="-1">{{ profile.name }}</h1>
-        <img v-if="namePicture" class="name-picture" :src="namePicture" alt="" />
-        <span v-if="profile.honorary" class="badge">{{ profile.honorary }}</span>
-        <a v-if="profile.ripe" class="badge" :href="gb('/ripe')" title="Supports GameBanana with a paid membership">Ripe</a>
+        <template v-if="!profile.banned">
+          <img v-if="namePicture" class="name-picture" :src="namePicture" alt="" />
+          <span v-if="profile.honorary" class="badge">{{ profile.honorary }}</span>
+          <a v-if="profile.ripe" class="badge" :href="gb('/ripe')" title="Supports GameBanana with a paid membership">Ripe</a>
+        </template>
       </div>
-      <p v-if="profile.title" class="member-title">{{ profile.title }}</p>
+      <p v-if="profile.banned" class="member-title bad">Banned</p>
+      <p v-else-if="profile.title" class="member-title">{{ profile.title }}</p>
     </div>
-    <p class="member-line">
+    <p v-if="!profile.banned" class="member-line">
       <a v-if="profile.studio" :href="profile.studio.url" :title="profile.studio.name"><img v-if="profile.studio.banner" :src="profile.studio.banner" :alt="profile.studio.name" /><template v-else>{{ profile.studio.name }}</template></a>
       <span v-if="profile.online" :class="{ on: profile.online.now }">
         <Icon :name="profile.online.now ? 'circle-dot' : 'clock'" />
@@ -62,8 +66,9 @@ function followed(now: { subscription: number | null; subscribers: number }): vo
       <span v-if="profile.joined"><Icon name="calendar" />Joined {{ day(profile.joined) }}</span>
       <span>ID {{ profile.id }}</span>
     </p>
-    <div class="acts member-acts">
-      <template v-if="!profile.own">
+    <div v-if="!profile.banned" class="acts member-acts">
+      <EditProfile v-if="profile.own" />
+      <template v-else>
         <FollowButton uncounted :class="{ main: !profile.subscription }" model="Member" :id="profile.id" :subscription="profile.subscription" :subscribers="profile.subscribers" @change="followed" @failed="refused = $event" />
         <BuddyButton @failed="refused = $event" />
       </template>
