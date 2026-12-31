@@ -22,5 +22,6 @@ const covered = computed(() => props.entry.covered && !isShown(props.entry.key))
       <b>{{ entry.name }}</b>
       <small>{{ note ?? (entry.by ? `by ${entry.by}` : entry.kind) }}</small>
     </a>
+    <slot />
   </li>
 </template>

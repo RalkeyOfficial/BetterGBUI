@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, useTemplateRef, watch } from 'vue';
 import { type MemberTab, viewHref } from '../../mode';
 import { gb } from '../../origin';
 import { bySlug, sectionOf } from '../../nav/sections';
+import { centerCurrent } from '../browse/centerCurrent';
 import { short } from '../format';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
@@ -10,7 +11,7 @@ import MenuButton from '../MenuButton.vue';
 import { useMember } from './context';
 import { TAB_NAMES } from './tabNames';
 
-defineProps<{ tab: MemberTab }>();
+const props = defineProps<{ tab: MemberTab }>();
 const { profile, numbers, counts } = useMember();
 const { id } = profile;
 
@@ -44,10 +45,16 @@ const more = computed(() => [
   { name: 'Support tickets', count: 0, icon: 'flag' as const, path: 'admin/tickets' },
   ...(profile.own ? [{ name: 'History', count: 0, icon: 'clock' as const, path: 'admin/history' }] : []),
 ]);
+
+const row = useTemplateRef('row');
+const center = () => row.value && centerCurrent(row.value);
+onMounted(center);
+// The numbers make the tabs wider.
+watch([() => props.tab, tabs], center, { flush: 'post' });
 </script>
 
 <template>
-  <nav class="tabs" :aria-label="profile.own ? 'Your profile' : 'This member'">
+  <nav ref="row" class="tabs" :aria-label="profile.own ? 'Your profile' : 'This member'">
     <a v-for="t in tabs" :key="t.tab" :href="t.href" :aria-current="t.tab === tab ? 'page' : undefined">{{ t.name }}<small v-if="t.count">{{ short(t.count) }}</small></a>
     <MenuButton label="More" align="left" fixed>
       <a v-for="one in more" :key="one.path" :href="gb(`/members/${one.path}/${id}`)"><Icon :name="one.icon" />{{ one.name }}<span v-if="one.count" class="amount">{{ short(one.count) }}</span></a>

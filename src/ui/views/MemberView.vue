@@ -9,6 +9,9 @@ import { account, refreshAccount } from '../account';
 import { MEMBER } from '../member/context';
 import MemberFeatured from '../member/MemberFeatured.vue';
 import MemberHead from '../member/MemberHead.vue';
+import MemberLists from '../member/MemberLists.vue';
+import MemberMedals from '../member/MemberMedals.vue';
+import MemberNetwork from '../member/MemberNetwork.vue';
 import MemberNumbers from '../member/MemberNumbers.vue';
 import MemberOverview from '../member/MemberOverview.vue';
 import MemberSubmissions from '../member/MemberSubmissions.vue';
@@ -114,6 +117,9 @@ watch(
     <MemberSubmissions v-if="tab === 'submissions'" :part="part" />
     <MemberFeatured v-else-if="tab === 'featured'" />
     <MemberTalks v-else-if="tab === 'discussions'" />
+    <MemberNetwork v-else-if="tab === 'network'" :part="part" />
+    <MemberMedals v-else-if="tab === 'medals'" :part="part" />
+    <MemberLists v-else-if="tab === 'lists'" :part="part" />
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>

@@ -17,6 +17,8 @@ export interface List<T> {
   error: Ref<unknown>;
   more(): void;
   retry(): void;
+  /** Takes out an item that is no longer in the list. */
+  drop(key: string | number): void;
 }
 
 /** A list that grows page by page and starts over when its key changes. The one list a page is about comes back as long as it was, others do not. */
@@ -30,13 +32,19 @@ export function useList<T extends { key: string | number }>(key: () => string, s
   let load: ListSource<T>;
   const shown = shallowRef(0);
   let turn = 0;
+  let perPage = 0;
+  const dropped = new Set<string | number>();
+  /** How many items moved to a page that was already read, because others left. */
+  let moved = 0;
 
   async function add(count: number) {
     const mine = turn;
     state.value = 'loading';
+    const making = moved;
+    const back = making ? Math.min(shown.value, Math.ceil(making / Math.max(1, perPage))) : 0;
     let pages: Page<T>[];
     try {
-      pages = await Promise.all(Array.from({ length: count }, (_, i) => load(shown.value + i + 1)));
+      pages = await Promise.all(Array.from({ length: back + count }, (_, i) => load(shown.value - back + i + 1)));
     } catch (reason) {
       if (mine !== turn) return;
       if (shown.value === 0) items.value = [];
@@ -48,18 +56,31 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     if (mine !== turn) return;
     // Things move up a page while someone reads, so the next page can repeat a few.
     const before = shown.value === 0 ? [] : items.value;
+    if (shown.value === 0) perPage = pages[0]!.items.length;
     shown.value += count;
-    items.value = [...before, ...unique(pages.flatMap((page) => page.items), before)];
+    moved -= making;
+    items.value = [...before, ...unique(pages.flatMap((page) => page.items), before).filter((item) => !dropped.has(item.key))];
     total.value = pages[0]!.total;
     if (pages[0]!.sections) sections.value = pages[0]!.sections;
     stale.value = false;
     if (comesBack) rememberPages(shown.value);
-    state.value = pages.some((page) => page.done) ? 'done' : 'ready';
+    state.value = !moved && pages.some((page) => page.done) ? 'done' : 'ready';
+  }
+
+  function drop(key: string | number) {
+    const left = items.value.filter((item) => item.key !== key);
+    if (left.length === items.value.length) return;
+    dropped.add(key);
+    moved++;
+    items.value = left;
+    total.value = Math.max(0, total.value - 1);
   }
 
   function start(count: number) {
     turn++;
     shown.value = 0;
+    moved = 0;
+    dropped.clear();
     load = source();
     stale.value = items.value.length > 0;
     add(count);
@@ -79,5 +100,6 @@ export function useList<T extends { key: string | number }>(key: () => string, s
     error,
     more: () => void (state.value === 'ready' && add(1)),
     retry: () => void (state.value === 'failed' && add(1)),
+    drop,
   };
 }

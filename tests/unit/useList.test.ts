@@ -87,3 +87,23 @@ test('coming back loads as many pages as before', async () => {
   await flushPromises();
   expect(keys()).toEqual([2, 3, 4, 5]);
 });
+
+test('an item can leave the list, and nothing is skipped because the rest moved up', async () => {
+  const { list, calls, keys } = setup(3);
+  calls[0]!.answer();
+  await flushPromises();
+  list.drop(2);
+  expect(keys()).toEqual([3]);
+  expect(list.total.value).toBe(5);
+  list.drop(2);
+  expect(list.total.value).toBe(5);
+  list.more();
+  // The first page is asked for again, because something of the second is on it now.
+  expect(calls.slice(1).map((c) => c.page)).toEqual([1, 2]);
+  calls.slice(1).forEach((c) => c.answer());
+  await flushPromises();
+  // A late answer that still has it does not bring it back.
+  expect(keys()).toEqual([3, 4, 5]);
+  list.more();
+  expect(calls.slice(3).map((c) => c.page)).toEqual([3]);
+});

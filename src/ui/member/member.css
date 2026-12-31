@@ -323,6 +323,153 @@
     margin-bottom: 14px;
   }
 
+  .part-links,
+  .inner {
+    margin-bottom: 14px;
+  }
+
+  :is(.crowd, .guild-rows, .medal-list, .row-list ul) {
+    list-style: none;
+  }
+
+  .crowd {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 4px 24px;
+
+    li {
+      min-width: 0;
+    }
+
+    li > a {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      margin: 0 -8px;
+      padding: 8px;
+      border-radius: var(--radius);
+    }
+
+    li > a:hover {
+      background: var(--hover);
+
+      .over {
+        opacity: 1;
+      }
+    }
+
+    .face-box {
+      position: relative;
+    }
+
+    .portrait {
+      width: 44px;
+      height: 44px;
+    }
+
+    .name-picture {
+      max-width: 100%;
+      max-height: 24px;
+    }
+
+    .row-act {
+      margin: 0 0 10px 56px;
+    }
+  }
+
+  .guild-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 20px 24px;
+
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 70px;
+      margin-bottom: 6px;
+      border-radius: 4px;
+    }
+
+    a:hover b {
+      color: var(--accent);
+    }
+  }
+
+  .row-list small,
+  .medal-list small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .row-list li {
+    min-width: 0;
+  }
+
+  .row-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+
+    .btn {
+      height: 32px;
+      padding: 0 10px;
+      font-size: 14px;
+    }
+
+    .bad {
+      flex-basis: 100%;
+      font-size: 14px;
+    }
+  }
+
+  .banner-link .row-act {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .part > h3 {
+    margin: 22px 0 12px;
+    font-size: 16px;
+  }
+
+  .medal-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px 24px;
+
+    li {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+    }
+
+    img {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+    }
+
+    b {
+      display: block;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .meter {
+      display: block;
+      margin-top: 6px;
+    }
+  }
+
+  .medal-list.missing img {
+    opacity: 0.55;
+    filter: grayscale(1);
+  }
+
   .fact-list {
     display: grid;
     grid-template-columns: minmax(84px, auto) minmax(0, 1fr);

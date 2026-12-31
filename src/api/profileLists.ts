@@ -52,6 +52,11 @@ const people = (path: string, own: boolean): ListSource<PersonRow> => (page) =>
 
 export const buddies = (id: number) => people(`Member/${id}/Buddies`, false);
 export const requests = (id: number, way: 'in' | 'out') => people(`Member/${id}/${way === 'in' ? 'Incoming' : 'Outgoing'}BuddyRequests`, false);
+/** GameBanana tells this about everyone, but it is only for the member. */
+export async function loadRequestCounts(id: number): Promise<{ in: number; out: number }> {
+  const answer = await apiGet<any>(`Member/${id}/BuddiesSummary`);
+  return { in: count(answer?._nIncomingRequestsCount), out: count(answer?._nOutgoingRequestsCount) };
+}
 export const subscribers = (id: number) => people(`Member/${id}/Subscribers`, true);
 
 export interface EntryRow {

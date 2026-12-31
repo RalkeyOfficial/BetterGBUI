@@ -223,7 +223,7 @@
   scrollbar-width: none;
 }
 
-.choices button {
+.choices :is(button, a) {
   display: flex;
   flex: none;
   align-items: center;
@@ -234,14 +234,20 @@
   white-space: nowrap;
 }
 
-.choices button:hover {
+.choices :is(button, a):hover {
   color: var(--text);
 }
 
-.choices [aria-pressed='true'] {
+.choices :is([aria-pressed='true'], [aria-current]) {
   background: var(--raised);
   color: var(--text);
   font-weight: 600;
+}
+
+.choices small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .field {

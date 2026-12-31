@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { loadMayComment, loadMemberPage, loadNumbers, toProfile } from '../../src/api/profile';
-import { buddies, guilds, latest, loadMedals, loadProgress, memberList, requests, sublog, subscribers, subscriptions } from '../../src/api/profileLists';
+import { buddies, guilds, latest, loadMedals, loadProgress, loadRequestCounts, memberList, requests, sublog, subscribers, subscriptions } from '../../src/api/profileLists';
 import { record } from '../fixtures/lists';
 import { bareMember, fullMember } from '../fixtures/members';
 import { maker } from '../fixtures/posts';
@@ -198,4 +198,9 @@ test('medals and how far someone is with the others', async () => {
     { key: 'b_2.png', name: 'Third', grade: 'rare', picture: 'https://images.gamebanana.com/img/ico/medals/b_2.png', part: 0.5 },
     { key: 'b_1.png', name: 'Second', grade: 'normal', picture: 'https://images.gamebanana.com/img/ico/medals/b_1.png', part: 0.25 },
   ]);
+});
+
+test('how many buddy requests are open', async () => {
+  stubFetch({ 'Member/2/BuddiesSummary': json({ _nTotalBuddyCount: 12, _nIncomingRequestsCount: 2, _nOutgoingRequestsCount: 1 }) });
+  expect(await loadRequestCounts(2)).toEqual({ in: 2, out: 1 });
 });
