@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 import { file, FULL, fullMod, ME, updatesOf } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { expect, fixture, quiet, test } from './extension';
+import { expect, fixture, quiet, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
-const box = (page: Page) => view(page).getByRole('dialog', { name: 'Add update' });
+const box = (page: Page) => view(page).getByRole('dialog', { name: /^(Add update|Change this update)$/ });
 const part = (page: Page, name: string) => box(page).getByRole('region', { name });
 const version = (page: Page) => box(page).getByRole('textbox', { name: 'Version' });
 const lines = (page: Page) => part(page, 'What changed').getByRole('listitem');
@@ -71,7 +71,7 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   await lines(page).nth(1).getByRole('combobox', { name: 'Kind of change' }).selectOption('Feature');
   await button(page, 'Something else').click();
 
-  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_21.zip', 'file_1.zip', /^file_9\.zip\s*archived$/]);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_21.zip', 'file_1.zip', /^file_9\.zip archived$/]);
   await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'file_1.zip')).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'file_1.zip').click();
@@ -484,6 +484,289 @@ test('a browser that keeps nothing says so once something was typed', async ({ p
   await expect(note).toBeVisible();
   await version(page).fill('');
   await expect(note).toHaveCount(0);
+});
+
+/** An older update, with what our editor does not know, a file that is gone and things GameBanana only keeps. */
+const OLDER = {
+  _idRow: 5, _sName: 'Big &amp; small', _sVersion: '2.0', _tsDateAdded: today - 90_000, _tsDateModified: today - 80_000,
+  _sText: '<p>Hi &nbsp;<b>all</b></p>\n<iframe src="https://example.com/x"></iframe>',
+  _aChangeLog: [{ text: ' Fixed &amp; done ', cat: '-' }, { text: 'More', cat: 'Bugfix' }],
+  _aFileRowIds: [31, 1], _aFiles: [{ _idRow: 31, _sFile: 'gone.zip' }, { _idRow: 1, _sFile: 'file_1.zip' }],
+  _bIsSignificant: false, _aAccess: { Update_Edit: true, Update_Trash: true }, _nUnknown: 3,
+};
+const PATCH = 'Update/5';
+const MINE = { _aAccess: { Update_Edit: true, Update_Trash: true } };
+const only = (...records: object[]) => ({ body: { _aMetadata: { _nRecordCount: records.length, _bIsComplete: true }, _aRecords: records } });
+const item = (page: Page, text: string) => view(page).getByRole('main').getByRole('listitem').filter({ hasText: text }).filter({ has: page.locator('time') });
+const change = (page: Page, text: string) => item(page, text).getByRole('button', { name: 'Change this update' });
+const save = (page: Page) => button(page, 'Save');
+
+async function openOlder(page: Page): Promise<void> {
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await change(page, 'Big & small').click();
+  await expect(version(page)).toBeFocused();
+}
+
+test('an older update goes back whole when only its version is changed', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await openOlder(page);
+  await expect(box(page)).toHaveAccessibleName('Change this update');
+  await expect(box(page)).not.toContainText('Recommended');
+  await expect(part(page, 'Version').getByRole('button')).toHaveCount(0);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_1.zip', /^file_9\.zip archived$/, /gone\.zip no longer on the post$/]);
+  await expect(part(page, 'Files').getByRole('button', { pressed: true })).toHaveText(['file_1.zip', /gone\.zip/]);
+  await expect(save(page)).toBeDisabled();
+  await version(page).fill('2.1');
+  await expect(save(page)).toBeEnabled();
+  await version(page).fill('');
+  await expect(save(page)).toBeEnabled();
+  await version(page).fill('2.0');
+  await expect(save(page)).toBeDisabled();
+  await version(page).fill('2.1');
+  await version(page).press('Enter');
+
+  await quiet(server);
+  expect(sent(server)).toEqual([]);
+  const before = server.count(LIST);
+  server.set(LIST, { ...only({ ...OLDER, _sVersion: '2.1', _sText: '<p>How it is there</p>' }), delayMs: 1_500 });
+  await save(page).dblclick();
+  await expect(view(page).getByText('The update is changed.')).toBeVisible();
+  await expect(box(page)).toHaveCount(0);
+  await expect(item(page, 'Big & small')).toContainText('2.1');
+  await expect(item(page, 'Big & small')).toContainText('Hi');
+  await expect(item(page, 'Big & small')).toContainText('How it is there');
+  expect(server.count(LIST)).toBe(before + 1);
+  expect(sent(server)).toEqual([{ call: `PATCH ${PATCH}`, body: { ...OLDER, _sVersion: '2.1' } }]);
+  expect(await kept(page)).toEqual([]);
+  await expect(view(page).getByRole('navigation', { name: 'This mod' }).getByRole('link', { name: 'Updates' })).toContainText('7');
+});
+
+test('a text our editor does not know opens as source and goes back letter for letter', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  const source = box(page).getByRole('textbox', { name: 'Source' });
+  await openOlder(page);
+  await fold(page, 'Blurb').click();
+  await expect(source).toHaveValue(OLDER._sText);
+  await expect(box(page)).toContainText('Our editor does not know everything in this text: <iframe>.');
+  await expect(save(page)).toBeDisabled();
+  const text = `${OLDER._sText}<P>More &nbsp;<custom-tag>x</custom-tag>`;
+  await source.fill(text);
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sText: text }]);
+});
+
+test('the editor says what it takes out of a text before it does', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await openOlder(page);
+  await fold(page, 'Blurb').click();
+  await button(page, 'Use the editor').click();
+  await expect(save(page)).toBeDisabled();
+  await button(page, 'This takes out <iframe>. Go on?').click();
+  await expect(box(page).getByRole('textbox', { name: 'Blurb' })).toHaveText('Hi all');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  const { body } = sent(server)[0]!;
+  expect(body._sText).not.toContain('iframe');
+  expect({ ...body, _sText: OLDER._sText }).toEqual(OLDER);
+});
+
+test('what was typed and taken away again is no change', async ({ page, server }) => {
+  server.set(LIST, only({ ...OLDER, _sText: '<p>Hi <b>all</b></p>' }));
+  await openOlder(page);
+  const file = (name: RegExp) => part(page, 'Files').getByRole('button', { name });
+  // It can also be put back, and then it stands where it was.
+  await file(/^gone/).click();
+  await expect(file(/^gone/)).toHaveAttribute('aria-pressed', 'false');
+  await expect(save(page)).toBeEnabled();
+  await file(/^gone/).click();
+  await expect(save(page)).toBeDisabled();
+  await button(page, 'Addition').click();
+  await expect(save(page)).toBeDisabled();
+  await page.keyboard.type('x');
+  await expect(save(page)).toBeEnabled();
+  await page.keyboard.press('Backspace');
+  await expect(save(page)).toBeDisabled();
+  await button(page, 'Paste a list').click();
+  await page.keyboard.insertText('One');
+  await expect(save(page)).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await expect(save(page)).toBeDisabled();
+  await fold(page, 'Blurb').click();
+  await box(page).getByRole('textbox', { name: 'Blurb' }).press('End');
+  await page.keyboard.type('!');
+  await expect(save(page)).toBeEnabled();
+  await page.keyboard.press('Backspace');
+  await expect(save(page)).toBeDisabled();
+  expect(await kept(page)).toEqual([]);
+
+  await file(/^gone/).click();
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sText: '<p>Hi <b>all</b></p>', _aFileRowIds: [1] }]);
+});
+
+test('an update without a version or changes is saved without a question', async ({ page, server }) => {
+  const bare = { _idRow: 5, _tsDateAdded: today, ...MINE };
+  server.set(LIST, only(bare));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await view(page).getByRole('button', { name: 'Change this update' }).click();
+  await fold(page, 'Title').click();
+  await box(page).getByRole('textbox', { name: 'Title' }).fill('Named');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...bare, _sName: 'Named', _aChangeLog: [], _aFileRowIds: [], _bIsSignificant: false }]);
+});
+
+test('a file that is gone stays in sight on a mod without files, also without a name', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Files`, { body: [] });
+  server.set(LIST, only({ ...OLDER, _aFiles: [OLDER._aFiles[0]] }));
+  await openOlder(page);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText([/gone\.zip no longer on the post$/, /File 1 no longer on the post$/]);
+});
+
+test('only what someone may do with an update is offered', async ({ page, server }) => {
+  const rights = (n: number) => ({ _idRow: n, _sName: `Update ${n}`, _tsDateAdded: today, _aAccess: { Update_Edit: n === 1, Update_Trash: n === 2 } });
+  server.set(LIST, only(rights(1), rights(2), rights(3)));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  const trash = (name: string) => item(page, name).getByRole('link', { name: 'Delete this update' });
+  await expect(change(page, 'Update 1')).toBeVisible();
+  await expect(trash('Update 1')).toHaveCount(0);
+  await expect(trash('Update 2')).toHaveAttribute('href', `${SITE}/updates/admin/trash/2`);
+  await expect(change(page, 'Update 2')).toHaveCount(0);
+  await expect(item(page, 'Update 3')).toBeVisible();
+  await expect(item(page, 'Update 3').getByRole('link')).toHaveCount(0);
+  await expect(item(page, 'Update 3').getByRole('button')).toHaveCount(0);
+  await trash('Update 2').click();
+  await expect(page.getByRole('heading', { name: 'Original /updates/admin/trash/2' })).toBeVisible();
+});
+
+test('the overview only shows an update', async ({ page, server }) => {
+  server.set(LIST, updatesOf(7, MINE));
+  await page.goto(`/mods/${FULL}`, { waitUntil: 'commit' });
+  await expect(view(page).getByText('Fixed 1')).toBeVisible();
+  await quiet(server);
+  await expect(view(page).getByRole('button', { name: 'Change this update' })).toHaveCount(0);
+  await expect(view(page).getByRole('link', { name: 'Delete this update' })).toHaveCount(0);
+});
+
+test('an update further down changes in its place', async ({ page, server }) => {
+  server.set(LIST, updatesOf(7, MINE));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  const all = view(page).getByRole('button', { name: 'Change this update' });
+  await expect(all).toHaveCount(7);
+  await change(page, 'Update 6').click();
+  await version(page).fill('6.6.6');
+  await quiet(server);
+  const before = server.count(LIST);
+  const changed = (query: URLSearchParams) => {
+    const reply = updatesOf(7, MINE)(query);
+    reply.body._aRecords = reply.body._aRecords.map((one: any) => (one._idRow === 6 ? { ...one, _sVersion: '6.6.6' } : one));
+    return reply;
+  };
+  server.set(LIST, changed);
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  await expect(item(page, 'Update 6')).toContainText('6.6.6');
+  await quiet(server);
+  expect(server.count(LIST)).toBe(before + 2);
+  await expect(all).toHaveCount(7);
+  await expect(item(page, 'Update 6')).toContainText('6.6.6');
+});
+
+test('an unfinished change belongs to one update', async ({ page, server }) => {
+  server.set(LIST, updatesOf(2, MINE));
+  const first = await page.context().newPage();
+  await first.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await change(first, 'Update 1').click();
+  await version(first).fill('9.9');
+  await first.close();
+
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await change(page, 'Update 2').click();
+  await expect(version(page)).toHaveValue('1.2');
+  await expect(box(page)).not.toContainText('You were writing this');
+  await button(page, 'Close').click();
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await expect(version(page)).toHaveValue('');
+  await expect(box(page)).not.toContainText('You were writing this');
+  await button(page, 'Close').click();
+
+  await change(page, 'Update 1').click();
+  await expect(box(page)).toContainText('You were writing this 1 minute ago.');
+  await expect(version(page)).toHaveValue('9.9');
+  await expect(save(page)).toBeEnabled();
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(version(page)).toHaveValue('1.1');
+  await expect(save(page)).toBeDisabled();
+  await expect.poll(() => kept(page)).toEqual([]);
+  expect(sent(server)).toEqual([]);
+});
+
+test('an unfinished change says when the update was changed since', async ({ page, server }) => {
+  const SINCE = 'It was changed on GameBanana since then, and saving this replaces that.';
+  const again = async () => {
+    await page.reload({ waitUntil: 'commit' });
+    await change(page, 'Big & small').click();
+    await expect(version(page)).toHaveValue('2.1');
+  };
+  server.set(LIST, only(OLDER));
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await again();
+  await expect(box(page)).toContainText('You were writing this 1 minute ago.');
+  await expect(box(page)).not.toContainText(SINCE);
+
+  server.set(LIST, only({ ...OLDER, _sVersion: '2.0.5', _nUnknown: 4, _tsDateModified: today + 600 }));
+  await again();
+  await expect(box(page)).toContainText(`You were writing this 1 minute ago. ${SINCE}`);
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(version(page)).toHaveValue('2.0.5');
+  await version(page).fill('2.2');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.2', _nUnknown: 4, _tsDateModified: today + 600 }]);
+});
+
+test('a change without an answer can be saved again', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await quiet(server);
+  const before = server.count(LIST);
+  server.set(LIST, only({ ...OLDER, _sName: 'Renamed' }));
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toHaveText('GameBanana gave no answer, so it may have worked. Check that before you try again.');
+  await expect.poll(() => server.count(LIST)).toBe(before + 1);
+  await button(page, 'Close').click();
+  await change(page, 'Renamed').click();
+  await expect(box(page).getByRole('status')).toHaveText('This was on its way 1 minute ago, without an answer.');
+  await expect(version(page)).toHaveValue('2.1');
+  server.set(PATCH, {});
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.1' }, { ...OLDER, _sVersion: '2.1' }]);
+  expect(await kept(page)).toEqual([]);
+});
+
+test('starting over shows how an update is by then', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await button(page, 'Close').click();
+  await change(page, 'Big & small').click();
+  server.set(LIST, only({ ...OLDER, _sVersion: '3.0' }));
+  await save(page).click();
+  await expect(item(page, 'Big & small')).toContainText('3.0');
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(version(page)).toHaveValue('3.0');
+  await expect(save(page)).toBeDisabled();
 });
 
 for (const width of [360, 1440]) {

@@ -1678,6 +1678,22 @@
     }
   }
 
+  .upd-when {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .file-info {
+      margin: -6px 0;
+    }
+
+    .icon,
+    .icon svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
   .changes {
     display: grid;
     gap: 6px;

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { addTodo, addUpdate, editTodo, editUpdate, emptyUpdate, formOf, loadFileChoices, removeTodo, type TodoForm, toggleTodo } from '../../src/api/logs';
+import { addTodo, addUpdate, editTodo, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, removeTodo, type TodoForm, toggleTodo } from '../../src/api/logs';
 import { toTodo, toUpdate } from '../../src/api/postLists';
 import { json, stubFetch } from './fetch';
 
@@ -49,6 +49,13 @@ test('the form of an update holds it as it was written', () => {
   form.files.push(1);
   expect(RECORD._aFileRowIds).toEqual([1941225]);
   expect(formOf(toUpdate({ _idRow: 4 })!)).toEqual({ ...emptyUpdate(), significant: false });
+});
+
+test('the files of an update have a name, also when GameBanana does not say it', () => {
+  const update = (more: object) => toUpdate({ ...RECORD, _aFileRowIds: [1, 2], ...more })!;
+  expect(filesOf(update({ _aFiles: [{ _idRow: 2, _sFile: 'b.zip' }, { _idRow: 1, _sFile: 'a &amp; b.zip' }] }))).toEqual([{ id: 1, name: 'a & b.zip' }, { id: 2, name: 'b.zip' }]);
+  expect(filesOf(update({ _aFiles: null }))).toEqual([{ id: 1, name: 'File 1' }, { id: 2, name: 'File 2' }]);
+  expect(filesOf(update({ _aFileRowIds: undefined }))).toEqual([]);
 });
 
 test('a changed update goes back whole, with only what was changed', async () => {

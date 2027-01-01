@@ -34,6 +34,13 @@ export function formOf(update: Update): UpdateForm {
   };
 }
 
+/** The files of an update, also those that are no longer on the post. */
+export function filesOf(update: Update): { id: number; name: string }[] {
+  const { _aFiles } = update.raw as any;
+  const known: any[] = Array.isArray(_aFiles) ? _aFiles : [];
+  return formOf(update).files.map((id) => ({ id, name: text(known.find((f) => f?._idRow === id)?._sFile) || `File ${id}` }));
+}
+
 /** What is empty is only sent when it was there before. GameBanana shows an update with an empty title without a name. */
 function bodyOf(form: UpdateForm, raw: object = {}): object {
   const words = { _sName: form.title, _sVersion: form.version, _sText: form.text };

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { addUpdate, emptyUpdate, formOf, loadFileChoices, type UpdateForm, WITH_FILES } from '../../api/logs';
+import { addUpdate, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, type UpdateForm, WITH_FILES } from '../../api/logs';
 import { type Update, updateList } from '../../api/postLists';
 import { type Draft, keepDraft, readDraftOf } from '../../drafts';
 import { plainText } from '../../nav/html';
@@ -25,7 +25,12 @@ import PartBox from './PartBox.vue';
 import './posting.css';
 import { nextVersions, readLines } from './suggest';
 
-const props = defineProps<{ update?: Update }>();
+const props = defineProps<{
+  /** The one to change. Without it, a new one is added. */
+  update?: Update;
+  /** Puts the changed one in the list. */
+  replace?: (update: Update) => void;
+}>();
 const emit = defineEmits<{ close: [] }>();
 const { post, change } = usePost();
 const me = account.value!.id!;
@@ -40,14 +45,16 @@ interface Filled extends Omit<UpdateForm, 'files'> {
   /** A list of changes that was not added yet. */
   pasted: string;
 }
-const start = (): Filled => ({ ...emptyUpdate(), files: null, ...(props.update && formOf(props.update)), auto: null, pasted: '' });
-const before = start();
+/** The update as it was when this opened or started over. */
+const old = shallowRef(props.update);
+const start = (): Filled => ({ ...emptyUpdate(), files: null, ...(old.value && formOf(old.value)), auto: null, pasted: '' });
+const before = computed(start);
 const form = ref(start());
 
-const { data: updates, failed: unlisted } = useFirstPage(() => listKey, () => updateList(post.model, post.id));
+const { data: updates, failed: unlisted } = useFirstPage(() => listKey, () => updateList(post.model, post.id), () => !old.value);
 const latest = computed(() => updates.value?.items[0]);
 const versions = computed(() => {
-  if (!updates.value && !unlisted.value) return [];
+  if (old.value || (!updates.value && !unlisted.value)) return [];
   const last = latest.value?.version ?? '';
   const next = nextVersions(last || post.version).filter((v) => v.version !== post.version);
   return post.version && post.version !== last ? [{ version: post.version, about: 'on your post now' }, ...next] : next;
@@ -61,13 +68,21 @@ const added = computed(() => (latest.value ? (choices.value ?? []).filter((file)
 const auto = computed(() => form.value.auto ?? added.value);
 const files = computed(() => {
   const chosen = form.value.files ?? auto.value;
-  // A file can be gone since it was chosen.
-  return props.update || !choices.value ? chosen : chosen.filter((id) => choices.value!.some((file) => file.id === id));
+  // A file can be gone since it was chosen. Those that were in the update stay in it.
+  return choices.value ? chosen.filter((id) => before.value.files?.includes(id) || choices.value!.some((file) => file.id === id)) : chosen;
+});
+const shownFiles = computed(() => {
+  const here = (choices.value ?? []).map((file) => ({ id: file.id, name: file.name, note: file.archived ? 'archived' : '' }));
+  const gone = old.value ? filesOf(old.value).filter((file) => !here.some(({ id }) => id === file.id)) : [];
+  return [...here, ...gone.map((file) => ({ ...file, note: 'no longer on the post' }))];
 });
 /** Until this is known, posting could leave out files that belong to it. */
-const looking = computed(() => withFiles && ((!choices.value && !fileless.value) || (!updates.value && !unlisted.value)));
+const looking = computed(() => !old.value && withFiles && ((!choices.value && !fileless.value) || (!updates.value && !unlisted.value)));
 function toggle(id: number): void {
-  form.value.files = files.value.includes(id) ? files.value.filter((one) => one !== id) : [...files.value, id];
+  const chosen = files.value.includes(id) ? files.value.filter((one) => one !== id) : [...files.value, id];
+  const were = before.value.files ?? [];
+  // What was in the update keeps its place, so putting a file back is no change.
+  form.value.files = [...were.filter((one) => chosen.includes(one)), ...chosen.filter((one) => !were.includes(one))];
 }
 
 const versionPart = useTemplateRef('versionPart');
@@ -77,6 +92,10 @@ const title = computed(() => form.value.title.trim());
 const told = computed(() => form.value.changes.some((line) => line.text.trim()));
 const otherFiles = computed(() => form.value.files !== null && (files.value.length !== auto.value.length || files.value.some((id) => !auto.value.includes(id))));
 const empty = computed(() => !version.value && !told.value && !title.value && !form.value.text && !otherFiles.value && !readLines(form.value.pasted).length);
+/** What would be sent, to compare. Lines without words are not. */
+const contentOf = ({ auto: _, pasted, ...rest }: Filled) => JSON.stringify({ ...rest, changes: [...rest.changes, ...readLines(pasted)].filter((line) => line.text.trim()) });
+/** Whether there is nothing to send. */
+const idle = computed(() => (old.value ? contentOf({ ...form.value, files: files.value }) === contentOf(before.value) : empty.value));
 /** What is recommended and not filled in. */
 const open = computed(() => [
   ...(version.value ? [] : [{ part: versionPart, name: 'Version', why: 'Without it, people cannot see that there is something newer.' }]),
@@ -91,7 +110,7 @@ let sentAt = 0;
 const unkept = ref(false);
 
 async function keep(): Promise<void> {
-  const changed = props.update ? JSON.stringify(form.value) !== JSON.stringify(before) : !empty.value;
+  const changed = !idle.value;
   // The browser cannot keep what Vue watches, so it gets a copy.
   const draft = changed || sentAt ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(form.value)) } : null;
   unkept.value = !(await keepDraft(me, place, draft)) && changed;
@@ -105,6 +124,13 @@ onMounted(async () => {
   await nextTick();
   versionPart.value?.focus();
 });
+const note = computed(() => {
+  if (!found.value) return '';
+  const { at, sent } = found.value;
+  const said = sent ? `This was on its way ${longAgo(at)}, without an answer.` : `You were writing this ${longAgo(at)}.`;
+  if (!old.value) return sent ? `${said} Look at the updates of this post before you post it again.` : said;
+  return old.value.modified > at && !idle.value ? `${said} It was changed on GameBanana since then, and saving this replaces that.` : said;
+});
 /** Another number draws all parts anew. */
 const round = ref(0);
 async function startOver(): Promise<void> {
@@ -112,6 +138,7 @@ async function startOver(): Promise<void> {
   failed.value = '';
   asking.value = false;
   found.value = null;
+  old.value = props.update;
   form.value = start();
   round.value++;
   await nextTick();
@@ -130,14 +157,17 @@ const { busy, failed, run } = useAct(async () => {
   // If the list is asked again, it no longer changes which files belong to this.
   form.value.auto = auto.value;
   await keep();
+  let changed: Update | null = null;
   try {
-    await addUpdate(post.model, post.id, {
-      ...form.value,
-      version: version.value,
-      title: title.value,
-      changes: form.value.changes.map(({ kind, text }) => ({ kind, text: text.trim() })),
-      files: files.value,
-    });
+    if (old.value) changed = await editUpdate(old.value, { ...form.value, files: files.value });
+    else
+      await addUpdate(post.model, post.id, {
+        ...form.value,
+        version: version.value,
+        title: title.value,
+        changes: form.value.changes.map(({ kind, text }) => ({ kind, text: text.trim() })),
+        files: files.value,
+      });
   } catch (error) {
     if (refused(error)) {
       // It says nothing about an earlier try without an answer.
@@ -149,7 +179,8 @@ const { busy, failed, run } = useAct(async () => {
   }
   sentAt = 0;
   await keepDraft(me, place, null);
-  change({ updates: post.updates + 1 });
+  if (changed) props.replace?.(changed);
+  else change({ updates: post.updates + 1 });
 }, () => [keys.post(post.model, post.id)]);
 
 async function send(): Promise<void> {
@@ -160,12 +191,12 @@ async function send(): Promise<void> {
   // Without a clear answer, the list tells whether it is there.
   if (worked || sentAt) askAgain([listKey]);
   if (!worked) return;
-  say('Your update is posted.');
+  say(old.value ? 'The update is changed.' : 'Your update is posted.');
   emit('close');
 }
 async function ask(): Promise<void> {
   lines.value!.finish();
-  if (!open.value.length) return send();
+  if (old.value || !open.value.length) return send();
   asking.value = true;
   await nextTick();
   fill.value!.focus();
@@ -177,26 +208,26 @@ function goTo({ part }: (typeof open.value)[number]): void {
 </script>
 
 <template>
-  <ModalBox title="Add update" wide :locked="busy" @close="$emit('close')">
+  <ModalBox :title="update ? 'Change this update' : 'Add update'" wide :locked="busy" @close="$emit('close')">
     <div v-if="ready" :key="round" :inert="busy">
       <div v-if="found" class="upd-note">
-        <p role="status">{{ found.sent ? `This was on its way ${longAgo(found.at)}, without an answer. Look at the updates of this post before you post it again.` : `You were writing this ${longAgo(found.at)}.` }}</p>
+        <p role="status">{{ note }}</p>
         <ConfirmButton class="btn" sure="Throw this away?" @yes="startOver">Start over</ConfirmButton>
       </div>
-      <PartBox ref="versionPart" title="Version" about="Only on this update. The version of the post itself is under Edit." :mark="version ? 'done' : 'wanted'">
+      <PartBox ref="versionPart" title="Version" about="Only on this update. The version of the post itself is under Edit." :mark="update ? undefined : version ? 'done' : 'wanted'">
         <div class="upd-chips">
           <input v-model="form.version" type="text" aria-label="Version" maxlength="15" :placeholder="example" />
           <button v-for="one in versions" :key="one.version" type="button" :aria-pressed="one.version === version" @click="form.version = one.version">{{ one.version }}, {{ one.about }}</button>
         </div>
       </PartBox>
-      <PartBox ref="changesPart" title="What changed" about="One line for each change, so people can see whether they want it." :mark="told ? 'done' : 'wanted'">
+      <PartBox ref="changesPart" title="What changed" :about="update ? 'One line for each change.' : 'One line for each change, so people can see whether they want it.'" :mark="update ? undefined : told ? 'done' : 'wanted'">
         <ChangeLines ref="lines" v-model="form.changes" v-model:pasted="form.pasted" />
       </PartBox>
-      <PartBox v-if="withFiles && (!choices || choices.length)" title="Files" about="The files that belong to this update.">
+      <PartBox v-if="withFiles && (!choices || shownFiles.length)" title="Files" about="The files that belong to this update.">
         <PartFailed v-if="fileless" what="The files of this post" @retry="retry" />
         <p v-else-if="!choices" class="muted" role="status">Looking for the files…</p>
         <div v-else class="upd-chips">
-          <button v-for="file in choices" :key="file.id" type="button" :aria-pressed="files.includes(file.id)" @click="toggle(file.id)"><Icon v-if="files.includes(file.id)" name="check" /><span>{{ file.name }}<small v-if="file.archived">archived</small></span></button>
+          <button v-for="file in shownFiles" :key="file.id" type="button" :aria-pressed="files.includes(file.id)" @click="toggle(file.id)"><Icon v-if="files.includes(file.id)" name="check" /><span>{{ file.name }} <small v-if="file.note">{{ file.note }}</small></span></button>
         </div>
       </PartBox>
       <PartBox title="Is this a significant update?" about="Only say yes when there is something to see."><BumpChoice v-model="form.significant" /></PartBox>
@@ -214,13 +245,13 @@ function goTo({ part }: (typeof open.value)[number]): void {
         <ul>
           <li v-for="one in open" :key="one.name"><button type="button" class="link" @click="goTo(one)">{{ one.name }}</button><span class="muted">{{ one.why }}</span></li>
         </ul>
-        <div><button ref="fill" type="button" class="btn main" @click="goTo(open[0]!)">Fill it in</button><button type="button" class="btn" :disabled="looking || empty" @click="send">Post without it</button></div>
+        <div><button ref="fill" type="button" class="btn main" @click="goTo(open[0]!)">Fill it in</button><button type="button" class="btn" :disabled="looking || idle" @click="send">Post without it</button></div>
       </div>
       <div class="upd-send">
         <p v-if="failed" role="alert" class="bad">{{ failed }}</p>
         <p v-else-if="busy" class="muted" role="status">Your update is on its way…</p>
         <p v-else-if="unkept" class="muted" role="status">This browser keeps nothing for GameBanana, so this is gone when you close it.</p>
-        <button type="button" class="btn main" :disabled="busy || looking || empty" @click="ask"><Icon name="upload" />{{ version ? `Post version ${version}` : 'Post update' }}</button>
+        <button type="button" class="btn main" :disabled="busy || looking || idle" @click="ask"><template v-if="update">Save</template><template v-else><Icon name="upload" />{{ version ? `Post version ${version}` : 'Post update' }}</template></button>
       </div>
     </template>
   </ModalBox>

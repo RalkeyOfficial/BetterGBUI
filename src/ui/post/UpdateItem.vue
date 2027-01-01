@@ -11,7 +11,7 @@ defineProps<{ update: Update }>();
     <p class="update-top">
       <b>{{ update.name || (update.version ? `Version ${update.version}` : 'Update') }}</b>
       <span v-if="update.name && update.version && !update.name.includes(update.version)" class="muted">{{ update.version }}</span>
-      <TimeAgo class="muted push" :at="update.at" />
+      <span class="upd-when push"><TimeAgo class="muted" :at="update.at" /><slot /></span>
     </p>
     <ul v-if="update.changes.length" class="changes">
       <li v-for="(change, i) in update.changes" :key="i"><span :class="change.kind">{{ change.kind || 'Change' }}</span><span>{{ change.text }}</span></li>
