@@ -732,6 +732,47 @@ test('a change of someone else stays when only the version was changed', async (
   expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, ...theirs, _sVersion: '2.1' }]);
 });
 
+test('what changed after the page was loaded comes in while someone types', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await expect(change(page, 'Big & small')).toBeVisible();
+  await quiet(server);
+  const before = server.count(LIST);
+  const theirs = { _sText: '<p>By a co-author</p>' };
+  server.set(LIST, { ...only({ ...OLDER, ...theirs }), delayMs: 1_000 });
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.1');
+  await expect(fold(page, 'Blurb')).toContainText('Hi');
+  await expect(fold(page, 'Blurb')).toContainText('By a co-author');
+  await expect(version(page)).toHaveValue('2.1');
+  await expect(version(page)).toBeFocused();
+  await expect(note(page)).toHaveCount(0);
+  expect(server.count(LIST)).toBe(before + 1);
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, ...theirs, _sVersion: '2.1' }]);
+});
+
+test('an update can be changed when looking for newer changes fails', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await expect(change(page, 'Big & small')).toBeVisible();
+  await quiet(server);
+  const before = server.count(LIST);
+  server.set(LIST, { status: 500 });
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.1');
+  await expect.poll(() => server.count(LIST)).toBeGreaterThan(before);
+  await quiet(server);
+  await expect(version(page)).toHaveValue('2.1');
+  await expect(box(page).getByRole('alert')).toHaveCount(0);
+  await expect(view(page).getByText('could not be loaded')).toHaveCount(0);
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.1' }]);
+  await expect(item(page, 'Big & small')).toContainText('2.1');
+});
+
 test('parts that someone else changed too are named until it is settled', async ({ page, server }) => {
   server.set(LIST, only(OLDER));
   await openOlder(page);
