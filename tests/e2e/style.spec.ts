@@ -112,6 +112,7 @@ test('Off works at once, and is kept for this profile on its other tabs and afte
   await expect(heading(page)).toHaveCSS('color', THEIR_RED);
   await looks(page).getByRole('button', { name: 'Off' }).click();
   await expect(heading(page)).toHaveCSS('color', OURS, { timeout: 200 });
+  expect(await page.evaluate(() => sessionStorage.getItem('bgbui:style-choice'))).toBe('{"Member/2":false}');
   const asked = server.count('cache1.localhost/style-2.css');
   await open(page, '/members/submissions/sublog/2');
   await expect(looks(page).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');

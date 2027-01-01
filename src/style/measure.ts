@@ -1,5 +1,6 @@
 import { readCss } from './cssFiles';
-import { skeleton } from './skeleton';
+import type { Colors } from './colors';
+import { type Kind, skeleton } from './skeleton';
 
 const PROPS = [
   ...['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat'],
@@ -61,15 +62,15 @@ async function addStyle(page: Document, href: string, limit: Promise<void>): Pro
   return end === 'loaded' || (end === 'failed' && (await readCss(href)) !== '');
 }
 
-/** Lets the browser apply a member's style to an empty copy of GameBanana's page, and reads the result. Null when the style did not arrive. */
-export async function measureStyle(gameBananaCss: string[], style: string): Promise<Measured | null> {
+/** Lets the browser apply a style and simple colours to an empty copy of GameBanana's page, and reads the result. Null when the style did not arrive. */
+export async function measureStyle(gameBananaCss: string[], kind: Kind, style: string, colors: Colors): Promise<Measured | null> {
   const frame = document.createElement('iframe');
   // Styles are made for a desktop window, also when this one is that of a phone.
   frame.style.cssText = 'position: fixed; left: -3000px; top: 0; width: 1440px; height: 1000px; border: 0; visibility: hidden';
   frame.setAttribute('sandbox', 'allow-same-origin');
   frame.setAttribute('aria-hidden', 'true');
   frame.inert = true;
-  frame.srcdoc = skeleton(gameBananaCss);
+  frame.srcdoc = skeleton(gameBananaCss, kind);
   let timer: ReturnType<typeof setTimeout>;
   const limit = new Promise<void>((resolve) => (timer = setTimeout(resolve, LONGEST)));
   try {
@@ -77,7 +78,8 @@ export async function measureStyle(gameBananaCss: string[], style: string): Prom
     document.body.append(frame);
     await Promise.race([ready, limit]);
     const page = frame.contentDocument!;
-    if (!(await addStyle(page, style, limit))) return null;
+    for (const [name, color] of Object.entries(colors)) page.documentElement.style.setProperty(`--${name}`, color);
+    if (style && !(await addStyle(page, style, limit))) return null;
     const one = Object.fromEntries(Object.entries(PLACES).map(([name, selector]) => [name, valuesOf(page, selector)]));
     return { ...one, wrap: AROUND.map((selector) => valuesOf(page, selector)) } as Measured;
   } catch {

@@ -3,6 +3,7 @@ import { computed, provide, ref, useTemplateRef, watch } from 'vue';
 import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type Numbers, type Profile } from '../../api/profile';
 import { LATEST_FIRST } from '../../api/profileLists';
 import type { MemberTab, View } from '../../mode';
+import { original } from '../../origin';
 import { write } from '../../queries/changes';
 import { kept } from '../../queries/client';
 import { keys } from '../../queries/keys';
@@ -67,9 +68,10 @@ const style = computed(() => address.value ?? (unknown.value ? null : undefined)
 const styled = computed<Styled | null>(() => {
   const member = id.value;
   if (!whole.value || style.value === undefined) return null;
-  return { id: member, style: style.value, css: async () => (await kept([...keys.member(member), 'page'], (signal) => loadMemberPage(member, signal))).css };
+  return { kind: 'Member', id: member, style: style.value, colors: {}, css: async () => (await kept([...keys.member(member), 'page'], (signal) => loadMemberPage(member, signal))).css };
 });
 const { state, dress, setOn, retry } = useStyle(styled);
+const mine = computed(() => account.value?.id === shown.value?.id);
 provide(GROUND, computed(() => dress.value?.ground));
 
 // Everything below is drawn anew for another member, so what it gets is always about the member on screen.
@@ -126,7 +128,7 @@ watch([() => props.view, title], () => shown.value && (document.title = title.va
     <BanNotice v-if="shown.banned" :ban="shown.banned" />
     <template v-else>
       <MemberNumbers />
-      <StyleSwitch :id="shown.id" :name="shown.name" :state="state" @choose="setOn" @retry="style === null ? askAddress() : retry()" />
+      <StyleSwitch :has="mine ? 'you have' : `${shown.name} has`" :title="mine ? 'Your own style' : `${shown.name}'s own style`" :theirs="`See it as ${mine ? 'you' : 'they'} made it`" :href="original(`/members/${shown.id}`)" :turned-off="account?.prefs.memberStyles === false" :state="state" @choose="setOn" @retry="style === null ? askAddress() : retry()" />
       <MemberTabs :tab="tab" />
       <MemberOverview v-if="seen" v-show="tab === 'overview'" />
       <MemberSubmissions v-if="tab === 'submissions'" :part="part" />
