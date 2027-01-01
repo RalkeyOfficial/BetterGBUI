@@ -6,7 +6,7 @@ import { keys } from '../../queries/keys';
 import { account } from '../account';
 import MoreBelow from '../browse/MoreBelow.vue';
 import { useList } from '../browse/useList';
-import { has, usePost } from './context';
+import { has, isMember, may, usePost } from './context';
 import { useRowFocus } from './focus';
 import TodoEdit from './TodoEdit.vue';
 import TodoNew from './TodoNew.vue';
@@ -66,7 +66,7 @@ async function open({ key }: Todo): Promise<void> {
         </ul>
       </template>
     </template>
-    <p v-if="list.state.value === 'done' && !todos.length && !has(rights, 'Todo_Add')" class="nothing">Nothing is planned.</p>
+    <p v-if="list.state.value === 'done' && !todos.length && !(isMember && may(rights, 'Todo_Add'))" class="nothing">Nothing is planned.</p>
     <MoreBelow :list="list" what="todos" />
   </div>
 </template>

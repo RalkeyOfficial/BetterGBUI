@@ -631,9 +631,14 @@ test('the message above a new todo is about the text that was sent', async ({ pa
 test('an empty list only says so to who cannot add one', async ({ page, server }) => {
   const none = log(page).getByText('Nothing is planned.');
   has(server, []);
+  server.set(`Mod/${FULL}/Config`, { body: { _aAccess: { Todo_Add: true } }, delayMs: 1000 });
   await open(page);
+  // Nor while it is not known yet.
+  await expect.poll(() => listed(server)).toBe(1);
+  await page.waitForTimeout(300);
+  await expect(field(page)).toHaveCount(0);
+  await expect(none).toHaveCount(0, { timeout: 1 });
   await expect(field(page)).toBeVisible();
-  await quiet(server);
   await expect(none).toHaveCount(0);
   has(server, [], {});
   await page.reload({ waitUntil: 'commit' });
