@@ -660,6 +660,42 @@ test('another account and another post do not see it', async ({ page, server }) 
   await expect(version(page)).toHaveValue('1.3');
 });
 
+test('the dialog to change an update closes for the next member', async ({ page, server }) => {
+  const visitor = (id: number) => server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _idMemberRow: id } });
+  server.set(LIST, only(OLDER));
+  const other = await page.context().newPage();
+  await other.goto('/apps/123', { waitUntil: 'commit' });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await quiet(server);
+  await expect(version(page)).toHaveValue('2.1');
+  visitor(ME + 1);
+  await other.reload({ waitUntil: 'commit' });
+  await expect(box(page)).toHaveCount(0);
+  await quiet(server);
+  await expect(box(page)).toHaveCount(0);
+  visitor(ME);
+  await other.reload({ waitUntil: 'commit' });
+  await quiet(server);
+  await expect(box(page)).toHaveCount(0);
+  await change(page, 'Big & small').click();
+  await expect(version(page)).toHaveValue('2.1');
+  expect(sent(server)).toEqual([]);
+  await other.close();
+});
+
+test('an update can be changed once it is known who is there', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set('Member/UiConfig', { body: fixture('Member/UiConfig'), delayMs: 1500 });
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await expect(item(page, 'Big & small')).toBeVisible();
+  await expect(change(page, 'Big & small')).toHaveCount(0);
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.1');
+  await quiet(server);
+  await expect(version(page)).toHaveValue('2.1');
+});
+
 test('a browser that keeps nothing says so once something was typed', async ({ page }) => {
   // The page and the extension share the storage, so a newer one stands in the way.
   await page.goto('/apps/123');

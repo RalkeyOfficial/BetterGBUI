@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue';
+import { shallowRef, watch } from 'vue';
 import { nameOf, type Update, updateList } from '../../api/postLists';
 import { gb } from '../../origin';
 import { keys } from '../../queries/keys';
@@ -8,7 +8,7 @@ import MoreBelow from '../browse/MoreBelow.vue';
 import { useList } from '../browse/useList';
 import Icon from '../Icon.vue';
 import UpdateBox from '../posting/UpdateBox.vue';
-import { usePost } from './context';
+import { isMember, usePost } from './context';
 import UpdateItem from './UpdateItem.vue';
 
 const { post } = usePost();
@@ -16,13 +16,15 @@ const list = useList(() => [...keys.post(post.model, post.id), 'updates'], () =>
 const updates = list.items;
 
 const changing = shallowRef<Update | null>(null);
+// The next one may not be allowed to change it.
+watch(() => account.value?.id, () => (changing.value = null));
 </script>
 
 <template>
   <div class="log-page">
     <ul class="log">
       <UpdateItem v-for="update in updates" :key="update.key" :update="update">
-        <button v-if="update.mayEdit" type="button" class="file-info" :aria-label="`Change: ${nameOf(update)}`" title="Change" @click="changing = update"><Icon name="pencil" /></button>
+        <button v-if="isMember && update.mayEdit" type="button" class="file-info" :aria-label="`Change: ${nameOf(update)}`" title="Change" @click="changing = update"><Icon name="pencil" /></button>
         <a v-if="update.mayTrash" class="file-info" :href="gb(`/updates/admin/trash/${update.key}`)" :aria-label="`Delete: ${nameOf(update)}`" title="Delete"><Icon name="trash-2" /></a>
       </UpdateItem>
     </ul>
