@@ -92,27 +92,51 @@ test('a comment on a mod, written with shortcuts', async () => {
   assert.equal(JSON.parse(sent[0].body)._sText, '<p>Nice <strong>work<span class="Spoiler">!</span></strong></p>');
 });
 
-test('an update that is not finished, still there after leaving the page', async () => {
+test('an update that is kept after closing and leaving, then posted', async () => {
   site.reset();
   site.set('Mod/700/Config', { body: { _aAccess: { Update_Add: true } } });
-  const open = async () => {
-    await ff.open('/mods/updates/700');
-    await ff.driver.wait(
-      () => ff.driver.executeScript(() => {
-        const all = [...(document.querySelector('bgbui-view')?.shadowRoot?.querySelectorAll('.post-head button') ?? [])];
-        const add = all.find((one) => one.textContent.trim() === 'Add update');
-        add?.click();
-        return !!add;
-      }),
+  const press = (label) =>
+    ff.driver.wait(
+      () => ff.driver.executeScript((name) => {
+        const all = [...(document.querySelector('bgbui-view')?.shadowRoot?.querySelectorAll('button') ?? [])];
+        const found = all.find((one) => one.textContent.trim() === name);
+        found?.click();
+        return !!found;
+      }, label),
       5000,
-      'there is no button to add an update',
+      `there is no button ${label}`,
     );
+  const add = async () => {
+    await press('Add update');
     return ff.inShadow('bgbui-view', 'dialog input[aria-label="Version"]');
   };
-  await (await open()).sendKeys('1.3');
-  const field = await open();
-  await ff.driver.wait(async () => (await field.getAttribute('value')) === '1.3', 5000, 'nothing was kept');
-  await ff.inShadow('bgbui-view', 'dialog .upd-note');
+  const line = () => ff.inShadow('bgbui-view', 'dialog input[aria-label="What changed"]');
+  const kept = async (field) => {
+    await ff.driver.wait(async () => (await field.getAttribute('value')) === '1.3', 5000, 'the version was not kept');
+    assert.equal(await (await line()).getAttribute('value'), 'A small size');
+    await ff.inShadow('bgbui-view', 'dialog .upd-note');
+  };
+  const closed = () => ff.driver.wait(() => ff.driver.executeScript(() => !document.querySelector('bgbui-view').shadowRoot.querySelector('dialog')), 5000, 'the dialog is still open');
+
+  await ff.open('/mods/updates/700');
+  await (await add()).sendKeys('1.3');
+  await press('Addition');
+  await (await line()).sendKeys('A small size');
+  await (await ff.inShadow('bgbui-view', 'dialog [aria-label="Close"]')).click();
+  await closed();
+  await kept(await add());
+  await ff.open('/mods/updates/700');
+  await kept(await add());
+
+  const post = await ff.inShadow('bgbui-view', 'dialog .upd-send .btn.main');
+  // It waits for the files and the latest update.
+  await ff.driver.wait(() => post.isEnabled(), 5000);
+  assert.equal(site.count('Mod/700/Update', 'POST'), 0);
+  await post.click();
+  await closed();
+  const sent = site.hits.filter((hit) => hit.method !== 'GET');
+  assert.deepEqual(sent.map((hit) => `${hit.method} ${hit.path}`), ['POST Mod/700/Update']);
+  assert.deepEqual(JSON.parse(sent[0].body), { _sVersion: '1.3', _aChangeLog: [{ text: 'A small size', cat: 'Addition' }], _aFileRowIds: [], _bIsSignificant: true });
 });
 
 test('the row of pictures of a mod, dragged with the mouse', async () => {

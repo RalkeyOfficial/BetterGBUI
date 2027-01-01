@@ -67,6 +67,7 @@ A post is anything with its own page: a mod, a sound, a question, a jam and so o
 | `Post/{id}/Stamps` | The stamps of a comment with who placed them |
 | `Util/Config/Stamps`, `Post/{id}/AccessorStamps` | Every stamp there is, and the ones this visitor can place |
 | `{Model}/{id}/Updates`, `/Todos`, `/Issues` | Updates, todos and issues. The post itself does not say how many issues there are. `Todos` takes `_bIsComplete=false`. An author can turn issues off, which only `/Issues` says, with the error `ISSUES_DISABLED` |
+| `{Model}/{id}/Files` | The files, also archived ones. Only for `Mod`, `Tool`, `Wip`, `Sound`, `Spray` and `Model`, other kinds give a page with an error in HTML |
 | `Project/{id}/Wips`, `Project/{id}/FinishedWorks`, `Jam/{id}/Entries` | The works that belong to a project or a jam |
 | `{Model}/{id}/AccessorCollections` | The visitor's own collections, for "Collect" |
 | `DirectMessage/RecipientSearch?_sUsername=&_bMinimalResponse=true` | Members by name, for mentions |
@@ -92,6 +93,19 @@ What members do on these pages. Everything here can be seen by others or changes
 | Stamp | `PATCH Post/{id}/Stamp` with every stamp of this visitor in `_aStampIds` |
 | Picture in a comment | `POST Post/ImageUpload` as a form |
 | Issue | `POST {Model}/{id}/Issue/Add`, `PATCH Issue/{id}` |
+| Post or change an update | `POST {Model}/{id}/Update`, `PATCH Update/{row}` with `_sName`, `_sVersion`, `_sText`, `_aChangeLog`, `_aFileRowIds` and `_bIsSignificant` |
+| Delete an update | There is no request, only GameBanana's page `/updates/admin/trash/{row}` |
+| Add or change a todo | `POST {Model}/{id}/Todo/Add`, `PATCH Todo/{row}` with `_sText`, `_nPriority` 1 to 3, `_nCompletion`, and with Todos+ `_dsDeadline`, `_sColor` and `_bIsSticky` |
+| Tick or delete a todo | `PATCH Todo/{row}/Toggle`, `DELETE Todo/{row}` |
+
+## Updates and todos
+
+Checked on 2027-01-01 with GameBanana's public answers and its own scripts.
+
+- An update has `_aChangeLog` as a list of `{text, cat}`, and `_aAccess.Update_Edit` and `Update_Trash`.
+- A todo has `_nPriority` as text, such as `"2"`, its name in `_sPriority`, and `_aAccess.Todo_Edit` and `Todo_Trash`.
+- A change sends the whole record back as GameBanana gave it, with only the changed parts replaced, as GameBanana's own page does.
+- GameBanana's page puts `_sText` of a todo in its field as it is, and lays the answer of `Toggle` over the record.
 
 ## Owners and withheld posts
 

@@ -29,6 +29,8 @@ The names stand in `src/queries/keys.ts`. What belongs to something starts with 
 
 What is marked old is not asked again while it is on screen, so nothing jumps. It is asked the next time it opens. Without a clear answer from GameBanana everything is marked old, because the change may have worked.
 
+`useAct` does this with `madeOld`. When the screen has to show how it is on GameBanana now, such as a list after a new entry or a form that starts from what others can have changed, call `askAgain`. It asks at once for what is on screen, marks the rest old, and is done when all of it has answered or failed, so something can wait for it. Leaving what shows it cuts the request off. When one answer has to be waited for even then, follow with `askWhileOld`, as a todo does, which stays busy until its list is as it is on GameBanana.
+
 `useAct` and `write` also tell the other tabs of the browser, through `src/queries/tabs.ts`. Only keys are sent, because scripts of GameBanana can read and fake them.
 
 ## Things to know

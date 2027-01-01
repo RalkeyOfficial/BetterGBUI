@@ -143,6 +143,42 @@ async function checkPosts() {
     ['/jams/60', '.near .tile, .works .tile', 4],
     ['/projects/35468', '.works .tile', 2],
   ]);
+  await checkLogs();
+}
+
+/** What adding and changing updates and todos starts from. */
+async function checkLogs() {
+  const parts = {
+    'the first update': await feed('Mod/440088/Updates?_nPage=1&_nPerpage=5', (a) => {
+      const one = a._aRecords?.[0] ?? {};
+      return {
+        _aChangeLog: Array.isArray(one._aChangeLog),
+        _aFileRowIds: Array.isArray(one._aFileRowIds),
+        _bIsSignificant: typeof one._bIsSignificant === 'boolean',
+        _aAccess: ['Update_Edit', 'Update_Trash'].every((right) => typeof one._aAccess?.[right] === 'boolean'),
+      };
+    }),
+    'the first todo': await feed('Mod/440088/Todos?_nPage=1&_nPerpage=30', (a) => {
+      const one = a._aRecords?.[0] ?? {};
+      return {
+        _nPriority: [1, 2, 3].includes(Number(one._nPriority)),
+        _nCompletion: Number.isFinite(Number(one._nCompletion)),
+        _aAccess: ['Todo_Edit', 'Todo_Trash'].every((right) => typeof one._aAccess?.[right] === 'boolean'),
+      };
+    }),
+    'every file': await feed('Mod/440088/Files', (a) => {
+      const all = Array.isArray(a) ? a : [];
+      const every = (has) => all.length > 0 && all.every(has);
+      return {
+        _idRow: every((f) => f._idRow > 0),
+        _sFile: every((f) => typeof f._sFile === 'string'),
+        _bIsArchived: every((f) => typeof f._bIsArchived === 'boolean'),
+      };
+    }),
+  };
+  for (const [what, fields] of Object.entries(parts)) {
+    for (const [name, passed] of Object.entries(fields)) check(`${what} has ${name}`, passed);
+  }
 }
 
 /** Members with and without a style of their own, and one member's lists. */
