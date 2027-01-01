@@ -20,6 +20,15 @@ export async function askAgain(all: QueryKey[]): Promise<void> {
   await Promise.all(all.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'active' }).catch(() => {})));
 }
 
+/** Asks for this as long as what is known is old, also when nothing shows it. Leaving what shows it cuts a request off, and then it is asked again. Done when it has answered or failed. */
+export async function askWhileOld(queryKey: QueryKey): Promise<void> {
+  const state = () => queryClient.getQueryState(queryKey);
+  while (state()?.isInvalidated && state()!.status === 'success') {
+    await queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+    await new Promise((done) => setTimeout(done));
+  }
+}
+
 /** For when someone else turns out to be visiting. Nothing of the previous one is left for the next page. */
 export async function forgetOthers(): Promise<void> {
   const personal = (query: Query) => query.queryKey[0] !== 'kept' && query.queryKey[0] !== keys.account[0];

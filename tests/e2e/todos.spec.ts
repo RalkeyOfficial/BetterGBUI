@@ -230,6 +230,182 @@ test('a todo that is still on its way is not offered again in another tab of the
   expect(sent(server)).toHaveLength(1);
 });
 
+const REFUSED = { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not today' } };
+/** From now on the list takes this long, and the number of open ones does not. */
+const slow = (server: FakeSite, all: any[], delayMs = 800) => server.set(LIST, (query) => ({ ...pageOf(all.length, (n) => all[n - 1], 30)(query), delayMs: query.has('_bIsComplete') ? 0 : delayMs }));
+const listed = (server: FakeSite) => server.hits.filter((h) => h.path === LIST && !h.query.includes('_bIsComplete')).length;
+async function awayAndBack(page: Page, server: FakeSite, path: string, method: string): Promise<void> {
+  await expect.poll(() => server.count(path, method)).toBe(1);
+  await visit(page, 'Updates');
+  await expect(log(page).getByText('Update 1', { exact: true })).toBeVisible();
+  await visit(page, 'Todos');
+}
+
+test('coming back to a new todo without an answer shows that it may have worked', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  server.set(ADD, { status: 502, delayMs: 1000 });
+  await button(log(page), 'High').click();
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await awayAndBack(page, server, ADD, 'POST');
+  await expect(field(page)).toHaveValue('Todo 2');
+  await expect(button(log(page), 'High')).toHaveAttribute('aria-pressed', 'true');
+  slow(server, all);
+  await expect(log(page).getByRole('alert')).toHaveText(MAY);
+  await expect(button(log(page), 'Add')).toBeDisabled();
+  all.push(todo(2));
+  await field(page).press('Enter');
+  await expect(button(log(page), 'Add')).toBeEnabled();
+  await expect(field(page)).toHaveValue('Todo 2');
+  await quiet(server);
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('coming back to a refused todo shows why, until the next try', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  server.set(ADD, { ...REFUSED, delayMs: 1000 });
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await awayAndBack(page, server, ADD, 'POST');
+  await expect(log(page).getByRole('alert')).toHaveText('Not today');
+  await expect(field(page)).toHaveValue('Todo 2');
+  await expect(button(log(page), 'Add')).toBeEnabled();
+  server.set(ADD, () => void (all.length === 1 && all.push(todo(2))));
+  await field(page).press('Enter');
+  await expect(row(page, 'Todo 2')).toBeVisible();
+  await expect(log(page).getByRole('alert')).toHaveCount(0);
+  await expect(field(page)).toHaveValue('');
+});
+
+test('a tick goes on while someone is elsewhere', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1/Toggle', () => {
+    all[0]._bIsComplete = true;
+    return { body: { _bIsComplete: true }, delayMs: 1000 };
+  });
+  await open(page);
+  await box(page, 'Todo 1').click();
+  await awayAndBack(page, server, 'Todo/1/Toggle', 'PATCH');
+  await expect(box(page, 'Todo 1')).toBeChecked();
+  await expect(box(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 2')).toBeEnabled();
+  await expect(finished(page)).toHaveText([/Todo 1/]);
+  await expect(box(page, 'Todo 1')).toBeEnabled();
+  await expect(box(page, 'Todo 1')).toBeChecked();
+  await expect(tab(page)).toHaveText('Todos1/2');
+  await quiet(server);
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('a tick also goes on when someone leaves the post', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1/Toggle', { status: 502, delayMs: 1500 });
+  await open(page);
+  await box(page, 'Todo 1').click();
+  await view(page).getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link').first().click();
+  await expect(view(page).locator('.post')).toHaveCount(0);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(box(page, 'Todo 1')).toBeChecked();
+  await expect(box(page, 'Todo 1')).toBeDisabled();
+  await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
+  await expect(box(page, 'Todo 1')).not.toBeChecked();
+  expect(sent(server)).toHaveLength(1);
+});
+
+for (const when of ['after coming back', 'while away'])
+  test(`a tick that gets no answer ${when} waits for how it is on GameBanana`, async ({ page, server }) => {
+    const all = [todo(1), todo(2)];
+    has(server, all);
+    await open(page);
+    await quiet(server);
+    server.set('Todo/1/Toggle', { status: 502, delayMs: when === 'while away' ? 300 : 1000 });
+    await box(page, 'Todo 1').click();
+    if (when === 'while away') {
+      await visit(page, 'Updates');
+      slow(server, all, 1500);
+      const before = listed(server);
+      // The list is asked again, although nobody looks at it.
+      await expect.poll(() => listed(server)).toBeGreaterThan(before);
+      await visit(page, 'Todos');
+    } else {
+      await awayAndBack(page, server, 'Todo/1/Toggle', 'PATCH');
+      slow(server, all);
+    }
+    await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
+    await expect(box(page, 'Todo 1')).toBeDisabled();
+    await expect(box(page, 'Todo 1')).toBeChecked();
+    await expect(box(page, 'Todo 1')).toBeEnabled();
+    await expect(box(page, 'Todo 1')).not.toBeChecked();
+    await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
+    await quiet(server);
+    expect(sent(server)).toHaveLength(1);
+    // Coming back joins the request that is under way.
+    expect(listed(server)).toBe(2);
+  });
+
+test('leaving again while the list is asked does not let go of the box', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  server.set('Todo/1/Toggle', { status: 502 });
+  slow(server, all, 1500);
+  await box(page, 'Todo 1').click();
+  await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
+  await visit(page, 'Updates');
+  await expect(log(page).getByText('Update 1', { exact: true })).toBeVisible();
+  await visit(page, 'Todos');
+  await expect(box(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 1')).toBeEnabled();
+  await expect(box(page, 'Todo 1')).not.toBeChecked();
+});
+
+test('a change goes on while someone is elsewhere, and a form stays open', async ({ page, server }) => {
+  has(server, [todo(1), todo(2)]);
+  server.set('Todo/1', { ...REFUSED, delayMs: 1000 });
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine');
+  await button(form(page), 'Save').click();
+  await awayAndBack(page, server, 'Todo/1', 'PATCH');
+  await expect(words(page)).toHaveValue('Mine');
+  await expect(log(page).locator('[inert]')).toHaveCount(1);
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+  await expect(log(page).locator('[inert]')).toHaveCount(0);
+  await expect(words(page)).toHaveValue('Mine');
+  // A form that was left open does not take the focus when someone comes back.
+  await expect(words(page)).not.toBeFocused();
+  await button(form(page), 'Cancel').click();
+  await expect(log(page).getByRole('alert')).toHaveCount(0);
+  expect(sent(server)).toHaveLength(1);
+});
+
+for (const worked of [true, false])
+  test(`deleting goes on while someone is elsewhere, ${worked ? 'with' : 'without'} an answer`, async ({ page, server }) => {
+    const all = [todo(1), todo(2)];
+    has(server, all);
+    await open(page);
+    await change(page, 'Todo 1');
+    server.set('Todo/1', () => {
+      all.splice(0, all.length, todo(2));
+      return { ...(worked ? { body: {} } : { status: 502 }), delayMs: 1000 };
+    });
+    await button(form(page), 'Delete').click();
+    await button(form(page), 'Really delete it?').click();
+    await awayAndBack(page, server, 'Todo/1', 'DELETE');
+    await expect(log(page).locator('[inert]')).toHaveCount(1);
+    await expect(rows(page)).toHaveText([/Todo 2/]);
+    await expect(tab(page)).toHaveText('Todos0/1');
+    expect(sent(server)).toHaveLength(1);
+  });
+
 test('a ticked todo moves with the focus, and back', async ({ page, server }) => {
   const all = [todo(1), todo(2), todo(3, DONE)];
   has(server, all);
@@ -331,6 +507,7 @@ for (const worked of [true, false])
     else await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
     await expect(box(page, 'Todo 1')).toBeEnabled();
     await expect(box(page, 'Todo 1')).toBeChecked({ checked: worked });
+    await expect(log(page).getByRole('alert')).toHaveCount(worked ? 0 : 1);
     await expect(box(page, 'Todo 1')).toBeFocused();
     await expect(tab(page)).toHaveText(`Todos${worked ? 1 : 0}/2`);
     await quiet(server);
@@ -549,6 +726,42 @@ test('what is put back after a change without an answer is sent too', async ({ p
   await button(form(page), 'Save').click();
   await expect(pencil(page, 'Todo 1')).toBeFocused();
   expect(sent(server).map(([, body]: any) => body._sText)).toEqual(['Another text', 'Todo 1']);
+});
+
+test('a refused delete says why, also when the todo is no longer in the list', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1', REFUSED);
+  await open(page);
+  await change(page, 'Todo 1');
+  all.shift();
+  await box(page, 'Todo 2').click();
+  await expect(tab(page)).toHaveText('Todos2/2');
+  await quiet(server);
+  await button(form(page), 'Delete').click();
+  await button(form(page), 'Really delete it?').click();
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+});
+
+test('what is put back after a refusal leaves the newest of someone else alone', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1', REFUSED);
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine');
+  await button(form(page), 'Save').click();
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+  all[0] = { ...all[0], _sText: 'Theirs' };
+  await box(page, 'Todo 2').click();
+  await expect(box(page, 'Todo 2')).toBeEnabled();
+  await quiet(server);
+  server.set('Todo/1', { body: {} });
+  await words(page).fill('Todo 1');
+  await button(form(page), 'High').click();
+  await button(form(page), 'Save').click();
+  await expect(pencil(page, 'Theirs')).toBeVisible();
+  expect(sent(server).at(-1)).toEqual(['PATCH Todo/1', expect.objectContaining({ _sText: 'Theirs', _nPriority: 3 })]);
 });
 
 test('deleting one without an answer takes it away when it is gone', async ({ page, server }) => {

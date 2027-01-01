@@ -1,57 +1,61 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { computed } from 'vue';
 import { editTodo, formOfTodo, type TodoForm } from '../../api/logs';
 import type { Todo } from '../../api/postLists';
 import { account } from '../account';
 import type { List } from '../browse/useList';
 import Icon from '../Icon.vue';
 import ConfirmButton from './ConfirmButton.vue';
+import { usePost } from './context';
 import { useTodoAct } from './todoAct';
 import TodoLevel from './TodoLevel.vue';
+import { changesOf, placeOf, stateOf, type TodoChange } from './todoState';
 
-const props = defineProps<{ /** As it was when this opened. */ todo: Todo; list: List<Todo> }>();
-const emit = defineEmits<{ close: []; follow: [part: string, until: Promise<unknown>] }>();
-const { busy, failed, run, remove } = useTodoAct(props.list);
+const props = defineProps<{ change: TodoChange; list: List<Todo> }>();
+const emit = defineEmits<{ follow: [part: string, until?: Promise<unknown>] }>();
+const { post } = usePost();
+const { todo, form } = props.change;
+const state = stateOf(`Todo/${todo.key}`);
+const { run, remove, newest } = useTodoAct(props.list, state);
 
 const plus = computed(() => account.value?.prefs.unlocks.includes('todosplus') ?? false);
-const start = formOfTodo(props.todo);
-const form = ref({ ...start });
-const words = useTemplateRef('words');
-onMounted(() => words.value!.focus());
+const start = formOfTodo(todo);
 
-const newest = () => props.list.items.value.find(({ key }) => key === props.todo.key);
-/** What was changed or sent. GameBanana can have what got no answer, so putting that back is a change too. */
-const changed = new Set<keyof TodoForm>();
-
-function leave(): void {
-  emit('close');
-  emit('follow', '.todo-change', Promise.resolve());
+function close(): void {
+  state.failed = '';
+  changesOf(placeOf(post)).delete(todo.key);
 }
-function save(): void {
-  for (const part of Object.keys(start) as (keyof TodoForm)[]) if (form.value[part] !== start[part]) changed.add(part);
-  if (!changed.size) return leave();
+function leave(): void {
+  close();
+  emit('follow', '.todo-change');
+}
+async function save(): Promise<void> {
+  const { change } = props;
+  const parts = (Object.keys(start) as (keyof TodoForm)[]).filter((part) => form[part] !== start[part] || change.unclear.includes(part));
+  if (!parts.length) return leave();
   const saving = run(async () => {
-    const now = newest() ?? props.todo;
-    const mine = Object.fromEntries([...changed].map((part) => [part, form.value[part]]));
+    const now = newest(todo) ?? todo;
+    const mine = Object.fromEntries(parts.map((part) => [part, form[part]]));
     props.list.change(await editTodo(now, { ...formOfTodo(now), ...mine }, plus.value));
-    emit('close');
+    close();
   });
   emit('follow', '.todo-save, .todo-change', saving);
+  if ((await saving) === 'unclear') change.unclear = parts;
 }
 async function trash(): Promise<void> {
-  await run(async () => {
-    await remove(props.todo);
-    emit('close');
+  const outcome = await run(async () => {
+    await remove(todo);
+    close();
   });
   // Without an answer it can be gone all the same.
-  if (!newest()) emit('close');
+  if (outcome === 'unclear' && !newest(todo)) close();
 }
 </script>
 
 <template>
   <li>
-    <div class="todo-form" role="group" aria-label="Change this todo" :inert="busy" @keydown.esc="$event.isComposing || leave()">
-      <label>Todo<input ref="words" v-model="form.text" type="text" maxlength="200" /></label>
+    <div class="todo-form" role="group" aria-label="Change this todo" :inert="state.busy" @keydown.esc="$event.isComposing || leave()">
+      <label>Todo<input v-model="form.text" type="text" maxlength="200" /></label>
       <div class="todo-parts">
         <div><p>Priority</p><TodoLevel v-model="form.level" /></div>
         <label v-if="!todo.done">How far is it?<span class="todo-slide"><input v-model.number="form.percent" type="range" min="0" :max="Math.max(99, start.percent)" :aria-valuetext="`${form.percent}%`" /><span aria-hidden="true">{{ form.percent }}%</span></span></label>
@@ -64,7 +68,7 @@ async function trash(): Promise<void> {
           <label class="toggle"><input v-model="form.sticky" type="checkbox" />Keep it at the top</label>
         </template>
       </div>
-      <p v-if="failed" role="alert" class="bad">{{ failed }}</p>
+      <p v-if="state.failed" role="alert" class="bad">{{ state.failed }}</p>
       <div class="todo-acts">
         <button type="button" class="btn main todo-save" :disabled="!form.text.trim()" @click="save">Save</button>
         <button type="button" class="btn" @click="leave">Cancel</button>

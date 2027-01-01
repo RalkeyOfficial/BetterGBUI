@@ -1,41 +1,37 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 import { addTodo } from '../../api/logs';
 import type { Todo } from '../../api/postLists';
 import type { List } from '../browse/useList';
-import { readDraft, sending, writeDraft } from '../editor/draft';
+import { writeDraft } from '../editor/draft';
 import Icon from '../Icon.vue';
 import { usePost } from './context';
 import { unfocused } from './focus';
 import { useTodoAct } from './todoAct';
 import TodoLevel from './TodoLevel.vue';
+import { newTodoOf, placeOf, stateOf } from './todoState';
 
 const props = defineProps<{ list: List<Todo> }>();
 const { post, change } = usePost();
-const { busy, failed, run } = useTodoAct(props.list);
+const place = placeOf(post);
+const state = stateOf(place);
+const { run } = useTodoAct(props.list, state);
 
-const place = `todo/${post.model}/${post.id}`;
 const field = useTemplateRef('field');
-const level = ref(2);
-const said = ref(readDraft(place)?.text ?? '');
-watch(said, (text) => writeDraft(place, { text, pictures: [] }), { flush: 'sync' });
-// This one can still be on its way, sent before someone went to another tab of the post and back.
-if (sending.has(place)) watch(() => sending.has(place), () => (said.value = readDraft(place)?.text ?? ''), { once: true });
-const locked = computed(() => busy.value || sending.has(place));
+const made = newTodoOf(place);
+watch(() => made.text, (text) => writeDraft(place, { text, pictures: [] }), { flush: 'sync' });
 
 function add(): void {
   field.value!.focus();
-  const text = said.value.trim();
-  if (locked.value || !text) return;
+  const text = made.text.trim();
+  if (!text) return;
   run(async () => {
-    sending.add(place);
     try {
-      await addTodo(post.model, post.id, text, level.value);
+      await addTodo(post.model, post.id, text, made.level);
       writeDraft(place, null);
-      said.value = '';
+      made.text = '';
       change({ todos: post.todos + 1 });
     } finally {
-      sending.delete(place);
       if (field.value && unfocused(field.value)) field.value.focus();
     }
   });
@@ -44,10 +40,10 @@ function add(): void {
 
 <template>
   <form class="todo-new" @submit.prevent="add">
-    <input ref="field" v-model="said" type="text" maxlength="200" placeholder="What do you want to do?" aria-label="What do you want to do?" :readonly="locked" />
-    <TodoLevel v-model="level" />
-    <button type="submit" class="btn main" :disabled="locked"><Icon name="plus" />Add</button>
-    <p v-if="failed" role="alert" class="bad">{{ failed }}</p>
+    <input ref="field" v-model="made.text" type="text" maxlength="200" placeholder="What do you want to do?" aria-label="What do you want to do?" :readonly="state.busy" />
+    <TodoLevel v-model="made.level" />
+    <button type="submit" class="btn main" :disabled="state.busy"><Icon name="plus" />Add</button>
+    <p v-if="state.failed" role="alert" class="bad">{{ state.failed }}</p>
     <p class="muted">Subscribers get a notification when you complete one.</p>
   </form>
 </template>

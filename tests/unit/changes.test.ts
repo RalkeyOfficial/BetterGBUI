@@ -3,7 +3,7 @@ import { type QueryKey, useQuery } from '@tanstack/vue-query';
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../../src/api/client';
-import { after, askAgain, madeOld, write } from '../../src/queries/changes';
+import { after, askAgain, askWhileOld, madeOld, write } from '../../src/queries/changes';
 import { queryClient } from '../../src/queries/client';
 import { keys } from '../../src/queries/keys';
 import type { Account } from '../../src/session';
@@ -162,4 +162,40 @@ test('a guest goes to the login page and nothing is sent', async () => {
   expect(await scope.run(() => useAct(act))!.run()).toBe(false);
   expect(act).not.toHaveBeenCalled();
   expect(go).toHaveBeenCalledWith('https://gamebanana.com/members/account/login');
+});
+
+test('what is old is asked until it is known, also when nobody looks any more, and not again when it fails', async () => {
+  const answers: { resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
+  // Taking the signal has leaving cancel the request.
+  const look = () => {
+    const own = effectScope();
+    own.run(() => useQuery({ queryKey: ['x'], queryFn: ({ signal }) => new Promise((resolve, reject) => signal && answers.push({ resolve, reject })) }, queryClient));
+    return () => own.stop();
+  };
+  const leave = look();
+  answers[0]!.resolve(1);
+  await flushPromises();
+  await askWhileOld(['x']);
+  expect(answers).toHaveLength(1);
+
+  const done = vi.fn();
+  askAgain([['x']]).then(() => askWhileOld(['x'])).then(done);
+  await flushPromises();
+  expect(answers).toHaveLength(2);
+  leave();
+  await vi.waitFor(() => expect(answers).toHaveLength(3));
+  // Coming back joins the request that is under way, and leaving cuts it off again.
+  look()();
+  await vi.waitFor(() => expect(answers).toHaveLength(4));
+  expect(done).not.toHaveBeenCalled();
+  answers[3]!.resolve(2);
+  await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+  expect(queryClient.getQueryData(['x'])).toBe(2);
+
+  await madeOld([['x']]);
+  askWhileOld(['x']).then(done);
+  await vi.waitFor(() => expect(answers).toHaveLength(5));
+  answers[4]!.reject(new Error());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(2));
+  expect(answers).toHaveLength(5);
 });
