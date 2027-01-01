@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import { loadSpotlight } from '../../api/games';
-import { type View, viewHref } from '../../mode';
+import { type StudioList, type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
 import { keys } from '../../queries/keys';
@@ -12,6 +12,9 @@ import Listing from '../browse/Listing.vue';
 import PartFailed from '../browse/PartFailed.vue';
 import ReplyList from '../browse/ReplyList.vue';
 import { REPLY_MODELS } from '../browse/replyModels';
+import StudioAwards from '../browse/StudioAwards.vue';
+import StudioPositions from '../browse/StudioPositions.vue';
+import StudioRanks from '../browse/StudioRanks.vue';
 import { useLoad } from '../browse/useLoad';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
@@ -23,6 +26,9 @@ const FIRST = ['spotlight', 'replies', 'Thread', 'Blog', 'Poll', 'Jam', 'News', 
 const REST = ['Question', 'Request', 'Idea', 'Wiki', 'Initiative'];
 
 const tab = computed(() => (props.view.name === 'community' ? props.view.tab : 'spotlight'));
+const studios = computed(() => (props.view.name === 'community' ? props.view.list : undefined));
+const STUDIOS = [{ name: 'All studios' }, { list: 'ranks', name: 'Ranks' }, { list: 'awards', name: 'Awards' }, { list: 'open', name: 'Open positions' }] as const satisfies { list?: StudioList; name: string }[];
+const STUDIO_PAGES = { ranks: StudioRanks, awards: StudioAwards, open: StudioPositions };
 const section = computed(() => (['spotlight', 'replies'].includes(tab.value) ? null : sectionOf(tab.value)));
 const nameOf = (key: string) => (key === 'spotlight' ? 'Spotlight' : key === 'replies' ? 'Latest replies' : sectionOf(key).name);
 const href = (key: string) => viewHref({ name: 'community', tab: key });
@@ -71,7 +77,12 @@ watch(tab, async (now) => {
       </MenuButton>
     </nav>
 
-    <ReplyList v-if="tab === 'replies'" :models="REPLY_MODELS" @ready="settle" @failed="onFailed" />
+    <nav v-if="tab === 'Studio'" class="choices studio-lists" aria-label="Studios">
+      <a v-for="one in STUDIOS" :key="one.name" :href="viewHref({ name: 'community', tab: 'Studio', ...('list' in one && { list: one.list }) })" :aria-current="studios === ('list' in one ? one.list : undefined) ? 'page' : undefined">{{ one.name }}</a>
+    </nav>
+
+    <component :is="STUDIO_PAGES[studios]" v-if="studios" :key="studios" @ready="settle" @failed="onFailed" />
+    <ReplyList v-else-if="tab === 'replies'" :models="REPLY_MODELS" @ready="settle" @failed="onFailed" />
     <Listing v-else-if="section" :key="tab" :model="tab" stories with-game @ready="settle" @failed="onFailed" />
     <PartFailed v-else-if="spotlight.failed.value" what="The spotlight" @retry="spotlight.retry" />
     <template v-else-if="spotlight.data.value">
@@ -83,3 +94,9 @@ watch(tab, async (now) => {
     </template>
   </div>
 </template>
+
+<style>
+.browse .studio-lists {
+  margin-bottom: 14px;
+}
+</style>

@@ -10,7 +10,7 @@ import { useMember } from './context';
 import { sectionChips } from './sectionChips';
 
 const { profile, counts } = useMember();
-const models = computed(() => sectionChips(profile.id, counts.value).map((chip) => chip.model));
+const models = computed(() => sectionChips(counts.value, () => '').map((chip) => chip.model));
 </script>
 
 <template>

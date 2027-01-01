@@ -91,6 +91,10 @@ test('requests, subscribers, subscriptions and memberships change with one reque
     ['PATCH Member/Buddy/9/Decline', () => acts.answerBuddy(9, false)],
     ['DELETE Subscription/5/Revoke', () => acts.revokeSubscriber(5)],
     ['DELETE Subscription/6', () => acts.unsubscribe(6)],
+    ['POST Studio/7/Join {"_sJoinPitch":"I &lt;3 maps<br>&amp; more","_bAcceptedTheRules":true}', () => acts.joinGuild('Studio', 7, { reason: 'I <3 maps\n& more', accepted: true })],
+    ['POST Club/7/Join {"_sJoinPitch":""}', () => acts.joinGuild('Club', 7, { reason: '' })],
+    ['POST Club/7/Join {}', () => acts.joinGuild('Club', 7, {})],
+    ['DELETE Club/7/JoinRequest', () => acts.cancelJoin('Club', 7)],
     ['PATCH Member/1/LeaveGuild {"_sGuildType":"Club","_idGuildRow":7}', () => acts.leaveGuild(1, 'Club', 7)],
   ];
   for (const [request, act] of calls) expect((await sent({ [request.split(' ')[1]!]: {} }, act))[0]).toEqual([request]);

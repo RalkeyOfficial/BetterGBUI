@@ -15,11 +15,11 @@ export interface PostContext {
 export const POST: InjectionKey<PostContext> = Symbol('post');
 export const usePost = (): PostContext => inject(POST)!;
 
-/** What comments are about: a post, or the profile of a member. */
+/** What comments are about: a post, or a page of a member, studio or club. */
 export interface Talk {
   model: string;
   id: number;
-  /** How many there are. For a profile the list of comments tells it. */
+  /** How many there are. For what is not a post the list of comments tells it. */
   comments: number;
   commentsMode: Post['commentsMode'];
   asks: string;
@@ -37,6 +37,9 @@ export function useTalk(): TalkContext {
   const { post, change, rights } = usePost();
   return { talk: post, change, rights };
 }
+
+/** Whether these are the comments of a member, studio or club, where less is known than of a post. */
+export const isPage = (model: string): boolean => ['Member', 'Studio', 'Club'].includes(model);
 
 /** What this kind of post is called in a sentence, as in "this mod". */
 export const kindOf = (model: string): string => {

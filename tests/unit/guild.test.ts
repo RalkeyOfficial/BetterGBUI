@@ -17,7 +17,7 @@ test('a studio of which everything is filled in', () => {
     ...{ model: 'Studio', id: 20, name: 'Studio 20', motto: 'Mods & more', about: '<p>We make <b>mods</b>.</p>' },
     ...{ banner: expect.stringMatching(/banner-Studio/), flag: expect.stringMatching(/flag-Studio/), url: expect.stringMatching(/\/studios\/20$/) },
     ...{ members: 40, subscribers: 1204, subscription: null, rank: 5, started: expect.any(Number), active: expect.any(Number) },
-    ...{ join: 'ask', joined: false, asked: false, owner: false, trashed: false, colors: {} },
+    ...{ join: 'ask', joined: false, asked: false, owner: false, colors: {} },
     founder: { id: 2 },
     leaders: [{ id: 2, online: true }, { id: 3, online: false }],
     links: ['https://www.social.example/us/'],
@@ -66,7 +66,7 @@ test('open positions as an object, and one without a skill', () => {
   expect(new Set(page.positions.map((one) => one.key)).size).toBe(2);
 });
 
-test.each([null, {}, { _idRow: 7 }, { _sName: 'Seven' }, { _idRow: 7, _sName: ' ' }])('%j is not a page', (answer) => {
+test.each([null, {}, { _idRow: 7 }, { _sName: 'Seven' }, { _idRow: 7, _sName: ' ' }, bareGuild('Studio', 7, { _bIsTrashed: true })])('%j is not a page', (answer) => {
   expect(() => toGuildPage(answer, 'Studio')).toThrow(expect.objectContaining({ kind: 'shape' }));
 });
 

@@ -93,6 +93,8 @@ const ranked = (id: number) => ({
 /** The usual answers about studios and clubs. */
 export function answerGuild(path: string, query: URLSearchParams, method: string): unknown {
   if (method !== 'GET') return undefined;
+  if (path === 'Studio/AllRanks/ListFilterConfig')
+    return { _aSorts: [{ _sAlias: 'Count', _sTitle: 'Count' }], _aFilters: [{ _sType: 'select', _sTitle: 'Section', _sAlias: 'Section', _aOptions: [['any', 'Any'], ['all', 'Combined'], ['Mod', 'Mods'], ['Wip', 'WiPs']].map(([_sAlias, _sTitle]) => ({ _sAlias, _sTitle })) }] };
   if (path === 'Studio/AllRanks') return paged(Array.from({ length: 40 }, (_, i) => ranked(i + 1)), query, 20);
   if (path === 'Studio/AllAwards')
     return paged(Array.from({ length: 30 }, (_, i) => ({ _tsDateAwarded: Date.UTC(2026, 10 - Math.floor(i / 4), 1, 12) / 1000, _sAwardTitle: ['Modder', 'Tutor', 'Sounder', 'Spriter'][i % 4] + ' of the Month', _aRecipient: studio((i % 7) + 1) })), query, 20);

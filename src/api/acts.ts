@@ -1,3 +1,4 @@
+import type { GuildModel } from '../mode';
 import { apiGet, apiSend } from './client';
 import { count, nameFrom, text } from './entries';
 import { appLink } from './post';
@@ -59,7 +60,14 @@ export async function revokeSubscriber(row: number): Promise<void> {
 export async function unsubscribe(row: number): Promise<void> {
   await apiSend('DELETE', `Subscription/${row}`);
 }
-export async function leaveGuild(self: number, kind: 'Studio' | 'Club', id: number): Promise<void> {
+/** Joins, or asks to, whichever its leaders chose. */
+export async function joinGuild(model: GuildModel, id: number, { reason, accepted }: { /** Why they should say yes. */ reason?: string; /** The rules. */ accepted?: boolean }): Promise<void> {
+  await apiSend('POST', `${model}/${id}/Join`, { ...(reason !== undefined && { _sJoinPitch: toHtml(reason) }), ...(accepted !== undefined && { _bAcceptedTheRules: accepted }) });
+}
+export async function cancelJoin(model: GuildModel, id: number): Promise<void> {
+  await apiSend('DELETE', `${model}/${id}/JoinRequest`);
+}
+export async function leaveGuild(self: number, kind: GuildModel, id: number): Promise<void> {
   await apiSend('PATCH', `Member/${self}/LeaveGuild`, { _sGuildType: kind, _idGuildRow: id });
 }
 

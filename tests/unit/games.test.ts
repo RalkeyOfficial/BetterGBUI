@@ -60,6 +60,12 @@ test('what a section offers', async () => {
   });
 });
 
+test('two orders of studios are called what they do', async () => {
+  const sorts = [['Studio_HighestRank', 'Highest Rank'], ['Studio_LowestRank', 'Lowest Rank'], ['Studio_MostMembers', 'Most Members']];
+  stubFetch({ 'Studio/ListFilterConfig': json({ _aSorts: sorts.map(([_sAlias, _sTitle]) => ({ _sAlias, _sTitle })), _aFilters: [] }) });
+  expect((await readConfig('Studio')).sorts.map(({ name }) => name)).toEqual(['Worst rank first', 'Without a rank first', 'Most Members']);
+});
+
 test('the way to a category on the third level', async () => {
   const fetch = vi.fn((url: string) => {
     const parent = new URL(url).searchParams.get('_idCategoryRow');

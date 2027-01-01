@@ -4,7 +4,7 @@ import { type Comment, commentList, type Order } from '../../api/comments';
 import { keys } from '../../queries/keys';
 import { useList } from '../browse/useList';
 import CommentItem from './CommentItem.vue';
-import { useTalk } from './context';
+import { isPage, useTalk } from './context';
 import ListMore from './ListMore.vue';
 
 const props = defineProps<{ order: Order }>();
@@ -14,8 +14,8 @@ const list = useList(() => [...keys.comments(talk.model, talk.id), props.order],
 const fresh = ref<Comment[]>([]);
 const comments = computed(() => [...fresh.value, ...list.items.value.filter((c) => !fresh.value.some((f) => f.key === c.key))]);
 const { stale, state } = list;
-// A profile does not say how many there are.
-watch(list.total, (total) => talk.model === 'Member' && tell({ comments: total }), { immediate: true });
+// Only posts say how many there are.
+watch(list.total, (total) => isPage(talk.model) && tell({ comments: total }), { immediate: true });
 
 function change(comment: Comment): void {
   fresh.value = fresh.value.map((c) => (c.key === comment.key ? comment : c));

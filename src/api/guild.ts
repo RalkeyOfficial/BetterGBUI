@@ -44,7 +44,6 @@ export interface GuildPage {
   joined: boolean;
   asked: boolean;
   owner: boolean;
-  trashed: boolean;
   founder: Member | null;
   leaders: Friend[];
   links: string[];
@@ -70,7 +69,8 @@ export const toPositions = (value: unknown): Position[] =>
 export function toGuildPage(record: any, model: GuildModel): GuildPage {
   const id = Number(record?._idRow);
   const name = nameFrom(record?._sName);
-  if (!id || !name) throw new ApiError('shape');
+  // GameBanana has a notice of its own for what was trashed.
+  if (!id || !name || record._bIsTrashed === true) throw new ApiError('shape');
   const identity = record._aPreviewContent?.identity;
   return {
     model,
@@ -94,7 +94,6 @@ export function toGuildPage(record: any, model: GuildModel): GuildPage {
     joined: record._bAccessorIsInGuild === true,
     asked: record._bAccessorHasPendingJoinRequest === true,
     owner: record._bAccessorIsSubmitter === true,
-    trashed: record._bIsTrashed === true,
     founder: toMember(record._aSubmitter),
     leaders: list(record._aLeadership).map(toFriend).filter((one) => one !== null),
     links: list(record._aSocialLinks).map(link).filter(Boolean),

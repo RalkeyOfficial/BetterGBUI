@@ -18,8 +18,9 @@ const { profile, counts, posted } = useMember();
 const { data, failed, retry } = useLoad((signal) => unsigned(latest(profile.id))(1, signal), () => [...keys.member(profile.id), 'latest']);
 /** What is withheld is only in the list of everything. */
 const items = computed(() => (data.value?.items.length ? data.value.items : posted.value?.items.slice(0, 8) ?? []));
-const chips = computed(() => sectionChips(profile.id, counts.value));
-const href = viewHref({ name: 'member', id: profile.id, tab: 'submissions', part: '' });
+const hrefOf = (part: string) => viewHref({ name: 'member', id: profile.id, tab: 'submissions', part });
+const chips = computed(() => sectionChips(counts.value, hrefOf));
+const href = hrefOf('');
 </script>
 
 <template>

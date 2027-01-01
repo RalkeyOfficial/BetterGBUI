@@ -8,6 +8,7 @@ import Icon from '../Icon.vue';
 import { setQuery, useAddress } from '../views/router';
 import Choices from './Choices.vue';
 import EntryList from './EntryList.vue';
+import { firstAnswer } from './firstAnswer';
 import { useList } from './useList';
 import { useLoad } from './useLoad';
 
@@ -17,6 +18,8 @@ const props = defineProps<{
   category?: number;
   /** Only what this member posted. */
   submitter?: number;
+  /** Only what is from this studio. */
+  studio?: number;
   /** What to call the entries in the search field. */
   what?: string;
   /** Only what was featured, the latest first. */
@@ -74,32 +77,21 @@ const switches = computed(() => config.value?.switches.filter((one) => !props.fe
 const active = computed(() => Object.keys(query.value.filters).length);
 
 const list = useList(
-  () => [...keys.feed(props.featured ? 'featured' : 'section'), { model: props.model, game: props.game, category: props.category, submitter: props.submitter }, order.value, query.value.filters, mixed.value],
+  () => [...keys.feed(props.featured ? 'featured' : 'section'), { model: props.model, game: props.game, category: props.category, submitter: props.submitter, studio: props.studio }, order.value, query.value.filters, mixed.value],
   () => {
-    const { model, game, category, submitter } = props;
+    const { model, game, category, submitter, studio } = props;
     if (order.value === OWN_ORDER.value && props.featured) return featuredList({ model });
     if (order.value === OWN_ORDER.value) return gameFeed(game!, 'default', mixed.value ? undefined : model, name.value.text || undefined);
     const list = sectionList(
       model,
       { ...query.value, sort: order.value },
-      { ...(props.featured && { [FEATURED]: 'true' }), ...(submitter && { Generic_Submitter: submitter }), ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
+      { ...(props.featured && { [FEATURED]: 'true' }), ...(submitter && { Generic_Submitter: submitter }), ...(studio && { Generic_Studio: studio }), ...(category ? { Generic_Category: category } : game && { Generic_Game: game }) },
     );
     return submitter ? unsigned(list) : list;
   },
 );
 
-// Only the first answer decides whether there is a page at all. Later the list itself says that it failed.
-let settled = false;
-watch(
-  list.state,
-  (state) => {
-    if (state === 'loading' || settled) return;
-    settled = true;
-    if (state === 'failed') emit('failed', list.error.value);
-    else emit('ready');
-  },
-  { immediate: true },
-);
+firstAnswer(list, () => emit('ready'), (error) => emit('failed', error));
 
 const text = ref(name.value.text);
 const match = ref(name.value.match);

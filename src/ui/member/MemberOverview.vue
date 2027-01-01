@@ -14,7 +14,7 @@ import { useMember } from './context';
 import DutyList from './DutyList.vue';
 import FaceGrid from './FaceGrid.vue';
 import FactList from './FactList.vue';
-import { factTitle, FORMS, OWN_TEXT } from './forms';
+import { factTitle, formHref, FORMS, OWN_TEXT } from './forms';
 import GuildList from './GuildList.vue';
 import LatestPosts from './LatestPosts.vue';
 import LogLines from './LogLines.vue';
@@ -30,6 +30,8 @@ provide(TALK, {
 });
 const known = computed(() => ({ ...numbers.value, ...profile.numbers }));
 const to = (tab: MemberTab, part = '') => viewHref({ name: 'member', id: profile.id, tab, part });
+/** Only the owner can change a part, and not every part has a form. */
+const edit = (form: string | undefined) => (form && profile.own ? formHref(form, profile.id) : undefined);
 
 const own = computed(() => readTemplate(profile.template));
 const chosen = computed(() => [...new Set(profile.parts)]);
@@ -55,9 +57,9 @@ const beside = computed(() => chosen.value.filter((part) => THERE[part]?.() ?? p
 <template>
   <div class="overview">
     <div class="main-parts">
-      <ProfilePart v-if="profile.announcement && chosen.includes('Gsa')" title="Announcement" :form="FORMS.Gsa"><RichText :html="profile.announcement" /></ProfilePart>
-      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="one.wide" :title="one.title" :form="OWN_TEXT"><RichText :html="one.html" /></ProfilePart></template>
-      <ProfilePart v-if="profile.staffBio && chosen.includes('StaffProfile')" title="Staff bio" :form="FORMS.StaffProfile"><RichText :html="profile.staffBio" /></ProfilePart>
+      <ProfilePart v-if="profile.announcement && chosen.includes('Gsa')" title="Announcement" :edit="edit(FORMS.Gsa)"><RichText :html="profile.announcement" /></ProfilePart>
+      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="one.wide" :title="one.title" :edit="edit(OWN_TEXT)"><RichText :html="one.html" /></ProfilePart></template>
+      <ProfilePart v-if="profile.staffBio && chosen.includes('StaffProfile')" title="Staff bio" :edit="edit(FORMS.StaffProfile)"><RichText :html="profile.staffBio" /></ProfilePart>
       <LatestPosts />
       <PostComments v-if="chosen.includes('PostsList')" />
     </div>
@@ -82,9 +84,9 @@ const beside = computed(() => chosen.value.filter((part) => THERE[part]?.() ?? p
         <ProfilePart v-else-if="part === 'PointsLog'" title="Points log" :href="gb(`/members/logs/pointslog/${profile.id}`)"><LogLines :lines="profile.pointsLog" /></ProfilePart>
         <ProfilePart v-else-if="part === 'Portfolio'" title="Portfolio"><div class="tiles"><EntryTile v-for="entry in profile.portfolio" :key="entry.key" :entry="entry" with-game small /></div></ProfilePart>
         <ProfilePart v-else-if="part === 'FeaturedSubs'" title="Featured" :count="known.featured" :href="to('featured')"><div class="tiles"><EntryTile v-for="entry in profile.featured" :key="entry.key" :entry="entry" with-game small /></div></ProfilePart>
-        <ProfilePart v-else :title="factTitle(part)" :form="FORMS[part]"><FactList :facts="profile.facts[part]!" /></ProfilePart>
+        <ProfilePart v-else :title="factTitle(part)" :edit="edit(FORMS[part])"><FactList :facts="profile.facts[part]!" /></ProfilePart>
       </template>
-      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="!one.wide" :title="one.title" :form="OWN_TEXT"><RichText :html="one.html" /></ProfilePart></template>
+      <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="!one.wide" :title="one.title" :edit="edit(OWN_TEXT)"><RichText :html="one.html" /></ProfilePart></template>
       <section v-if="own.apps" class="part"><p class="muted">{{ own.apps === 1 ? 'One app on this profile only works' : `${own.apps} apps on this profile only work` }} on GameBanana's own page. <a class="link" :href="original(`/members/${profile.id}`)">Open it there</a></p></section>
     </div>
   </div>

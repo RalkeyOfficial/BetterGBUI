@@ -105,12 +105,15 @@ export async function readGame(id: number, signal?: AbortSignal): Promise<GamePa
 }
 export const loadGame = (id: number): Promise<GamePage> => kept(keys.game(id), (signal) => readGame(id, signal));
 
+/** These do something else than GameBanana's names for them say. */
+const SORT_NAMES: Record<string, string> = { Studio_HighestRank: 'Worst rank first', Studio_LowestRank: 'Without a rank first' };
+
 export async function readConfig(model: string): Promise<ListConfig> {
   const config = await apiGet<any>(`${model}/ListFilterConfig`);
   if (!Array.isArray(config?._aSorts)) throw new ApiError('shape');
   const filters = list(config._aFilters);
   return {
-    sorts: config._aSorts.map((s: any) => ({ value: s._sAlias, name: s._sTitle })),
+    sorts: config._aSorts.map((s: any) => ({ value: s._sAlias, name: SORT_NAMES[s._sAlias] ?? s._sTitle })),
     switches: filters.filter((f) => f._sType === 'bool').map((f) => ({ key: f._sAlias, name: f._sTitle })),
     selects: filters
       .filter((f) => f._sType === 'select')

@@ -14,7 +14,7 @@ const { profile, counts } = useMember();
 
 const hrefOf = (part: string) => viewHref({ name: 'member', id: profile.id, tab: 'submissions', part });
 const chips = computed(() => {
-  const known = sectionChips(profile.id, counts.value);
+  const known = sectionChips(counts.value, hrefOf);
   // The address can ask for any section.
   const extra = props.part && !known.some((chip) => chip.model === props.part) ? [{ model: props.part, name: sectionOf(props.part).name, href: hrefOf(props.part) }] : [];
   return [{ model: '', name: 'All', href: hrefOf('') }, ...known, ...extra];

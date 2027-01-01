@@ -135,3 +135,81 @@ test('a kind of post in the address is always one of the choices', async ({ page
   await open(page, '/discussions?_sModelName=Review');
   await expect(chosen).toHaveText('Reviews');
 });
+
+const lists = (page: Page) => view(page).getByRole('navigation', { name: 'Studios' });
+const rows = (page: Page) => view(page).locator('.studio-ranks tbody tr');
+const columns = (page: Page) => view(page).locator('.studio-ranks thead th button:visible');
+
+test('the lists about studios each have an address, and Back returns', async ({ page }) => {
+  await open(page, '/clubs');
+  await expect(items(page).first()).toBeVisible();
+  await expect(lists(page)).toHaveCount(0);
+  await tabs(page).getByRole('link', { name: 'Studios' }).click();
+  await expect(lists(page).getByRole('link')).toHaveText(['All studios', 'Ranks', 'Awards', 'Open positions']);
+  await expect(lists(page).locator('[aria-current]')).toHaveText('All studios');
+  for (const [name, path, title] of [['Ranks', '/studios/ranks', 'Studio ranks'], ['Awards', '/studios/logs/awards', 'Studio awards'], ['Open positions', '/studios/all-open-positions', 'Open positions']] as const) {
+    await lists(page).getByRole('link', { name }).click();
+    await expect(page).toHaveURL(SITE + path);
+    await expect(page).toHaveTitle(`${title} - GameBanana`);
+    await expect(lists(page).locator('[aria-current]')).toHaveText(name);
+    await expect(view(page).getByRole('region', { name })).toBeVisible();
+  }
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(view(page).getByRole('heading', { name: 'November 2026' })).toBeVisible();
+});
+
+test('ranks start with what was posted lately, and follow the choices', async ({ page, server }) => {
+  await open(page, '/studios/ranks');
+  await expect(rows(page).first()).toBeVisible();
+  await expect(columns(page)).toHaveText(['Submissions ↓', 'Views', 'Downloads', 'Comments', 'Likes']);
+  await expect(rows(page).first()).toContainText('1▲2');
+  await expect(rows(page).first().getByRole('link')).toHaveAttribute('href', `${SITE}/studios/1`);
+  await expect(rows(page).nth(1)).toContainText('2▼1');
+  expect(asked(server, 'Studio/AllRanks')[0]).toMatchObject({ _sSort: 'RecentCount', '_aFilters[Section]': 'all' });
+  await view(page).getByRole('button', { name: 'Views' }).click();
+  await expect(page).toHaveURL(`${SITE}/studios/ranks?_sSort=RecentViewCount`);
+  await expect.poll(() => asked(server, 'Studio/AllRanks').at(-1)).toMatchObject({ _sSort: 'RecentViewCount' });
+  await view(page).getByLabel('Section').selectOption('Mods');
+  await expect.poll(() => asked(server, 'Studio/AllRanks').at(-1)).toMatchObject({ _sSort: 'RecentViewCount', '_aFilters[Section]': 'Mod' });
+  await expect(page).toHaveURL(/Section%5D=Mod/);
+  await view(page).getByRole('button', { name: 'All time' }).click();
+  await expect.poll(() => asked(server, 'Studio/AllRanks').at(-1)).toMatchObject({ _sSort: 'ViewCount' });
+  await view(page).getByRole('button', { name: 'Submissions' }).click();
+  await view(page).getByRole('button', { name: 'Average' }).click();
+  await expect.poll(() => asked(server, 'Studio/AllRanks').at(-1)).toMatchObject({ _sSort: 'AverageViewCount' });
+  await expect(columns(page)).toHaveText(['Views ↓', 'Downloads', 'Comments', 'Likes']);
+});
+
+test('on a phone ranks show one column, with a field for the order', async ({ page, server }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, '/studios/ranks');
+  await expect(columns(page)).toHaveText(['Submissions ↓']);
+  await view(page).getByLabel(/^Order/).selectOption('Likes');
+  await expect(columns(page)).toHaveText(['Likes ↓']);
+  await expect.poll(() => asked(server, 'Studio/AllRanks').at(-1)).toMatchObject({ _sSort: 'RecentLikeCount' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test('awards stand by month, the latest first', async ({ page }) => {
+  await open(page, '/studios/logs/awards');
+  const months = view(page).locator('.award-month');
+  await expect(months).toHaveCount(8);
+  await expect(months.first().getByRole('heading')).toHaveText('November 2026');
+  await expect(months.first().getByRole('listitem')).toHaveText(['Studio 1Modder of the Month', 'Studio 2Tutor of the Month', 'Studio 3Sounder of the Month', 'Studio 4Spriter of the Month']);
+  await expect(months.first().getByRole('link').first()).toHaveAttribute('href', `${SITE}/studios/1`);
+});
+
+test('open positions lead to those of the studio', async ({ page }) => {
+  await open(page, '/studios/all-open-positions');
+  const first = view(page).locator('.studio-openings > li').first();
+  await expect(first.locator('.guild-jobs > li')).toHaveText([/Modelling for Celeste\s*We need Modelling/, /Music for Celeste/]);
+  await first.getByRole('link', { name: 'Studio 1' }).click();
+  await expect(page).toHaveURL(`${SITE}/studios/open-positions/1`);
+  await expect(view(page).getByRole('heading', { level: 1 })).toHaveText('Studio 1');
+});
+
+test('a list of studios that fails on the first page gives way to the original', async ({ page, server }) => {
+  server.set('Studio/AllRanks', { status: 500 });
+  await open(page, '/studios/ranks');
+  await expect(page.locator('#MainContent h1')).toHaveText('Original /studios/ranks');
+});
