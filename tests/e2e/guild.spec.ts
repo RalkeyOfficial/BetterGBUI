@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { asLeader, asOwner, bareGuild, fullGuild, type Model, OWNER, position } from '../fixtures/guilds.ts';
-import { FULL } from '../fixtures/posts.ts';
+import { commentsOf, FULL } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { asGuest, expect, faint, fixture, SITE, test } from './extension';
 
@@ -248,4 +248,24 @@ test('who turned styles off on GameBanana still gets simple colours, as there', 
   await expect(looks(page).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   await expect(looks(page).getByRole('link')).toHaveText('You turned these off on GameBanana');
   await expect(heading(page)).toHaveCSS('color', OURS);
+});
+
+test('the banner has its own size, and its own row on a phone', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const sign = head(page).locator('.guild-sign');
+    await sign.evaluate((el) => Object.assign(el.style, { width: '160px', height: '40px' }));
+    const [picture, name] = [(await sign.boundingBox())!, (await heading(page).boundingBox())!];
+    expect(picture.width).toBe(160);
+    if (width === 390) expect(picture.y + picture.height).toBeLessThanOrEqual(name.y);
+    else expect(picture.x + picture.width).toBeLessThan(name.x);
+  }
+});
+
+test('comments of the owner are marked as such', async ({ page, server }) => {
+  server.set('Studio/20/Posts', commentsOf(3));
+  await open(page);
+  await view(page).locator('.comments').scrollIntoViewIfNeeded();
+  await expect(view(page).locator('.comments .comment').first().locator('.role').first()).toHaveText('Owner');
 });

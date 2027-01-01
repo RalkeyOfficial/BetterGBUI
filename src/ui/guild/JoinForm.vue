@@ -44,7 +44,7 @@ watch(standing, (now) => (now === 'asked' || now === 'member' || now === 'leader
     <form class="ask guild-form" @submit.prevent="send">
       <label v-if="asks">
         <span>Why do you want to join? {{ guild.join === 'reason' ? 'Required' : 'Optional' }}</span>
-        <textarea v-model="reason" rows="5" :required="guild.join === 'reason'" />
+        <textarea v-model="reason" autofocus rows="5" :required="guild.join === 'reason'" />
         <small>What you made, what you are good at, and links to your work. The leaders read this.</small>
       </label>
       <p v-else>Anyone can join. You are a member right away.</p>

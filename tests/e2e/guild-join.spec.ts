@@ -100,6 +100,7 @@ test('a reason that has to be there', async ({ page, server }) => {
   await open(page);
   await head(page).getByRole('button', { name: 'Ask to join' }).click();
   await expect(form(page)).toContainText('Required');
+  await expect(form(page).getByRole('textbox')).toBeFocused();
   await expect(send(page)).toBeDisabled();
   await form(page).getByRole('textbox').fill('   ');
   await expect(send(page)).toBeDisabled();

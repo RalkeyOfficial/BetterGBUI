@@ -58,5 +58,5 @@ export const isMember: ComputedRef<boolean> = computed(() => account.value?.logg
 /** These have votes or scores instead. */
 export const WITHOUT_LIKES = ['Poll', 'Idea', 'Review'];
 
-const AUTHORS: Record<string, string> = { Question: 'Asker', Request: 'Requester', Jam: 'Jam boss', Review: 'Reviewer', News: 'Reporter', Member: 'This member' };
+const AUTHORS: Record<string, string> = { Question: 'Asker', Request: 'Requester', Jam: 'Jam boss', Review: 'Reviewer', News: 'Reporter', Member: 'This member', Studio: 'Owner', Club: 'Owner' };
 export const authorWord = (model: string): string => AUTHORS[model] ?? 'Author';

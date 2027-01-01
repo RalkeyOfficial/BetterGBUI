@@ -168,15 +168,18 @@ test('a style that did not arrive can be tried again', async ({ page, server }) 
 
 const PATTERN = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC")';
 
-test("a style that changes nothing we take over has no On and Off", async ({ page, server }) => {
+test('a style that changes nothing we take over is not mentioned', async ({ page, server }) => {
   server.set('/css/Profile.css', {
     body: `body { background: rgb(19, 26, 32) ${PATTERN}; color: rgb(226, 226, 226); font-family: "Open Sans", sans-serif } h1, h2 { font-family: inherit } a { color: rgb(255, 224, 51) }`,
   });
   dress(server, 2, '.nothing { color: red }');
-  await open(page);
-  await expect(looks(page).getByRole('link', { name: 'See it as they made it' })).toBeVisible();
-  await expect(looks(page).getByRole('button')).toHaveCount(0);
-  await expect(root(page)).not.toHaveClass(/dressed/);
+  for (let times = 0; times < 2; times++) {
+    await open(page);
+    await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some((key) => key.includes('style-2.css')))).toBe(true);
+    await expect(heading(page)).toBeVisible();
+    await expect(looks(page)).toHaveCount(0);
+    await expect(root(page)).not.toHaveClass(/dressed/);
+  }
 });
 
 test('a style cannot hide, move or cover anything', async ({ page, server }) => {

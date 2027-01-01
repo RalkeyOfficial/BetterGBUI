@@ -22,7 +22,7 @@ const chosen = computed({
     <span v-if="state === 'unknown'">Could not find out whether {{ has }} a style.</span>
     <span v-else>{{ title }}<template v-if="state === 'failed'"> could not be copied.</template></span>
     <button v-if="state === 'failed' || state === 'unknown'" type="button" class="link" @click="emit('retry')">Try again</button>
-    <Choices v-else-if="state !== 'plain'" v-model="chosen" label="Style" :options="[...CHOICES]" />
+    <Choices v-else v-model="chosen" label="Style" :options="[...CHOICES]" />
     <a v-if="turnedOff && account?.id" class="link" :href="gb(`/members/settings/navoptions/${account.id}`)">You turned these off on GameBanana</a>
     <a v-else-if="state !== 'unknown'" class="link" :href="href">{{ theirs }}</a>
   </div>

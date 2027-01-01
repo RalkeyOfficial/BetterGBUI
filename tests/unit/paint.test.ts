@@ -6,6 +6,8 @@ test.each([
   ['url("https://pictures.example/a.png")', 'url("https://pictures.example/a.png")'],
   ['url("http://pictures.example/a.png")', 'url("https://pictures.example/a.png")'],
   ['url("data:image/png;base64,iVBORw0KGgo=")', 'url("data:image/png;base64,iVBORw0KGgo=")'],
+  ['url("data:image/svg+xml,%3Csvg xmlns=\'x\' width=\'4\'/%3E")', 'url("data:image/svg+xml,%3Csvg xmlns=\'x\' width=\'4\'/%3E")'],
+  [String.raw`url("data:image/svg+xml,<svg width=\"4\"/>")`, 'url("data:image/svg+xml,<svg width=%224%22/>")'],
   ['url("data:text/html,<b>x</b>")', 'none'],
   ['url("javascript:alert(1)")', 'none'],
   ['image-set(url("https://pictures.example/a.png") 1x)', 'none'],

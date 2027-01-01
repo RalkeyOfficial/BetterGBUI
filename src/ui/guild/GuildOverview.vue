@@ -65,7 +65,7 @@ const month = (time: number) => new Date(time * 1000).toLocaleDateString('en', {
       <ProfilePart v-if="guild.about.trim() && chosen.has('Blurb')" title="About" :edit="edit"><RichText :html="guild.about" /></ProfilePart>
       <template v-for="(one, i) in own.texts" :key="i"><ProfilePart v-if="one.wide" :title="one.title" :edit="edit"><RichText :html="one.html" /></ProfilePart></template>
       <ProfilePart v-if="guild.picks.length && chosen.has('FeaturedSubs')" title="Picked by the leaders" :edit="edit">
-        <div class="tiles"><EntryTile v-for="entry in picks" :key="entry.key" :entry="entry" with-game /></div>
+        <div class="tiles"><EntryTile v-for="entry in picks" :key="entry.key" :entry="entry" with-game awards /></div>
         <p v-if="picks.length < guild.picks.length" class="guild-more"><button type="button" class="btn" @click="all = true">Show all {{ guild.picks.length }}</button></p>
       </ProfilePart>
       <GuildPosts v-if="studio" />

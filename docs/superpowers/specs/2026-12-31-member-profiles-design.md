@@ -131,7 +131,7 @@ Name, "Banned", since when, for how long and the notice. No buttons, numbers or 
 - `dress.js` in the mockup has the rules. Text has 7 to 1 contrast with its box, and titles, links and quiet text 4.5 to 1. A colour below that is moved towards white or black until it is enough. On a box of a middle shade even black and white do not reach 7 to 1. There the better of the two is used, which is always above 4.5. This includes the colours a member chose for their titles.
 - Only values we have read and checked reach our page: colours, sizes, gradients, names of fonts, and pictures over https or written into the style itself (`data:image/`). An address with http becomes https, as the browser does on GameBanana. Never a rule from the style itself.
 - It counts for the whole profile below the top bar, on every tab, and is gone on the next page.
-- A style that changes nothing we take over has no "On" and "Off", only "See it as they made it".
+- A style that changes nothing we take over is not mentioned at all.
 
 ### Fonts
 

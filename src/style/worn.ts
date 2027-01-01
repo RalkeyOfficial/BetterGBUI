@@ -21,8 +21,8 @@ export interface Styled {
   /** GameBanana's own style files, which it builds on. */
   css: () => Promise<string[]>;
 }
-/** `plain` is a style that changes nothing we take over. */
-export type StyleState = 'none' | 'unknown' | 'loading' | 'on' | 'off' | 'failed' | 'plain';
+/** `none` is also a style that changes nothing we take over. */
+export type StyleState = 'none' | 'unknown' | 'loading' | 'on' | 'off' | 'failed';
 
 interface Kept {
   measured: Measured;
@@ -118,7 +118,7 @@ export function useStyle(owner: Readonly<Ref<Styled | null>>) {
     if (!on.value) return 'off';
     if (found.value === undefined) return 'loading';
     if (found.value === 'failed') return 'failed';
-    return found.value ? 'on' : 'plain';
+    return found.value ? 'on' : 'none';
   });
   watch(dress, (now) => (worn.value = now), { immediate: true, flush: 'sync' });
   onScopeDispose(() => (worn.value = null));

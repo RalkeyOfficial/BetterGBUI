@@ -30,12 +30,13 @@ function layersOf(value: string): string[] {
 
 const ADDRESS = /^url\("((?:[^"\\]|\\.)*)"\)$/;
 const GRADIENT = /^(repeating-)?(linear|radial|conic)-gradient\([\w\s(),.%/+-]*\)$/;
-const WRITTEN_OUT = /^data:image\/[\w.+-]+[;,][^"\\\s]*$/;
+const WRITTEN_OUT = /^data:image\/[\w.+-]+[;,][^"\\\r\n]*$/;
 
 function safeLayer(layer: string): string {
   if (GRADIENT.test(layer)) return layer;
   const address = ADDRESS.exec(layer)?.[1]?.replace(/\\(.)/g, '$1') ?? '';
-  const safe = WRITTEN_OUT.test(address) ? address : address.startsWith('data:') ? '' : safeAddress(address);
+  const written = address.replaceAll('"', '%22');
+  const safe = WRITTEN_OUT.test(written) ? written : address.startsWith('data:') ? '' : safeAddress(address);
   return safe ? `url("${safe}")` : 'none';
 }
 
