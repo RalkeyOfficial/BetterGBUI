@@ -142,7 +142,7 @@ test('from one member to the next nothing of the first is left', async ({ page, 
 });
 
 test('a style is there at once when you come back, and asked for once', async ({ page, server }) => {
-  server.set('Member/UiConfig', (query) => (query.get('_sUrl') === '/members/2' ? { body: { ...fixture('Member/UiConfig'), _sUberstyleUrl: 'http://files.localhost:47200/style-2.css' } } : undefined));
+  server.set('Member/UiConfig', (query) => (query.get('_sUrl') === '/members/2' ? { body: { ...fixture('Member/UiConfig'), _sUberstyleUrl: 'http://files.localhost:17200/style-2.css' } } : undefined));
   complete(server, 2);
   server.set('/style-2.css', { body: 'h1 { color: rgb(255, 120, 120) } p { color: white }' });
   await open(page);

@@ -6,7 +6,7 @@ import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
 import { answerPost } from './posts.ts';
 
-export const PORT = 47200;
+export const PORT = 17200;
 export const SITE = `http://localhost:${PORT}`;
 
 const API = join(import.meta.dirname, 'api');

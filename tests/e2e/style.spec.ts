@@ -7,7 +7,7 @@ import type { FakeSite } from '../fixtures/server.ts';
 import { asGuest, expect, faint, fixture, SITE, test } from './extension';
 
 const FONT = readFileSync(join(import.meta.dirname, '../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'));
-const FILES = 'http://files.localhost:47200';
+const FILES = 'http://files.localhost:17200';
 const heading = (page: Page) => page.locator('bgbui-view').getByRole('heading', { level: 1 });
 const root = (page: Page) => page.locator('bgbui-view .bgbui-root > div');
 const looks = (page: Page) => page.locator('bgbui-view .looks');
@@ -24,7 +24,7 @@ function dress(server: FakeSite, id: number, css: string, more: object = {}): vo
 
 test('a style is read as the browser applies it, with its fonts', async ({ page, server }) => {
   server.set('/css/Profile.css', { body: 'h1 { color: white } #PageTitle { font-family: serif }' });
-  server.set('/more.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:47200/halo.woff2) }' });
+  server.set('/more.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:17200/halo.woff2) }' });
   server.set('/halo.woff2', { body: FONT });
   dress(server, 2, `@import url(more.css); #Headline h1 { color: rgb(120, 230, 90); font-family: "Halo" } p { color: white }`);
   await open(page);
@@ -93,10 +93,10 @@ test('a profile starts in our look and changes once, and only the edges of the b
 });
 
 test('a style counts for the whole profile, and is gone on the next page', async ({ page, server }) => {
-  dress(server, 2, `${RED.replace('rgb(0, 0, 60)', 'rgba(0, 0, 60, 0.6)')} body { background: url(http://files.localhost:47200/wall.png) }`);
+  dress(server, 2, `${RED.replace('rgb(0, 0, 60)', 'rgba(0, 0, 60, 0.6)')} body { background: url(http://files.localhost:17200/wall.png) }`);
   await open(page);
   await expect(heading(page)).toHaveCSS('color', THEIR_RED);
-  await expect(page.locator('bgbui-view .wall')).toHaveCSS('background-image', /files\.localhost:47200\/wall\.png/);
+  await expect(page.locator('bgbui-view .wall')).toHaveCSS('background-image', /files\.localhost:17200\/wall\.png/);
   await expect(page.locator('bgbui-view .foot')).toHaveCSS('background-color', /, 0\.86\)$/);
   await expect(page.locator('bgbui-bar .bar')).toHaveCSS('color', OURS);
   await moveTo(page, '/games');
@@ -211,7 +211,7 @@ test('a style cannot hide, move or cover anything', async ({ page, server }) => 
 });
 
 test('the look of one member never ends up on another', async ({ page, server }) => {
-  const font = (name: string) => `@font-face { font-family: ${name}; src: url(http://cache1.localhost:47200/halo.woff2) }`;
+  const font = (name: string) => `@font-face { font-family: ${name}; src: url(http://cache1.localhost:17200/halo.woff2) }`;
   server.set('/halo.woff2', { body: FONT });
   server.set('Member/UiConfig', (query) => {
     const id = /^\/members\/([23])$/.exec(query.get('_sUrl') ?? '')?.[1];
@@ -235,7 +235,7 @@ test('the look of one member never ends up on another', async ({ page, server })
 });
 
 test('a picture behind the name is a banner above it', async ({ page, server }) => {
-  dress(server, 2, `${RED} #Headline { background: url(http://files.localhost:47200/head.png) center / cover }`);
+  dress(server, 2, `${RED} #Headline { background: url(http://files.localhost:17200/head.png) center / cover }`);
   await open(page);
   await expect(page.locator('bgbui-view .headline')).toHaveCSS('background-image', /head\.png/);
 });

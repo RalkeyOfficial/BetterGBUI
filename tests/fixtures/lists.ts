@@ -1,6 +1,6 @@
 // Made-up answers for everything that depends on what is asked for: lists, games and categories.
 
-const SITE = 'http://localhost:47200';
+const SITE = 'http://localhost:17200';
 const NOW = Math.floor(Date.now() / 1000);
 const DAY = 86_400;
 const PER_PAGE = 15;

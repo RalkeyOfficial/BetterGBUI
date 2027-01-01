@@ -11,7 +11,7 @@
     "build": "wxt build -b chrome && wxt build -b firefox",
     "check": "wxt prepare && vue-tsc --noEmit",
     "test": "vitest run",
-    "build:test": "WXT_ORIGIN=http://localhost:47200 wxt build -b chrome --mode test && WXT_ORIGIN=http://localhost:47200 wxt build -b firefox --mode test",
+    "build:test": "WXT_ORIGIN=http://localhost:17200 wxt build -b chrome --mode test && WXT_ORIGIN=http://localhost:17200 wxt build -b firefox --mode test",
     "test:e2e": "playwright test",
     "test:firefox": "node --test --test-concurrency=1 \"tests/firefox/*.test.mjs\"",
     "test:all": "npm run check && npm test && npm run build:test && npm run test:e2e && npm run test:firefox",

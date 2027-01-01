@@ -2,7 +2,7 @@
 import { record } from './lists.ts';
 import { maker, ME } from './posts.ts';
 
-const SITE = 'http://localhost:47200';
+const SITE = 'http://localhost:17200';
 const NOW = Math.floor(Date.now() / 1000);
 const DAY = 86_400;
 

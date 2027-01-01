@@ -187,7 +187,7 @@ test('a studio is followed, by its leaders too but not by its owner', async ({ p
   await expect(head(page).getByRole('button', { name: /^Subscri/ })).toHaveCount(0);
 });
 
-const FILES = 'http://files.localhost:47200';
+const FILES = 'http://files.localhost:17200';
 const RED = 'h1 { color: rgb(255, 120, 120) }';
 const OURS = 'rgb(237, 237, 237)';
 const COLORS = { PageTitleColor: '#ff7878', BodyBackground: '#000040' };

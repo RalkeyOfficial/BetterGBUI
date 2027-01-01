@@ -161,8 +161,8 @@ test('the row of pictures of a mod, dragged with the mouse', async () => {
 test("a member's own style, with its font", async () => {
   site.reset();
   const config = JSON.parse(readFileSync(new URL('../fixtures/api/Member/UiConfig.json', import.meta.url), 'utf8'));
-  site.set('Member/UiConfig', { body: { ...config, _sUberstyleUrl: 'http://files.localhost:47200/style-2.css' } });
-  site.set('/style-2.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:47200/halo.woff2) } #Headline h1 { color: rgb(120, 230, 90); font-family: Halo } p { color: white }' });
+  site.set('Member/UiConfig', { body: { ...config, _sUberstyleUrl: 'http://files.localhost:17200/style-2.css' } });
+  site.set('/style-2.css', { body: '@font-face { font-family: Halo; src: url(http://cache1.localhost:17200/halo.woff2) } #Headline h1 { color: rgb(120, 230, 90); font-family: Halo } p { color: white }' });
   site.set('/halo.woff2', { body: readFileSync(new URL('../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', import.meta.url)) });
   await ff.open('/members/2');
   const name = await ff.inShadow('bgbui-view', 'h1');
@@ -173,7 +173,7 @@ test("a member's own style, with its font", async () => {
 test('the style of a studio, and the simple colours of another', async () => {
   site.reset();
   const config = JSON.parse(readFileSync(new URL('../fixtures/api/Member/UiConfig.json', import.meta.url), 'utf8'));
-  site.set('Member/UiConfig', (query) => ({ body: { ...config, _sUberstyleUrl: query.get('_sUrl') === '/studios/20' ? 'http://files.localhost:47200/style-20.css' : '' } }));
+  site.set('Member/UiConfig', (query) => ({ body: { ...config, _sUberstyleUrl: query.get('_sUrl') === '/studios/20' ? 'http://files.localhost:17200/style-20.css' : '' } }));
   site.set('/style-20.css', { body: '#Headline h1 { color: rgb(120, 230, 90) } p { color: white }' });
   site.set('/css/Profile.css', { body: 'h1 { color: var(--PageTitleColor, white) } body { background: var(--BodyBackground, #222) }' });
   site.set('Studio/20/ProfilePage', { body: fullGuild('Studio', 20) });

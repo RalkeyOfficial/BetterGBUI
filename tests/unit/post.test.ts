@@ -33,9 +33,9 @@ test('a mod with everything', () => {
   expect(post.featured.map((f) => f.name)).toEqual(["Today's Pick", 'Best of Yesterday']);
   expect(post.media.map((m) => [m.kind, m.large])).toEqual([
     ['youtube', 'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg'],
-    ['picture', 'http://localhost:47200/pictures/shot-1.jpg'],
-    ['picture', 'http://localhost:47200/pictures/shot-2.jpg'],
-    ['picture', 'http://localhost:47200/pictures/shot-3.jpg'],
+    ['picture', 'http://localhost:17200/pictures/shot-1.jpg'],
+    ['picture', 'http://localhost:17200/pictures/shot-2.jpg'],
+    ['picture', 'http://localhost:17200/pictures/shot-3.jpg'],
   ]);
   expect(post.credits.map((g) => [g.name, g.people.length])).toEqual([['Key Authors', 2], ['Helpers', 6]]);
   expect(post.credits[1]!.people[0]).toMatchObject({ name: 'Helper 1', role: 'Tester', url: 'https://example.com/helper' });
@@ -48,7 +48,7 @@ test('a file', () => {
     name: 'file_1.zip',
     clean: true,
     warnings: [{ text: 'May contain programs', files: ['a/setup.exe', 'a/tool.dll'] }],
-    installers: [{ alias: 'Hedge', name: 'Hedge Mod Manager', url: 'hedge:http://localhost:47200/mmdl/1', remote: false }, { alias: 'Tails', remote: true }],
+    installers: [{ alias: 'Hedge', name: 'Hedge Mod Manager', url: 'hedge:http://localhost:17200/mmdl/1', remote: false }, { alias: 'Tails', remote: true }],
   });
   expect(third).toMatchObject({ warnings: [], installers: [], version: '' });
 });
@@ -172,7 +172,7 @@ test('missing or odd fields do not break a post', () => {
 
 test('members', () => {
   expect(toMember(maker(3, { _sUpicUrl: 'https://a.b/u.png', _sHovatarUrl: 'https://a.b/h.png', _sHdAvatarUrl: 'https://a.b/hd.png', _sUserTitle: 'King' }))).toEqual({
-    id: 3, name: 'Maker 3', url: 'http://localhost:47200/members/3', avatar: 'https://a.b/hd.png', hoverAvatar: 'https://a.b/h.png', namePicture: 'https://a.b/u.png', title: 'King', signature: '',
+    id: 3, name: 'Maker 3', url: 'http://localhost:17200/members/3', avatar: 'https://a.b/hd.png', hoverAvatar: 'https://a.b/h.png', namePicture: 'https://a.b/u.png', title: 'King', signature: '',
   });
   expect(toMember(null)).toBeNull();
   expect(toMember({ _sName: '' })).toBeNull();

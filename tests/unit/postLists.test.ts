@@ -93,7 +93,7 @@ test('more around a post', async () => {
     ['More from Maker 7', 'https://gamebanana.com/mods?_aFilters%5BGeneric_Submitter%5D=7', 4],
     ['WiPs from Maker 7', 'https://gamebanana.com/wips?_aFilters%5BGeneric_Submitter%5D=7', 2],
     ['More from Hill Studio', 'https://gamebanana.com/mods?_aFilters%5BGeneric_Studio%5D=3', 4],
-    ['More in Sonic', 'http://localhost:47200/mods/cats/20', 4],
+    ['More in Sonic', 'http://localhost:17200/mods/cats/20', 4],
   ]);
   // Another post of the same member finds it known, so this one is still in it.
   expect((await parts[0]!.load()).map((e) => e.id)).toEqual([1, 2, 3]);
