@@ -1,26 +1,19 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query';
-import { ref } from 'vue';
 import { gb } from '../../origin';
-import { queryClient } from '../../queries/client';
-import { type Account, withheldQuery } from '../../session';
+import type { Account } from '../../session';
 import { markSeen } from '../account';
 import Icon from '../Icon.vue';
 import MenuButton from '../MenuButton.vue';
 import BellList from './BellList.vue';
 
-const props = defineProps<{ account: Account }>();
-
-const opened = ref(false);
-// An extra. The number is also on the avatar menu.
-const { data: reminders } = useQuery(() => ({ ...withheldQuery(props.account.id), enabled: opened.value }), queryClient);
+defineProps<{ account: Account }>();
 </script>
 
 <template>
-  <MenuButton label="Notifications" icon="bell" icon-only :dot="account.unseen.notifications || account.unseen.activity ? 'new' : undefined" dot-label="new" @open="opened = true">
+  <MenuButton label="Notifications" icon="bell" icon-only :dot="account.unseen.notifications || account.unseen.activity ? 'new' : undefined" dot-label="new">
     <BellList :member="account.id" />
     <hr />
-    <a :href="gb(`/members/reminders/${account.id}`)"><Icon name="clock" />Reminders<span v-if="reminders" class="count">{{ reminders }}</span></a>
+    <a :href="gb(`/members/reminders/${account.id}`)"><Icon name="clock" />Reminders</a>
     <a
       :href="gb('/activity')"
       @click="markSeen('activity', 'Member/Activity/MarkAsSeen')"

@@ -350,7 +350,7 @@ test('menus say what they list', async ({ page, server }) => {
   await expect(bar(page).getByText('Games you follow', { exact: true })).toBeVisible();
   await button(page, 'Notifications, new').click();
   await expect(bar(page).getByText('Notifications', { exact: true })).toBeVisible();
-  await expect(link(page, 'Reminders')).toHaveText('Reminders1');
+  await expect(link(page, 'Reminders')).toHaveText('Reminders');
   await expect(link(page, 'Reminders').locator('svg')).toBeVisible();
   await button(page, 'Messages, new').click();
   await expect(bar(page).getByText('Messages', { exact: true })).toBeVisible();

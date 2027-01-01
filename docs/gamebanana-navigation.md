@@ -72,7 +72,7 @@ All paths are under `https://gamebanana.com/apiv13/` and use the visitor's own l
 | `Member/UiConfig?_sUrl={path}` | `_bIsLoggedIn`, `_idMemberRow`, `_sAvatarUrl`, `_aSubscribedGames`, `_aTrendingGames`, `_aNavOptions._aSubscribedGameRowIdsOrdering`, `_aPointDetails._nPoints`, `_aLatestSystemUpdate`, `_aNavigator` (`_bHasUnseenNotifications`, `_bHasUnseenActivities`, and `_bHasUnseenDms` when there are new messages) |
 | `Member/PersonalNotifications?_nPage=` | `_aRecords[]` with `_aFocus` (name, link, picture, `_sInitialVisibility`), `_bIsSeen`, `_aRowIds` and `_aNotifications[]` with `_sSentence` (HTML), `_tsDate`, `_iPoints` and `_aLinks` (names by address, or an empty list). `_aMetadata._bIsComplete` marks the last page |
 | `DirectMessages` | `_aRecords[]` with `_idRow`, `_sSubject`, `_bIsSeen`, `_tsLastReply` and `_aParticipants[]` (`_sName`, `_sAvatarUrl`). Read from GameBanana's script, because the test account had none |
-| `Member/Reminders/Summary` | `_nWithheldSubmissions` |
+| `Member/Reminders/Summary` | `_nWithheldSubmissions`, for Account status in the avatar menu. It does not belong at Reminders: on 2027-01-01 that page said "No reminders!" while this was 1, because `Member/{id}/Reminders` answered with nothing at all |
 | `Member/BuddyOverview` | `_aMetadata._nTotalBuddyCount` and `_aMetadata._nPendingRequestsCount` |
 | `Member/Navigator/Personal` | `_sUsername`, `_sProfileUrl`, and `_sShortcuts` (HTML) for members who have that extra |
 | `Member/Navigator/Submissions` | `_aSubmissionLinks` by type with `_sPluralTitle`, `_sUrl`, `_nSubmissionCount`, the same fields in `_aSubcontentSubmissionLinks` and `_aCategorySubmissionLinks`, and `_nCollectionsCount` |
