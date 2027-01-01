@@ -15,6 +15,11 @@ export async function madeOld(all: QueryKey[]): Promise<void> {
   }
 }
 
+/** Asks at once for what is on screen, and marks the rest old. */
+export function askAgain(all: QueryKey[]): void {
+  for (const queryKey of all) void queryClient.invalidateQueries({ queryKey, refetchType: 'active' }).catch(() => {});
+}
+
 /** For when someone else turns out to be visiting. Nothing of the previous one is left for the next page. */
 export async function forgetOthers(): Promise<void> {
   const personal = (query: Query) => query.queryKey[0] !== 'kept' && query.queryKey[0] !== keys.account[0];

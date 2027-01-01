@@ -8,7 +8,8 @@ import { loadMayComment, loadOwnPage, loadStyleAddress } from '../../api/profile
 import type { GuildModel, GuildTab, View } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { original } from '../../origin';
-import { kept, queryClient } from '../../queries/client';
+import { askAgain } from '../../queries/changes';
+import { kept } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import { cssOf } from '../../style/paint';
 import { GROUND, type Styled, useStyle } from '../../style/worn';
@@ -111,7 +112,7 @@ provide(GUILD, {
   get refresh() {
     const { model, id } = shown.value!;
     // Only what is on screen is asked for at once. What loads it follows the address, so for one that was left it would load the wrong one.
-    return () => ['profile', 'members', 'rules'].forEach((name) => void queryClient.invalidateQueries({ queryKey: [...keys.guild(model, id), name], refetchType: 'active' }).catch(() => {}));
+    return () => askAgain(['profile', 'members', 'rules'].map((name) => [...keys.guild(model, id), name]));
   },
   get ask() {
     const guild = shown.value;

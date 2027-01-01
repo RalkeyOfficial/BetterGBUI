@@ -3,7 +3,7 @@ import { type QueryKey, useQuery } from '@tanstack/vue-query';
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../../src/api/client';
-import { after, madeOld, write } from '../../src/queries/changes';
+import { after, askAgain, madeOld, write } from '../../src/queries/changes';
 import { queryClient } from '../../src/queries/client';
 import { keys } from '../../src/queries/keys';
 import type { Account } from '../../src/session';
@@ -62,6 +62,19 @@ test('what is on screen stays as it is, and is asked for again the next time it 
   expect(second.data.value).toBe('before');
   expect(second.asked).toHaveLength(1);
   second.leave();
+});
+
+test('asking again asks at once for what is on screen, and only makes the rest old', async () => {
+  const page = show(['test', 'shown']);
+  page.asked[0]!('before');
+  queryClient.setQueryData(['test', 'left'], 1);
+  await flushPromises();
+  askAgain([['test', 'shown'], ['test', 'left']]);
+  await flushPromises();
+  expect(page.asked).toHaveLength(2);
+  expect(isOld(['test', 'left'])).toBe(true);
+  expect(queryClient.getQueryData(['test', 'left'])).toBe(1);
+  page.leave();
 });
 
 test('an answer that was on its way during the change does not count as fresh', async () => {

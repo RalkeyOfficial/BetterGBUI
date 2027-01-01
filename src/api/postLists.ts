@@ -16,13 +16,28 @@ export interface Update {
   /** HTML. */
   text: string;
   files: string[];
+  mayEdit: boolean;
+  mayTrash: boolean;
+  /** As GameBanana gave it. It wants this back with every change. */
+  raw: object;
 }
 export interface Todo {
   key: number;
   text: string;
   priority: string;
+  /** 1 low, 2 normal, 3 high. */
+  level: number;
   percent: number;
   done: boolean;
+  /** As 2027-01-31, or empty. */
+  deadline: string;
+  /** As #00b8e6, or empty. */
+  color: string;
+  sticky: boolean;
+  mayEdit: boolean;
+  mayTrash: boolean;
+  /** As GameBanana gave it. It wants this back with every change. */
+  raw: object;
 }
 export interface Issue {
   key: number;
@@ -46,6 +61,7 @@ export interface Row {
 
 const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
 const html = (value: unknown): string => (typeof value === 'string' ? value : '');
+const shaped = (value: unknown, shape: RegExp): string => (typeof value === 'string' && shape.test(value) ? value : '');
 
 export function toUpdate(record: any): Update | null {
   if (!record?._idRow) return null;
@@ -59,6 +75,9 @@ export function toUpdate(record: any): Update | null {
       .filter((c) => c.text),
     text: html(record._sText),
     files: list(record._aFiles).map((f) => text(f?._sFile)).filter(Boolean),
+    mayEdit: record._aAccess?.Update_Edit === true,
+    mayTrash: record._aAccess?.Update_Trash === true,
+    raw: record,
   };
 }
 
@@ -67,13 +86,28 @@ export const updateList =
   (page, signal) =>
     loadPage(`${model}/${id}/Updates`, { _nPage: page, _nPerpage: 5 }, toUpdate, signal);
 
+export function toTodo(record: any): Todo | null {
+  if (!record?._idRow) return null;
+  return {
+    key: record._idRow,
+    text: text(record._sText),
+    priority: text(record._sPriority),
+    level: count(record._nPriority) || 2,
+    percent: count(record._nCompletion),
+    done: record._bIsComplete === true,
+    deadline: shaped(record._dsDeadline, /^\d{4}-\d{2}-\d{2}$/),
+    color: shaped(record._sColor, /^#[\da-f]{6}$/i),
+    sticky: record._bIsSticky === true,
+    mayEdit: record._aAccess?.Todo_Edit === true,
+    mayTrash: record._aAccess?.Todo_Trash === true,
+    raw: record,
+  };
+}
+
 export const todoList =
   (model: string, id: number, done?: boolean): ListSource<Todo> =>
   (page, signal) =>
-    loadPage(`${model}/${id}/Todos`, { _nPage: page, _nPerpage: done === false ? 5 : 30, _bIsComplete: done }, (t: any) =>
-      t?._idRow ? { key: t._idRow, text: text(t._sText), priority: text(t._sPriority), percent: count(t._nCompletion), done: t._bIsComplete === true } : null,
-      signal,
-    );
+    loadPage(`${model}/${id}/Todos`, { _nPage: page, _nPerpage: done === false ? 5 : 30, _bIsComplete: done }, toTodo, signal);
 
 export function toIssue(record: any): Issue | null {
   if (!record?._idRow) return null;

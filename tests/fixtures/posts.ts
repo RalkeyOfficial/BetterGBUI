@@ -134,15 +134,16 @@ export const prizesOf = (total: number) =>
 export const giversOf = (total: number) => pageOf(total, (n) => ({ _nAmount: 100 * n, _tsDateAdded: NOW - n, ...(n !== 2 && { _aContributor: maker(n) }) }));
 export const votesOf = (total: number) => pageOf(total, (n) => ({ _iChoice: n % 2, _tsDateAdded: NOW - n * 60, ...(n !== 2 && { _aVoter: maker(n) }) }), 10);
 
-export const updatesOf = (total: number) =>
+export const updatesOf = (total: number, more: object = {}) =>
   pageOf(total, (n) => ({
     _idRow: n, _sName: `Update ${n}`, _sVersion: `1.${n}`, _tsDateAdded: NOW - n * DAY, _sText: `<p>Notes of ${n}</p>`,
     _aChangeLog: [{ cat: 'Bugfix', text: `Fixed ${n}` }, { cat: '-', text: 'Something else' }],
-    _aFiles: [{ _sFile: `update_${n}.zip` }],
+    _aFiles: [{ _idRow: n, _sFile: `update_${n}.zip` }], _aFileRowIds: [n], _bIsSignificant: true,
+    _aAccess: { Update_Edit: false, Update_Trash: false }, ...more,
   }), 5);
-export const todosOf = (open: number, done: number) => (query: URLSearchParams) => {
+export const todosOf = (open: number, done: number, more: object = {}) => (query: URLSearchParams) => {
   const only = query.get('_bIsComplete');
-  const all = Array.from({ length: open + done }, (_, i) => ({ _idRow: i + 1, _sText: `Todo ${i + 1}`, _sPriority: i ? 'Normal' : 'Urgent', _nCompletion: i === 1 ? 40 : 0, _bIsComplete: i >= open })).filter((t) => only === null || String(t._bIsComplete) === only);
+  const all = Array.from({ length: open + done }, (_, i) => ({ _idRow: i + 1, _sText: `Todo ${i + 1}`, _sPriority: i ? 'Normal' : 'Urgent', _nPriority: i ? '2' : '3', _nCompletion: i === 1 ? 40 : 0, _bIsComplete: i >= open, _aAccess: { Todo_Edit: false, Todo_Trash: false }, ...more })).filter((t) => only === null || String(t._bIsComplete) === only);
   return pageOf(all.length, (n) => all[n - 1]!, 30)(query);
 };
 export const issuesOf = (total: number, more: object = {}) =>
@@ -180,6 +181,7 @@ const STAMPS = [
 
 const LISTS: Record<string, (query: URLSearchParams) => { body: unknown }> = {
   Updates: updatesOf(7), Todos: todosOf(2, 1), Issues: issuesOf(12), Likes: peopleOf(20), Subscribers: peopleOf(3, '_aSubscriber'), Thanks: peopleOf(2), Collections: collectionsOf(5), Posts: commentsOf(23),
+  Files: () => ({ body: [file(1, { _sVersion: '1.2', _bIsArchived: false }), file(9, { _bIsArchived: true })] }),
 };
 
 /** The mod with everything. All other numbers below 1000 give a bare post. */

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { record } from '../fixtures/lists';
 import { bare, fullMod, maker } from '../fixtures/posts';
 import { toPost } from '../../src/api/post';
-import { collectionList, issueList, moreAround, personList, prizeList, todoList, updateList, voteList } from '../../src/api/postLists';
+import { collectionList, issueList, moreAround, personList, prizeList, todoList, toTodo, toUpdate, updateList, voteList } from '../../src/api/postLists';
 import { json, stubFetch } from './fetch';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -32,11 +32,24 @@ test('todos and issues', async () => {
     'Mod/1/Todos': answer([{ _idRow: 1, _sText: 'Add &amp; test', _sPriority: 'High', _nCompletion: 40, _bIsComplete: false }]),
     'Mod/1/Issues': answer([{ _idRow: 3, _sText: '<p>It broke</p>', _sState: 'open', _bIsSticky: true, _tsDateAdded: 5, _aSubmitter: { _idRow: 0, _sName: 'someone@example.com' }, _aAccess: { Issue_Edit: true } }]),
   });
-  expect((await todoList('Mod', 1)(1)).items).toEqual([{ key: 1, text: 'Add & test', priority: 'High', percent: 40, done: false }]);
+  expect((await todoList('Mod', 1)(1)).items).toEqual([
+    { key: 1, text: 'Add & test', priority: 'High', level: 2, percent: 40, done: false, deadline: '', color: '', sticky: false, mayEdit: false, mayTrash: false, raw: expect.any(Object) },
+  ]);
   const [issue] = (await issueList('Mod', 1)(1)).items;
   // GameBanana gives the email address of who reported an issue before there were members.
   expect(issue).toMatchObject({ key: 3, text: '<p>It broke</p>', open: true, by: 'someone', at: 5, mayEdit: true, raw: expect.any(Object) });
   expect(JSON.stringify(issue)).not.toContain('example.com');
+});
+
+test('what may be changed of an update or a todo, and what a todo was given', () => {
+  const update = { _idRow: 5, _aAccess: { Update_Edit: true, Update_Trash: false }, _sMore: 'kept' };
+  expect(toUpdate(update)).toMatchObject({ mayEdit: true, mayTrash: false, raw: update });
+  expect(toUpdate({ _idRow: 5, _aAccess: { Update_Trash: true } })).toMatchObject({ mayEdit: false, mayTrash: true });
+
+  const todo = { _idRow: 3, _nPriority: '3', _dsDeadline: '2027-01-31', _sColor: '#00b8e6', _bIsSticky: true, _aAccess: { Todo_Edit: true, Todo_Trash: false } };
+  expect(toTodo(todo)).toMatchObject({ level: 3, deadline: '2027-01-31', color: '#00b8e6', sticky: true, mayEdit: true, mayTrash: false, raw: todo });
+  expect(toTodo({ _idRow: 3, _nPriority: 1, _dsDeadline: 'soon', _sColor: 'red;x:y', _aAccess: { Todo_Trash: true } })).toMatchObject({ level: 1, deadline: '', color: '', mayEdit: false, mayTrash: true });
+  expect(toTodo({ _sText: 'no number' })).toBeNull();
 });
 
 test('issues that are turned off are an answer, anything else that goes wrong is not', async () => {
