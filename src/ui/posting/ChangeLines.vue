@@ -8,7 +8,7 @@ import { readLines } from './suggest';
 const lines = defineModel<Change[]>({ required: true });
 /** A pasted list that was not added yet. */
 const pasted = defineModel<string>('pasted', { default: '' });
-defineExpose({ finish });
+defineExpose({ begin, finish });
 
 const EXAMPLES: Record<string, string> = {
   Addition: 'For example: A small size',
@@ -35,6 +35,10 @@ function set(at: number, patch: Partial<Change>): void {
 function add(kind: string, at = lines.value.length): void {
   lines.value = lines.value.toSpliced(at, 0, { kind, text: '' });
   toLine(at);
+}
+/** Something to type in, when there is no line yet. */
+function begin(): void {
+  if (!lines.value.length) add('');
 }
 function onEnter(event: KeyboardEvent, at: number): void {
   const { kind, text } = lines.value[at]!;

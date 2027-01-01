@@ -81,6 +81,9 @@ export function toUpdate(record: any): Update | null {
   };
 }
 
+/** What an update is called. */
+export const nameOf = ({ name, version }: { name: string; version: string }): string => name || (version ? `Version ${version}` : 'Update');
+
 export const updateList =
   (model: string, id: number): ListSource<Update> =>
   (page, signal) =>

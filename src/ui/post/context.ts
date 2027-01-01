@@ -2,6 +2,7 @@ import { computed, type ComputedRef, inject, type InjectionKey, type Ref } from 
 import type { Member } from '../../api/people';
 import type { Post, Rights } from '../../api/post';
 import { sectionOf } from '../../nav/sections';
+import { gb } from '../../origin';
 import { account } from '../account';
 
 export interface PostContext {
@@ -46,6 +47,9 @@ export const kindOf = (model: string): string => {
   const { one } = sectionOf(model);
   return one === 'WiP' ? one : model === 'News' ? 'news' : one.toLowerCase();
 };
+
+/** GameBanana's own page to edit a post. */
+export const editPage = ({ model, id }: { model: string; id: number }): string => gb(`/${sectionOf(model).slug}/edit/${id}`);
 
 /** Whether to offer something. GameBanana has the last word, so what is not known yet is offered. */
 export const may = (rights: Rights | null, right: string): boolean => !isMember.value || !rights || rights[right] === true;

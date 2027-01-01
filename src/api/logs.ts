@@ -64,6 +64,8 @@ export async function editUpdate(update: Update, form: UpdateForm): Promise<Upda
 
 /** The kinds of posts with files. */
 export const WITH_FILES = ['Mod', 'Tool', 'Wip', 'Sound', 'Spray', 'Model'];
+/** Those with a version of their own, next to that of their updates. */
+export const WITH_VERSION = ['Mod', 'App'];
 export interface FileChoice {
   id: number;
   name: string;

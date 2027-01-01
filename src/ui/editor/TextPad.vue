@@ -101,7 +101,14 @@ function announce(id: string): void {
 const toggle = (to: Panel) => (panel.value = panel.value === to ? null : to);
 /** Whether the open panel was asked for with a key in the text. */
 let fromText = false;
-function leavePanel(): void {
+/** The editor would keep this key from everything around it, such as the dialog it is in. */
+function onEscape(event: KeyboardEvent): void {
+  // The list of names closes by itself.
+  if (menu.value || event.isComposing) return;
+  event.stopPropagation();
+  if (!panel.value) return;
+  event.preventDefault();
+  fromText ||= field.value!.contains(event.target as Node);
   panel.value = null;
   if (fromText) editor.value?.view.focus();
   else bar.value?.querySelectorAll('button')[stop.value]?.focus();
@@ -171,7 +178,7 @@ function finish(): string {
       <ConfirmButton class="btn" :sure="`This takes out ${lost.join(', ')}. Go on?`" :disabled="locked" @click.capture="lookAgain" @yes="useEditor">Use the editor</ConfirmButton>
     </div>
     <div class="pad">
-      <div v-show="mode === 'write'">
+      <div v-show="mode === 'write'" @keydown.escape.capture="onEscape">
         <div ref="bar" class="format-bar" role="toolbar" aria-label="Format" @keydown="onArrow">
           <span v-for="(group, g) in groups" :key="g">
             <button
@@ -189,7 +196,7 @@ function finish(): string {
             ><Icon :name="tool.icon" /></button>
           </span>
         </div>
-        <ToolPanel v-if="panel && editor" :key="panel" :panel="panel" :editor="editor" :tools="tools" :styles="styles" @done="panel = null" @keydown.escape.prevent="leavePanel" />
+        <ToolPanel v-if="panel && editor" :key="panel" :panel="panel" :editor="editor" :tools="tools" :styles="styles" @done="panel = null" />
         <div ref="field" />
         <MentionList v-if="menu" ref="mentions" :menu="menu" @at="announce" />
       </div>

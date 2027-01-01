@@ -122,6 +122,10 @@ h3.upd-optional {
   color: var(--muted);
 }
 
+.upd-part-head + div {
+  margin-top: 8px;
+}
+
 .upd-wanted {
   padding: 1px 9px;
   border-radius: 99px;
@@ -159,7 +163,7 @@ h3.upd-optional {
   }
 
   > button[aria-pressed='true']:not(.link) {
-    border-color: transparent;
+    border-color: rgb(247 206 62 / 0.27);
     background: var(--tint);
     color: var(--accent);
   }

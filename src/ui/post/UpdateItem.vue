@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Update } from '../../api/postLists';
+import { nameOf, type Update } from '../../api/postLists';
 import RichText from './RichText.vue';
 import TimeAgo from './TimeAgo.vue';
 
@@ -9,7 +9,7 @@ defineProps<{ update: Update }>();
 <template>
   <li>
     <p class="update-top">
-      <b>{{ update.name || (update.version ? `Version ${update.version}` : 'Update') }}</b>
+      <b>{{ nameOf(update) }}</b>
       <span v-if="update.name && update.version && !update.name.includes(update.version)" class="muted">{{ update.version }}</span>
       <span class="upd-when push"><TimeAgo class="muted" :at="update.at" /><slot /></span>
     </p>

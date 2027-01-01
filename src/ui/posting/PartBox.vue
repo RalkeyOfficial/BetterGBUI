@@ -3,7 +3,7 @@ import { useId, useTemplateRef } from 'vue';
 import Icon from '../Icon.vue';
 
 /** One part of a form. */
-defineProps<{ title: string; about: string; /** For what is recommended: whether it is still open. */ mark?: 'wanted' | 'done' }>();
+defineProps<{ title: string; about?: string; /** For what is recommended: whether it is still open. */ mark?: 'wanted' | 'done' }>();
 defineExpose({ focus });
 
 const id = useId();
@@ -23,7 +23,7 @@ function focus(): void {
       <span v-if="mark === 'wanted'" class="upd-wanted">Recommended</span>
       <span v-else-if="mark === 'done'" class="upd-done"><Icon name="check" /><span class="sr">Filled in</span></span>
     </div>
-    <p class="upd-about">{{ about }}</p>
+    <p v-if="about || $slots.about" class="upd-about"><slot name="about">{{ about }}</slot></p>
     <div ref="body"><slot /></div>
   </section>
 </template>

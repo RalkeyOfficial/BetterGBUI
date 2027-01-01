@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { addUpdate, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, type UpdateForm, WITH_FILES } from '../../api/logs';
-import { type Update, updateList } from '../../api/postLists';
+import { addUpdate, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, type UpdateForm, WITH_FILES, WITH_VERSION } from '../../api/logs';
+import { nameOf, type Update, updateList } from '../../api/postLists';
 import { type Draft, keepDraft, readDraftOf } from '../../drafts';
 import { plainText } from '../../nav/html';
 import { askAgain, askFirst } from '../../queries/changes';
@@ -14,17 +14,18 @@ import TextPad from '../editor/TextPad.vue';
 import { longAgo, now } from '../format';
 import Icon from '../Icon.vue';
 import ConfirmButton from '../post/ConfirmButton.vue';
-import { usePost } from '../post/context';
+import { editPage, usePost } from '../post/context';
 import ModalBox from '../post/ModalBox.vue';
 import { say } from '../post/toast';
 import { refused, useAct } from '../post/useAct';
 import BumpChoice from './BumpChoice.vue';
 import ChangeLines from './ChangeLines.vue';
 import { clashesOf, type Edits, editsOf, type Part } from './edits';
+import FileChips from './FileChips.vue';
 import FoldRow from './FoldRow.vue';
 import PartBox from './PartBox.vue';
 import './posting.css';
-import { nextVersions, readLines } from './suggest';
+import { readLines, versionsFor } from './suggest';
 
 const props = defineProps<{
   /** The one to change. Without it, a new one is added. */
@@ -60,40 +61,38 @@ const form = ref(start());
 
 const { data: updates, failed: unlisted } = useFirstPage(() => listKey, () => updateList(post.model, post.id), () => !props.update);
 const latest = computed(() => updates.value?.items[0]);
-const versions = computed(() => {
-  if (props.update || (!updates.value && !unlisted.value)) return [];
-  const last = latest.value?.version ?? '';
-  const next = nextVersions(last || post.version).filter((v) => v.version !== post.version);
-  return post.version && post.version !== last ? [{ version: post.version, about: 'on your post now' }, ...next] : next;
-});
+const versions = computed(() => (props.update || (!updates.value && !unlisted.value) ? [] : versionsFor(post.version, latest.value?.version ?? '')));
 const example = computed(() => versions.value.find((v) => v.about === 'something new')?.version ?? (post.version || '1.3'));
 
 const withFiles = WITH_FILES.includes(post.model);
+/** A question or a blog hardly has versions, so there it is only possible. */
+const wantsVersion = withFiles || WITH_VERSION.includes(post.model);
 const { data: choices, failed: fileless, retry } = useLoad((signal) => loadFileChoices(post.model, post.id, signal), () => [...keys.post(post.model, post.id), 'choices'], () => withFiles, true);
-/** Those that came after the latest update most likely belong to this one. */
-const added = computed(() => (latest.value ? (choices.value ?? []).filter((file) => file.added > latest.value!.at).map((file) => file.id) : []));
+/** Those that came after the latest update most likely belong to this one, unless someone put them away already. */
+const added = computed(() => (latest.value ? (choices.value ?? []).filter((file) => !file.archived && file.added > latest.value!.at).map((file) => file.id) : []));
 const auto = computed(() => form.value.auto ?? added.value);
 /** What someone else took out of the update while it was in a draft. */
 const takenOut = shallowRef<number[]>([]);
 const ofUpdate = computed(() => (base.value ? filesOf(base.value, takenOut.value) : []));
-const files = computed(() => {
-  const chosen = form.value.files ?? auto.value;
-  // A file can be gone since it was chosen. Those that were in the update stay in it.
-  return choices.value ? chosen.filter((id) => ofUpdate.value.some((file) => file.id === id) || choices.value!.some((file) => file.id === id)) : chosen;
+const files = computed({
+  get: () => {
+    const chosen = form.value.files ?? auto.value;
+    // A file can be gone since it was chosen. Those that were in the update stay in it.
+    return choices.value ? chosen.filter((id) => ofUpdate.value.some((file) => file.id === id) || choices.value!.some((file) => file.id === id)) : chosen;
+  },
+  set: (chosen) => (form.value.files = chosen),
 });
 const shownFiles = computed(() => {
-  const here = (choices.value ?? []).map((file) => ({ id: file.id, name: file.name, note: file.archived ? 'archived' : '' }));
+  const here = (choices.value ?? []).map((file) => ({ ...file, note: file.archived ? 'archived' : '' }));
   const gone = ofUpdate.value.filter((file) => !here.some(({ id }) => id === file.id));
-  return [...here, ...gone.map((file) => ({ ...file, note: 'no longer on the post' }))];
+  return [...here, ...gone.map((file) => ({ ...file, archived: false, note: 'no longer on the post' }))];
 });
 /** Until this is known, posting could leave out files that belong to it. */
 const looking = computed(() => !props.update && withFiles && ((!choices.value && !fileless.value) || (!updates.value && !unlisted.value)));
-function toggle(id: number): void {
-  form.value.files = files.value.includes(id) ? files.value.filter((one) => one !== id) : [...files.value, id];
-}
 
 const versionPart = useTemplateRef('versionPart');
 const changesPart = useTemplateRef('changesPart');
+const lines = useTemplateRef('lines');
 const version = computed(() => form.value.version.trim());
 const title = computed(() => form.value.title.trim());
 const told = computed(() => form.value.changes.some((line) => line.text.trim()));
@@ -108,8 +107,8 @@ const edits = computed((): Edits => (there.value ? editsOf({ ...form.value, file
 const idle = computed(() => (there.value ? !Object.keys(edits.value.now).length && !readLines(form.value.pasted).length : empty.value));
 /** What is recommended and not filled in. */
 const open = computed(() => [
-  ...(version.value ? [] : [{ part: versionPart, name: 'Version', why: 'Without it, people cannot see that there is something newer.' }]),
-  ...(told.value ? [] : [{ part: changesPart, name: 'What changed', why: 'Say in one line what is different.' }]),
+  ...(version.value || !wantsVersion ? [] : [{ name: 'Version', why: 'Without it, people cannot see that there is something newer.', go: () => versionPart.value!.focus() }]),
+  ...(told.value ? [] : [{ name: 'What changed', why: 'Say in one line what is different.', go: () => (changesPart.value!.focus(), lines.value!.begin()) }]),
 ]);
 
 const ready = ref(false);
@@ -118,8 +117,10 @@ const found = shallowRef<Draft<Filled | Kept> | null>(null);
 /** When this went to GameBanana without an answer, or 0. */
 let sentAt = 0;
 const unkept = ref(false);
+/** Whether the browser has what was typed last. */
+let stored = Promise.resolve(false);
 
-async function keep(): Promise<void> {
+function keep(): Promise<boolean> {
   was.value = edits.value.was;
   if (there.value && idle.value) {
     // GameBanana has it as it is here, so nothing is on its way.
@@ -130,7 +131,11 @@ async function keep(): Promise<void> {
   const value: Filled | Kept = there.value ? { ...edits.value, unclear: unclear.value, pasted: form.value.pasted } : form.value;
   // The browser cannot keep what Vue watches, so it gets a copy.
   const draft = changed || sentAt ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(value)) } : null;
-  unkept.value = !(await keepDraft(me, place, draft)) && changed;
+  stored = keepDraft(me, place, draft).then((worked) => {
+    unkept.value = !worked && changed;
+    return worked && changed;
+  });
+  return stored;
 }
 watch(form, () => ready.value && keep(), { deep: true, flush: 'sync' });
 /** Puts the newest that is known in the form. */
@@ -158,7 +163,10 @@ onMounted(async () => {
     begin();
   }
   found.value = await readDraftOf<Filled | Kept>(me, place);
-  if (found.value) take(found.value, answered);
+  if (found.value) {
+    take(found.value, answered);
+    stored = Promise.resolve(!idle.value);
+  }
   // All of it is on GameBanana by now.
   if (found.value && there.value && idle.value) keep();
   ready.value = true;
@@ -186,7 +194,6 @@ async function startOver(): Promise<void> {
   versionPart.value!.focus();
 }
 
-const lines = useTemplateRef('lines');
 const pad = useTemplateRef('pad');
 const fill = useTemplateRef('fill');
 const sendButton = useTemplateRef('sendButton');
@@ -248,21 +255,25 @@ async function ask(): Promise<void> {
   await nextTick();
   fill.value!.focus();
 }
-function goTo({ part }: (typeof open.value)[number]): void {
+function goTo({ go }: (typeof open.value)[number]): void {
   asking.value = false;
-  part.value!.focus();
+  go();
+}
+async function leave(): Promise<void> {
+  emit('close');
+  if (await stored) say(props.update ? 'Your changes are kept here until you save them.' : 'Your update is kept here until you post it.');
 }
 </script>
 
 <template>
-  <ModalBox :title="update ? 'Change this update' : 'Add update'" wide :locked="busy" @close="$emit('close')">
+  <ModalBox :title="update ? 'Change this update' : 'Add update'" wide :locked="busy" @close="leave">
     <p v-if="update && !ready" class="muted" role="status">Looking for newer changes…</p>
     <div v-if="ready" :key="round" :inert="busy">
       <div v-if="note" class="upd-note">
         <p role="status">{{ note }}</p>
         <ConfirmButton class="btn" sure="Throw this away?" @yes="startOver">Start over</ConfirmButton>
       </div>
-      <PartBox ref="versionPart" title="Version" about="Only on this update. The version of the post itself is under Edit." :mark="update ? undefined : version ? 'done' : 'wanted'">
+      <PartBox ref="versionPart" title="Version" :about="WITH_VERSION.includes(post.model) ? 'Only on this update. The version of the post itself is under Edit.' : ''" :mark="update || !wantsVersion ? undefined : version ? 'done' : 'wanted'">
         <div class="upd-chips">
           <input v-model="form.version" type="text" aria-label="Version" maxlength="15" :placeholder="example" />
           <button v-for="one in versions" :key="one.version" type="button" :aria-pressed="one.version === version" @click="form.version = one.version">{{ one.version }}, {{ one.about }}</button>
@@ -272,16 +283,16 @@ function goTo({ part }: (typeof open.value)[number]): void {
         <ChangeLines ref="lines" v-model="form.changes" v-model:pasted="form.pasted" />
       </PartBox>
       <PartBox v-if="withFiles && (!choices || shownFiles.length)" title="Files" about="The files that belong to this update.">
+        <!-- Who can add an update has the button Edit too. -->
+        <template v-if="!update" #about>Choose the files that belong to this update. Is there a new one? Add it to your post first, under <a class="link" :href="editPage(post)">Edit</a>.</template>
         <PartFailed v-if="fileless" what="The files of this post" @retry="retry" />
         <p v-else-if="!choices" class="muted" role="status">Looking for the files…</p>
-        <div v-else class="upd-chips">
-          <button v-for="file in shownFiles" :key="file.id" type="button" :aria-pressed="files.includes(file.id)" @click="toggle(file.id)"><Icon v-if="files.includes(file.id)" name="check" /><span>{{ file.name }} <small v-if="file.note">{{ file.note }}</small></span></button>
-        </div>
+        <FileChips v-else v-model="files" :files="shownFiles" />
       </PartBox>
       <PartBox title="Is this a significant update?" about="Only say yes when there is something to see."><BumpChoice v-model="form.significant" /></PartBox>
       <h3 class="upd-optional">Optional</h3>
       <div class="upd-folds">
-        <FoldRow title="Title" :about="`Without one it is called &quot;Version ${version || example}&quot;.`" :value="title"><input v-model="form.title" type="text" aria-label="Title" /></FoldRow>
+        <FoldRow title="Title" :about="`Without one it is called &quot;${nameOf({ name: '', version })}&quot;.`" :value="title"><input v-model="form.title" type="text" aria-label="Title" /></FoldRow>
         <FoldRow title="Blurb" about="A text below the changes, for a story about the update or what does not fit in a list." :value="plainText(form.text) || (form.text && 'Filled in')">
           <TextPad ref="pad" v-model="form.text" label="Blurb" :start="there?.text ?? ''" exact />
         </FoldRow>
@@ -299,7 +310,8 @@ function goTo({ part }: (typeof open.value)[number]): void {
         <p v-if="failed" role="alert" class="bad">{{ failed }}</p>
         <p v-else-if="busy" class="muted" role="status">Your update is on its way…</p>
         <p v-else-if="unkept" class="muted" role="status">This browser keeps nothing for GameBanana, so this is gone when you close it.</p>
-        <button ref="sendButton" type="button" class="btn main" :disabled="busy || looking || idle" @click="ask"><template v-if="update">Save</template><template v-else><Icon name="upload" />{{ version ? `Post version ${version}` : 'Post update' }}</template></button>
+        <p v-else-if="ready && idle" class="muted">{{ update ? 'Nothing is changed yet.' : 'Nothing is filled in yet.' }}</p>
+        <button ref="sendButton" type="button" class="btn main" :disabled="busy || looking || idle" @click="ask"><template v-if="update">Save</template><template v-else><Icon name="upload" />Post update</template></button>
       </div>
     </template>
   </ModalBox>

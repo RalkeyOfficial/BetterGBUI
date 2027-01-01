@@ -9,7 +9,7 @@ const part = (page: Page, name: string) => box(page).getByRole('region', { name 
 const version = (page: Page) => box(page).getByRole('textbox', { name: 'Version' });
 const lines = (page: Page) => part(page, 'What changed').getByRole('listitem');
 const line = (page: Page, n: number) => lines(page).nth(n).getByRole('textbox');
-const post = (page: Page) => box(page).getByRole('button', { name: /^Post (version|update)/ });
+const post = (page: Page) => box(page).getByRole('button', { name: 'Post update', exact: true });
 const button = (page: Page, name: string) => box(page).getByRole('button', { name, exact: true });
 const fold = (page: Page, name: string) => box(page).getByRole('button', { name: new RegExp(`^${name} `) });
 
@@ -53,12 +53,13 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   server.set(`Mod/${FULL}/Files`, { body: [file(21, { _tsDateAdded: today }), file(1), file(9, { _bIsArchived: true })] });
   server.set(LIST, updatesOf(3));
   await open(page, `/mods/updates/${FULL}`);
-  await expect(part(page, 'Version').getByRole('button')).toHaveText(['1.2, on your post now', '1.1.1, small fix', '2.0, big change']);
+  await expect(part(page, 'Version').getByRole('button')).toHaveText(['1.2, on your post now', '1.2.1, small fix', '1.3, something new', '2.0, big change']);
   await expect(part(page, 'Version')).toContainText('Recommended');
-  await button(page, '1.1.1, small fix').click();
-  await expect(button(page, '1.1.1, small fix')).toHaveAttribute('aria-pressed', 'true');
+  await expect(part(page, 'Version')).toContainText('Only on this update. The version of the post itself is under Edit.');
+  await button(page, '1.2.1, small fix').click();
+  await expect(button(page, '1.2.1, small fix')).toHaveAttribute('aria-pressed', 'true');
   await expect(part(page, 'Version')).not.toContainText('Recommended');
-  await expect(post(page)).toHaveText('Post version 1.1.1');
+  await expect(post(page)).toHaveText('Post update');
 
   await expect(part(page, 'What changed').getByRole('button')).toHaveText(['Addition', 'Improvement', 'Bugfix', 'Removal', 'Something else', 'Paste a list']);
   await button(page, 'Bugfix').click();
@@ -71,7 +72,9 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   await lines(page).nth(1).getByRole('combobox', { name: 'Kind of change' }).selectOption('Feature');
   await button(page, 'Something else').click();
 
-  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_21.zip', 'file_1.zip', /^file_9\.zip archived$/]);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_21.zip', 'file_1.zip', 'Archived files (1)']);
+  await expect(part(page, 'Files')).toContainText('Choose the files that belong to this update. Is there a new one? Add it to your post first, under Edit.');
+  await expect(part(page, 'Files').getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `${SITE}/mods/edit/${FULL}`);
   await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'file_1.zip')).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'file_1.zip').click();
@@ -80,7 +83,7 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   await box(page).getByText('A correction or a small fix.').click();
 
   await fold(page, 'Title').click();
-  await expect(box(page)).toContainText('Without one it is called "Version 1.1.1".');
+  await expect(box(page)).toContainText('Without one it is called "Version 1.2.1".');
   await box(page).getByRole('textbox', { name: 'Title' }).fill('Smaller');
   await fold(page, 'Blurb').click();
   await box(page).getByRole('textbox', { name: 'Blurb' }).pressSequentially('The story');
@@ -98,7 +101,7 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   expect(sent(server)).toEqual([{
     call: `POST ${ADD}`,
     body: {
-      _sName: 'Smaller', _sVersion: '1.1.1', _sText: '<p>The story</p>',
+      _sName: 'Smaller', _sVersion: '1.2.1', _sText: '<p>The story</p>',
       _aChangeLog: [{ text: 'No more <flicker>', cat: 'Bugfix' }, { text: 'Another size', cat: 'Feature' }],
       _aFileRowIds: [21, 1], _bIsSignificant: false,
     },
@@ -130,6 +133,13 @@ test('leaving something out takes a deliberate click', async ({ page, server }) 
   await expect(ask.getByRole('button', { name: 'Fill it in' })).toBeFocused();
   await ask.getByRole('button', { name: 'What changed' }).click();
   await expect(line(page, 0)).toBeFocused();
+  await lines(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(lines(page)).toHaveCount(0);
+  await post(page).click();
+  await ask.getByRole('button', { name: 'Fill it in' }).click();
+  await expect(line(page, 0)).toBeFocused();
+  await expect(line(page, 0)).toHaveValue('');
+  await expect(lines(page).getByRole('combobox')).toHaveValue('');
   await post(page).click();
   expect(sent(server)).toEqual([]);
   await ask.getByRole('button', { name: 'Post without it' }).click();
@@ -301,10 +311,139 @@ test('a post without files asks for none', async ({ page, server }) => {
   server.set('Question/12/Config', { body: { _aAccess: { Update_Add: true } } });
   server.set('Question/12/Updates', none);
   await open(page, '/questions/12');
-  await expect(part(page, 'What changed')).toBeVisible();
+  await expect(part(page, 'What changed')).toContainText('Recommended');
   await quiet(server);
   await expect(part(page, 'Files')).toHaveCount(0);
   expect(server.count('Question/12/Files')).toBe(0);
+  // It has no version either, so nobody asks for one.
+  await expect(part(page, 'Version')).toHaveText('Version');
+  await fold(page, 'Title').click();
+  await expect(box(page)).toContainText('Without one it is called "Update".');
+  await box(page).getByRole('textbox', { name: 'Title' }).fill('Solved');
+  await post(page).click();
+  await expect(box(page).getByRole('alert').getByRole('listitem')).toHaveText([/^What changed/]);
+  await button(page, 'Fill it in').click();
+  await page.keyboard.type('It works');
+  await version(page).fill('2');
+  await expect(part(page, 'Version')).toHaveText('Version');
+  await version(page).fill('');
+  await post(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('a tool is asked for a version, without a word on that of the post', async ({ page, server }) => {
+  server.set('Tool/12/Config', { body: { _aAccess: { Update_Add: true } } });
+  server.set('Tool/12/Updates', none);
+  await open(page, '/tools/12');
+  await expect(part(page, 'Version')).toHaveText('VersionRecommended');
+});
+
+test('the button says why it is off', async ({ page, server }) => {
+  const why = box(page).getByText(/^Nothing is .* yet\.$/);
+  server.set(LIST, only(PLAIN));
+  await open(page, `/mods/updates/${FULL}`);
+  await expect(why).toHaveText('Nothing is filled in yet.');
+  await version(page).fill('1.3');
+  await expect(why).toHaveCount(0);
+  await version(page).fill('');
+  await expect(why).toBeVisible();
+  await button(page, 'Close').click();
+  await change(page, 'Big & small').click();
+  await expect(why).toHaveText('Nothing is changed yet.');
+  await version(page).fill('2.1');
+  await expect(why).toHaveCount(0);
+});
+
+test('archived files are folded and not chosen, and a chosen one shows', async ({ page, server }) => {
+  const archived = { _bIsArchived: true };
+  server.set(`Mod/${FULL}/Files`, { body: [file(21, { _tsDateAdded: today }), file(22, { ...archived, _tsDateAdded: today }), file(1), file(9, archived), file(10, archived)] });
+  const names = part(page, 'Files').getByRole('button');
+  await open(page);
+  await expect(names).toHaveText(['file_21.zip', 'file_1.zip', 'Archived files (3)']);
+  await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
+  const more = part(page, 'Files').getByRole('button', { name: /^Archived files/ });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(names).toHaveText(['file_21.zip', 'file_1.zip', 'Archived files (3)', /file_22.*archived/, /file_9.*archived/, /file_10.*archived/]);
+  await expect(part(page, 'Files').getByRole('button', { pressed: true })).toHaveText(['file_21.zip']);
+  await names.filter({ hasText: 'file_9' }).click();
+  await expect(names.nth(4)).toHaveAttribute('aria-pressed', 'true');
+  await expect(names.nth(4)).toBeFocused();
+  await more.click();
+  await expect(names).toHaveText(['file_21.zip', 'file_1.zip', /file_9/, 'Archived files (2)']);
+  // One that was chosen does not slip away under the cursor.
+  await names.filter({ hasText: 'file_9' }).click();
+  await expect(names.filter({ hasText: 'file_9' })).toBeFocused();
+  await names.filter({ hasText: 'file_9' }).click();
+  await version(page).fill('1.3');
+  await button(page, 'Close').click();
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await expect(names).toHaveText(['file_21.zip', 'file_1.zip', /file_9/, 'Archived files (2)']);
+  await expect(button(page, 'file_9.zip archived')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('closing the dialog says that what was typed is kept', async ({ page, server }) => {
+  const said = view(page).getByText(/^Your .* until you /);
+  server.set(LIST, only(PLAIN));
+  await open(page, `/mods/updates/${FULL}`);
+  await button(page, 'Close').click();
+  await expect(box(page)).toHaveCount(0);
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await version(page).fill('1.3');
+  await expect(said).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(said).toHaveText('Your update is kept here until you post it.');
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.1');
+  await button(page, 'Close').click();
+  await expect(said).toHaveText('Your changes are kept here until you save them.');
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.0');
+  await expect(said).toHaveCount(0, { timeout: 6_000 });
+  await button(page, 'Close').click();
+  await quiet(server);
+  await expect(said).toHaveCount(0);
+  // It is still kept when it was only looked at.
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await expect(version(page)).toHaveValue('1.3');
+  await button(page, 'Close').click();
+  await expect(said).toHaveText('Your update is kept here until you post it.');
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await post(page).click();
+  await button(page, 'Post without it').click();
+  await expect(view(page).getByText('Your update is posted.')).toBeVisible();
+  await quiet(server);
+  await expect(said).toHaveCount(0);
+});
+
+test('Escape in the blurb closes what is open in the editor, and then the dialog', async ({ page, server }) => {
+  const blurb = box(page).getByRole('textbox', { name: 'Blurb' });
+  const panel = box(page).getByRole('textbox', { name: 'Address' });
+  await open(page);
+  await fold(page, 'Blurb').click();
+  await blurb.click();
+  await page.keyboard.press('ControlOrMeta+l');
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(blurb).toBeFocused();
+
+  const emoji = box(page).getByRole('button', { name: 'Emoji' });
+  await emoji.click();
+  await expect(emoji).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(emoji).toHaveAttribute('aria-expanded', 'false');
+  await expect(blurb).toBeFocused();
+
+  await page.keyboard.type('Hi @maker');
+  await expect(box(page).getByRole('option').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(box(page).getByRole('option')).toHaveCount(0);
+  await expect(blurb).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(box(page)).toHaveCount(0);
 });
 
 test('a mod whose files are gone has no part for them', async ({ page, server }) => {
@@ -330,7 +469,7 @@ test('the first update of a post', async ({ page, server }) => {
   server.set(LIST, none);
   await open(page, `/mods/updates/${FULL}`);
   await expect(part(page, 'Version').getByRole('button')).toHaveText(['1.2, on your post now', '1.2.1, small fix', '1.3, something new', '2.0, big change']);
-  await expect(part(page, 'Files').getByRole('button')).toHaveCount(2);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_1.zip', 'Archived files (1)']);
   await expect(part(page, 'Files').getByRole('button', { pressed: true })).toHaveCount(0);
   await fill(page);
   server.set(LIST, updatesOf(1, { _sName: 'The first' }));
@@ -538,6 +677,11 @@ test('a browser that keeps nothing says so once something was typed', async ({ p
   await expect(note).toBeVisible();
   await version(page).fill('');
   await expect(note).toHaveCount(0);
+  await version(page).fill('1.3');
+  await button(page, 'Close').click();
+  await expect(box(page)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(view(page).getByText(/is kept here/)).toHaveCount(0);
 });
 
 /** An older update, with what our editor does not know, a file that is gone and things GameBanana only keeps. */
@@ -552,7 +696,7 @@ const PATCH = 'Update/5';
 const MINE = { _aAccess: { Update_Edit: true, Update_Trash: true } };
 const only = (...records: object[]) => ({ body: { _aMetadata: { _nRecordCount: records.length, _bIsComplete: true }, _aRecords: records } });
 const item = (page: Page, text: string) => view(page).getByRole('main').getByRole('listitem').filter({ hasText: text }).filter({ has: page.locator('time') });
-const change = (page: Page, text: string) => item(page, text).getByRole('button', { name: 'Change this update' });
+const change = (page: Page, text: string) => item(page, text).getByRole('button', { name: /^Change: / });
 const save = (page: Page) => button(page, 'Save');
 
 async function openOlder(page: Page): Promise<void> {
@@ -567,7 +711,9 @@ test('an older update goes back whole when only its version is changed', async (
   await expect(box(page)).toHaveAccessibleName('Change this update');
   await expect(box(page)).not.toContainText('Recommended');
   await expect(part(page, 'Version').getByRole('button')).toHaveCount(0);
-  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_1.zip', /^file_9\.zip archived$/, /gone\.zip no longer on the post$/]);
+  await expect(part(page, 'Files').getByRole('button')).toHaveText(['file_1.zip', /gone\.zip no longer on the post$/, 'Archived files (1)']);
+  await expect(part(page, 'Files')).toContainText('The files that belong to this update.');
+  await expect(part(page, 'Files').getByRole('link')).toHaveCount(0);
   await expect(part(page, 'Files').getByRole('button', { pressed: true })).toHaveText(['file_1.zip', /gone\.zip/]);
   await expect(save(page)).toBeDisabled();
   await version(page).fill('2.1');
@@ -665,7 +811,7 @@ test('an update without a version or changes is saved without a question', async
   const bare = { _idRow: 5, _tsDateAdded: today, ...MINE };
   server.set(LIST, only(bare));
   await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
-  await view(page).getByRole('button', { name: 'Change this update' }).click();
+  await view(page).getByRole('button', { name: 'Change: Update', exact: true }).click();
   await fold(page, 'Title').click();
   await box(page).getByRole('textbox', { name: 'Title' }).fill('Named');
   await save(page).click();
@@ -684,8 +830,8 @@ test('only what someone may do with an update is offered', async ({ page, server
   const rights = (n: number) => ({ _idRow: n, _sName: `Update ${n}`, _tsDateAdded: today, _aAccess: { Update_Edit: n === 1, Update_Trash: n === 2 } });
   server.set(LIST, only(rights(1), rights(2), rights(3)));
   await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
-  const trash = (name: string) => item(page, name).getByRole('link', { name: 'Delete this update' });
-  await expect(change(page, 'Update 1')).toBeVisible();
+  const trash = (name: string) => item(page, name).getByRole('link', { name: `Delete: ${name}`, exact: true });
+  await expect(change(page, 'Update 1')).toHaveAccessibleName('Change: Update 1');
   await expect(trash('Update 1')).toHaveCount(0);
   await expect(trash('Update 2')).toHaveAttribute('href', `${SITE}/updates/admin/trash/2`);
   await expect(change(page, 'Update 2')).toHaveCount(0);
@@ -701,14 +847,14 @@ test('the overview only shows an update', async ({ page, server }) => {
   await page.goto(`/mods/${FULL}`, { waitUntil: 'commit' });
   await expect(view(page).getByText('Fixed 1')).toBeVisible();
   await quiet(server);
-  await expect(view(page).getByRole('button', { name: 'Change this update' })).toHaveCount(0);
-  await expect(view(page).getByRole('link', { name: 'Delete this update' })).toHaveCount(0);
+  await expect(view(page).getByRole('button', { name: /^Change: / })).toHaveCount(0);
+  await expect(view(page).getByRole('link', { name: /^Delete: / })).toHaveCount(0);
 });
 
 test('an update further down changes in its place', async ({ page, server }) => {
   server.set(LIST, updatesOf(7, MINE));
   await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
-  const all = view(page).getByRole('button', { name: 'Change this update' });
+  const all = view(page).getByRole('button', { name: /^Change: / });
   await expect(all).toHaveCount(7);
   await change(page, 'Update 6').click();
   await version(page).fill('6.6.6');
@@ -1094,7 +1240,7 @@ test('the dialog stays when the right to change it is gone', async ({ page, serv
   await expect(version(page)).toHaveValue('2.1');
   await button(page, 'Close').click();
   await expect(box(page)).toHaveCount(0);
-  await expect(view(page).getByRole('button', { name: 'Change this update' })).toHaveCount(0);
+  await expect(view(page).getByRole('button', { name: /^Change: / })).toHaveCount(0);
 });
 
 test('typing a blurb goes on when a newer one comes in', async ({ page, server }) => {
@@ -1152,8 +1298,9 @@ test('a file that both took out is not offered any more', async ({ page, server 
   const later = { ...PLAIN, _aFileRowIds: [1], _aFiles: [OLDER._aFiles[1]] };
   await names.filter({ hasText: 'gone.zip' }).click();
   await openLater(page, server, later);
-  await expect(names).toHaveText([/file_1\.zip/, /file_9\.zip/]);
+  await expect(names).toHaveText([/file_1\.zip/, 'Archived files (1)']);
   // Also when the files are still changed.
+  await button(page, 'Archived files (1)').click();
   await names.filter({ hasText: 'file_9.zip' }).click();
   await openLater(page, server, later);
   await expect(names.filter({ hasText: 'file_9.zip' })).toHaveAttribute('aria-pressed', 'true');

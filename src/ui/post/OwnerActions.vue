@@ -8,7 +8,7 @@ import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import MenuButton from '../MenuButton.vue';
 import UpdateBox from '../posting/UpdateBox.vue';
-import { has, kindOf, usePost } from './context';
+import { editPage, has, kindOf, usePost } from './context';
 
 const { post, rights } = usePost();
 const slug = computed(() => sectionOf(post.model).slug);
@@ -47,7 +47,7 @@ const analytics = computed<{ icon: IconName; note: string; href?: string }>(() =
 
 <template>
   <button v-if="mayUpdate" type="button" class="btn" @click="adding = true"><Icon name="refresh-cw" />Add update</button>
-  <a v-if="mayEdit" class="btn" :href="gb(`/${slug}/edit/${post.id}`)"><Icon name="pencil" />Edit</a>
+  <a v-if="mayEdit" class="btn" :href="editPage(post)"><Icon name="pencil" />Edit</a>
   <MenuButton v-if="isAdmin" label="Admin" fixed @open="askAnalytics">
     <template #button><Icon name="settings" />Admin<Icon name="chevron-down" class="chevron" /></template>
     <a v-for="page in PAGES" :key="page.path" :href="admin(page.path)"><Icon :name="page.icon" />{{ page.name }}</a>
