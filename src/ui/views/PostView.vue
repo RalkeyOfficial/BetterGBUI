@@ -31,7 +31,7 @@ const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 const asked = shallowRef(props.view as PostViewName);
 const askedKey = () => keys.post(asked.value.model, asked.value.id);
 const loaded = useLoad((signal) => loadPost(asked.value.model, asked.value.id, signal), askedKey);
-const { data: given } = useLoad((signal) => loadRights(asked.value.model, asked.value.id, signal), () => [...askedKey(), 'rights'], () => isMember.value && loaded.data.value !== null);
+const { data: given } = useLoad((signal) => loadRights(asked.value.model, asked.value.id, signal), () => [...askedKey(), 'rights', account.value?.id], () => isMember.value && loaded.data.value !== null);
 const rights = computed(() => (isMember.value ? given.value : null));
 
 const artwork = ref('');

@@ -7,18 +7,25 @@ import Icon from '../Icon.vue';
 import ConfirmButton from './ConfirmButton.vue';
 import { useTodoAct } from './todoAct';
 import TodoItem from './TodoItem.vue';
-import { stateOf } from './todoState';
+import { placeOfTodo, stateOf } from './todoState';
 
-const props = defineProps<{ todo: Todo; list: List<Todo> }>();
+const props = defineProps<{ todo: Todo; list: List<Todo>; /** Its form opens once it is known what is newest. */ opening: boolean }>();
 const emit = defineEmits<{ change: []; follow: [part: string, until: Promise<unknown>] }>();
-const state = stateOf(`Todo/${props.todo.key}`);
+const state = stateOf(placeOfTodo(props.todo));
 const { run, remove, newest } = useTodoAct(props.list, state);
 
-const off = computed(() => state.busy || state.ticked !== null);
+const off = computed(() => state.busy || state.ticked !== null || props.opening);
 async function tick(): Promise<void> {
   const { todo } = props;
   state.ticked = !todo.done;
-  const outcome = await run(async () => props.list.change(await toggleTodo(todo)));
+  let now = state.ticked;
+  const outcome = await run(async () => {
+    const toggled = await toggleTodo(todo);
+    now = toggled.done;
+    props.list.change(toggled);
+  });
+  // GameBanana only turns it around.
+  if (now !== state.ticked) state.failed = now ? 'This was open already, so now it is ticked again. Untick it if it is not done.' : 'This was ticked already, so now it is open again. Tick it again if it is done.';
   // There is nothing left to check when the list shows that it worked.
   if (outcome === 'unclear' && newest(todo)?.done === state.ticked) state.failed = '';
   state.ticked = null;
@@ -33,6 +40,7 @@ async function tick(): Promise<void> {
     </template>
     <button v-if="todo.mayEdit" type="button" class="file-info todo-change" :disabled="off" :aria-label="`Change: ${todo.text}`" title="Change" @click="emit('change')"><Icon name="pencil" /></button>
     <ConfirmButton v-else-if="todo.mayTrash" class="file-info todo-delete" title="Delete" sure="Really delete it?" :disabled="off" @yes="emit('follow', '.todo-delete', run(() => remove(todo)))"><Icon name="trash-2" /><span class="sr">Delete: {{ todo.text }}</span></ConfirmButton>
-    <p v-if="state.failed" role="alert" class="bad">{{ state.failed }}</p>
+    <p v-if="opening" role="status" class="muted">Looking for newer changes…</p>
+    <p v-else-if="state.failed" role="alert" class="bad">{{ state.failed }}</p>
   </TodoItem>
 </template>

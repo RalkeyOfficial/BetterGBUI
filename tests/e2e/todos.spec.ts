@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { FULL, fullMod, pageOf } from '../fixtures/posts.ts';
+import { FULL, fullMod, ME, pageOf } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { expect, faint, fixture, quiet, test } from './extension';
 
@@ -406,6 +406,230 @@ for (const worked of [true, false])
     expect(sent(server)).toHaveLength(1);
   });
 
+const looking = (page: Page) => log(page).getByRole('status').filter({ hasText: 'Looking for newer changes…' });
+const THEIRS = { _sText: 'Theirs', _nCompletion: 60 };
+
+test('a todo opens with what someone else changed after the page was loaded', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  all[0] = { ...all[0], ...THEIRS };
+  slow(server, all);
+  await pencil(page, 'Todo 1').dblclick();
+  await expect(row(page, 'Todo 1').getByRole('status')).toHaveText('Looking for newer changes…');
+  await expect(pencil(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 2')).toBeEnabled();
+  await expect(words(page)).toHaveValue('Theirs');
+  await expect(words(page)).toBeFocused();
+  await expect(slider(page)).toHaveValue('60');
+  await expect(looking(page)).toHaveCount(0);
+  await button(form(page), 'High').click();
+  await button(form(page), 'Save').click();
+  await expect(form(page)).toHaveCount(0);
+  expect(sent(server)).toEqual([['PATCH Todo/1', expect.objectContaining({ ...THEIRS, _nPriority: 3 })]]);
+});
+
+test('a todo opens after three seconds without an answer, and a later one still counts', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  all[0] = { ...all[0], ...THEIRS };
+  all[1] = { ...all[1], _sText: 'Theirs too' };
+  slow(server, all, 3800);
+  const began = Date.now();
+  await pencil(page, 'Todo 1').click();
+  await expect(words(page)).toBeFocused({ timeout: 6_000 });
+  expect(Date.now() - began).toBeGreaterThan(2_900);
+  await expect(words(page)).toHaveValue('Todo 1');
+  await button(form(page), 'High').click();
+  await expect(row(page, 'Theirs too')).toBeVisible();
+  await expect(words(page)).toHaveValue('Todo 1');
+  await button(form(page), 'Save').click();
+  await expect(form(page)).toHaveCount(0);
+  expect(sent(server)).toEqual([['PATCH Todo/1', expect.objectContaining({ ...THEIRS, _nPriority: 3 })]]);
+});
+
+test('a todo that is gone, or may no longer be changed, does not open', async ({ page, server }) => {
+  const all = [todo(1), todo(2), todo(3)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  all.shift();
+  all[0] = { ...all[0], _aAccess: {} };
+  await pencil(page, 'Todo 1').click();
+  await expect(rows(page)).toHaveText([/Todo 2/, /Todo 3/]);
+  await expect(pencil(page, 'Todo 2')).toHaveCount(0);
+  all[1] = { ...all[1], _aAccess: {} };
+  await pencil(page, 'Todo 3').click();
+  await expect(pencil(page, 'Todo 3')).toHaveCount(0);
+  await quiet(server);
+  await expect(form(page)).toHaveCount(0);
+});
+
+test('leaving the tab while it looks for newer changes opens nothing', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  slow(server, all, 1000);
+  await pencil(page, 'Todo 1').click();
+  await expect(looking(page)).toBeVisible();
+  await visit(page, 'Updates');
+  await expect(log(page).getByText('Update 1', { exact: true })).toBeVisible();
+  await quiet(server);
+  await visit(page, 'Todos');
+  await expect(pencil(page, 'Todo 1')).toBeEnabled();
+  await expect(form(page)).toHaveCount(0);
+});
+
+const visitor = (server: FakeSite, id: number) => server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _idMemberRow: id } });
+
+test('a new todo someone typed is not shown to the next one', async ({ page, server }) => {
+  has(server, [todo(1)]);
+  await open(page);
+  await field(page).fill('Mine');
+  visitor(server, ME + 1);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(field(page)).toHaveValue('');
+  await quiet(server);
+  await expect(field(page)).toHaveValue('');
+  await field(page).fill('Theirs');
+  visitor(server, ME);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(field(page)).toHaveValue('Mine');
+});
+
+test('a page that stays open shows nothing of the one who logged out elsewhere', async ({ page, server }) => {
+  const all = [todo(1), todo(2), todo(3)];
+  has(server, all);
+  server.set(ADD, REFUSED);
+  server.set('Todo/2/Toggle', { ...REFUSED, delayMs: 300 });
+  await open(page);
+  await button(log(page), 'High').click();
+  await field(page).fill('Mine');
+  await field(page).press('Enter');
+  await expect(log(page).getByRole('alert')).toHaveText('Not today');
+  await box(page, 'Todo 2').click();
+  await expect(row(page, 'Todo 2').getByRole('alert')).toHaveText('Not today');
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine too');
+
+  const other = await page.context().newPage();
+  const login = async (id: number) => {
+    visitor(server, id);
+    await other.goto('/apps/123', { waitUntil: 'commit' });
+    await quiet(server);
+  };
+  await login(ME);
+  await login(ME + 1);
+  await expect(form(page)).toHaveCount(0);
+  await expect(log(page).getByRole('alert')).toHaveCount(0);
+  await expect(field(page)).toHaveValue('');
+  await expect(button(log(page), 'Normal')).toHaveAttribute('aria-pressed', 'true');
+
+  // The next one may do nothing here.
+  server.set(`Mod/${FULL}/Config`, { body: { _aAccess: {} } });
+  all.forEach((one) => (one._aAccess = {}));
+  await login(ME + 2);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(log(page).locator('button, input')).toHaveCount(0);
+
+  server.set(`Mod/${FULL}/Config`, { body: { _aAccess: { Todo_Add: true } } });
+  all.forEach((one) => (one._aAccess = { Todo_Edit: true }));
+  await login(ME);
+  await expect(field(page)).toHaveValue('Mine');
+  await expect(words(page)).toHaveValue('Mine too');
+  await other.close();
+});
+
+test('a new todo that was on its way when the page was loaded again says so', async ({ page, server }) => {
+  const all = [todo(1)];
+  const note = log(page).getByText('This was on its way 1 minute ago, without an answer. Look at the todos of this post before you add it again.');
+  has(server, all);
+  await open(page);
+  server.set(ADD, () => {
+    all.push(todo(2));
+    return { body: {}, delayMs: 1500 };
+  });
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await expect.poll(() => server.count(ADD, 'POST')).toBe(1);
+  await expect(note).toHaveCount(0);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(field(page)).toHaveValue('Todo 2');
+  await expect(row(page, 'Todo 2')).toBeVisible();
+  await expect(note).toHaveRole('status');
+  // It is about this text, and not about another one.
+  await field(page).fill('Todo 3');
+  await expect(note).toHaveCount(0);
+  await field(page).fill('Todo 2 ');
+  await expect(note).toBeVisible();
+
+  server.set(ADD, REFUSED);
+  await field(page).press('Enter');
+  await expect(log(page).getByRole('alert')).toHaveText('Not today');
+  await expect(note).toHaveCount(0);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(note).toBeVisible();
+  server.set(ADD, {});
+  await field(page).fill('Todo 3');
+  await field(page).press('Enter');
+  await expect(field(page)).toHaveValue('');
+  await page.reload({ waitUntil: 'commit' });
+  await expect(rows(page)).toHaveCount(2);
+  await expect(field(page)).toHaveValue('');
+  await expect(note).toHaveCount(0);
+});
+
+test('a new todo that arrived while someone was elsewhere leaves nothing behind', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  server.set(ADD, () => {
+    all.push(todo(2));
+    return { body: {}, delayMs: 500 };
+  });
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await expect.poll(() => server.count(ADD, 'POST')).toBe(1);
+  await visit(page, 'Updates');
+  await expect(tab(page)).toHaveText('Todos0/2');
+  await page.reload({ waitUntil: 'commit' });
+  await visit(page, 'Todos');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(field(page)).toHaveValue('');
+});
+
+test('a tick that someone else already did says that it went the other way', async ({ page, server }) => {
+  const all = [todo(1), todo(2, DONE)];
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  all[0]._bIsComplete = true;
+  all[1]._bIsComplete = false;
+  await box(page, 'Todo 1').click();
+  await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText('This was ticked already, so now it is open again. Tick it again if it is done.');
+  await expect(box(page, 'Todo 1')).not.toBeChecked();
+  await quiet(server);
+  await expect(row(page, 'Todo 1').getByRole('alert')).toBeVisible();
+  // The list is the newest by now.
+  await expect(box(page, 'Todo 2')).not.toBeChecked();
+  all[1]._bIsComplete = true;
+  all[0]._sText = 'Todo 1!';
+  await box(page, 'Todo 1').click();
+  await expect(box(page, 'Todo 1!')).toBeChecked();
+  await expect(log(page).getByRole('alert')).toHaveCount(0);
+  await expect(box(page, 'Todo 2')).toBeChecked();
+  all[1]._bIsComplete = false;
+  await box(page, 'Todo 2').click();
+  await expect(row(page, 'Todo 2').getByRole('alert')).toHaveText('This was open already, so now it is ticked again. Untick it if it is not done.');
+  await expect(box(page, 'Todo 2')).toBeChecked();
+  expect(sent(server)).toHaveLength(3);
+});
+
 test('a ticked todo moves with the focus, and back', async ({ page, server }) => {
   const all = [todo(1), todo(2), todo(3, DONE)];
   has(server, all);
@@ -675,6 +899,7 @@ test('typing goes on when the todos change places', async ({ page, server }) => 
   await open(page);
   await change(page, 'Todo 2');
   await pencil(page, 'Todo 1').click();
+  await expect(form(page)).toHaveCount(2);
   await button(form(page).first(), 'Low').click();
   await button(form(page).first(), 'Save').click();
   await words(page).last().fill('Mine');

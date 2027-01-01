@@ -9,13 +9,14 @@ import ConfirmButton from './ConfirmButton.vue';
 import { usePost } from './context';
 import { useTodoAct } from './todoAct';
 import TodoLevel from './TodoLevel.vue';
-import { changesOf, placeOf, stateOf, type TodoChange } from './todoState';
+import { changesOf, placeOf, placeOfTodo, stateOf, type TodoChange } from './todoState';
 
 const props = defineProps<{ change: TodoChange; list: List<Todo> }>();
 const emit = defineEmits<{ follow: [part: string, until?: Promise<unknown>] }>();
 const { post } = usePost();
 const { todo, form } = props.change;
-const state = stateOf(`Todo/${todo.key}`);
+const state = stateOf(placeOfTodo(todo));
+const changes = changesOf(placeOf(post));
 const { run, remove, newest } = useTodoAct(props.list, state);
 
 const plus = computed(() => account.value?.prefs.unlocks.includes('todosplus') ?? false);
@@ -23,7 +24,7 @@ const start = formOfTodo(todo);
 
 function close(): void {
   state.failed = '';
-  changesOf(placeOf(post)).delete(todo.key);
+  changes.delete(todo.key);
 }
 function leave(): void {
   close();
