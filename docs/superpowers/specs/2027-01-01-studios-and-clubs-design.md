@@ -78,7 +78,7 @@ Moving between tabs does not reload the page or the head, and Back and Forward w
 | Leader | Manage studio or Manage club | None |
 | Guest | As above by the setting, and leads to the login page | As above |
 
-The button opens a form. With approval it has a reason, written in our own editor, which is required for `pitch_approval`. When there are rules it shows them, with "I have read and accept the rules", which has to be ticked. A studio without rules that takes everyone has nothing to fill in, so the form then only names it and has the button. The last button says "Join" or "Send request", like what happens.
+The button opens a form. With approval it has a reason, in a plain text field as in the mockup and in our form to request ownership, which is required for `pitch_approval`. It is sent as HTML, as GameBanana's own form does. When there are rules it shows them, with "I have read and accept the rules", which has to be ticked. A studio without rules that takes everyone has nothing to fill in, so the form then only names it and has the button. The last button says "Join" or "Send request", like what happens.
 
 An open position has the same button, which opens the form with "For the open position: {skill}." already in the reason.
 
