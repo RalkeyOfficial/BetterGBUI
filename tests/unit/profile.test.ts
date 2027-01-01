@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { loadMayComment, loadMemberPage, loadNumbers, toProfile } from '../../src/api/profile';
+import { loadMayComment, loadNumbers, loadOwnPage, toProfile } from '../../src/api/profile';
 import { buddies, guilds, latest, loadMedals, loadProgress, loadRequestCounts, memberList, requests, sublog, subscribers, subscriptions } from '../../src/api/profileLists';
 import { record } from '../fixtures/lists';
 import { bareMember, fullMember } from '../fixtures/members';
@@ -121,8 +121,8 @@ test('statistics that fail leave numbers out', async () => {
 
 test('who may comment', async () => {
   stubFetch({ 'Member/2/Config': json({ _aAccess: { Post_Add: true } }), 'Member/3/Config': json({ _aAccess: { Post_Add: false } }) });
-  expect(await loadMayComment(2)).toBe(true);
-  expect(await loadMayComment(3)).toBe(false);
+  expect(await loadMayComment('Member', 2)).toBe(true);
+  expect(await loadMayComment('Member', 3)).toBe(false);
 });
 
 test("the numbers per section and GameBanana's own styles come from its page", async () => {
@@ -133,7 +133,7 @@ test("the numbers per section and GameBanana's own styles come from its page", a
     <a href="/members/submissions/bitpit/2"><span>Bitpit Files</span> <itemCount>8</itemCount></a>
     <a href="/members/submissions/updates/2"><span>Updates</span></a>
     <a href="/members/submissions/mods/3"><span>Mods</span> <itemCount>5</itemCount></a></nav>`)));
-  expect(await loadMemberPage(2)).toEqual({
+  expect(await loadOwnPage('members', 2)).toEqual({
     css: ['https://webfiles.gamebanana.com/css/Generic.css?1'],
     counts: [{ model: 'Mod', name: 'Mods', count: 1108 }, { model: 'bitpit', name: 'Bitpit Files', count: 8 }],
   });

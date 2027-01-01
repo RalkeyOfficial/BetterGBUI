@@ -58,7 +58,7 @@ const answers = ({ who }: PersonRow): RowChoice[] =>
     ? [{ name: 'Accept', act: () => answerBuddy(who.id, true), changes: buddy(who.id) }, { name: 'Decline', act: () => answerBuddy(who.id, false), changes: buddy(who.id) }]
     : [{ name: 'Withdraw', act: async () => void (await changeBuddy(who.id, { buddy: false, asked: true })), changes: buddy(who.id) }];
 const remove = ({ row, who }: PersonRow): RowChoice[] => [{ name: 'Remove', sure: 'Remove this subscriber?', act: () => revokeSubscriber(row), changes: (me) => after.subscriber(who.id, me) }];
-const leave = (guild: Guild): RowChoice[] => [{ name: 'Leave', sure: `Leave this ${guild.model.toLowerCase()}?`, act: () => leaveGuild(id, guild.model, guild.id), changes: after.guild }];
+const leave = (guild: Guild): RowChoice[] => [{ name: 'Leave', sure: `Leave this ${guild.model.toLowerCase()}?`, act: () => leaveGuild(id, guild.model, guild.id), changes: (me) => after.guild(guild.model, guild.id, me) }];
 const stop = ({ row, entry }: EntryRow): RowChoice[] => [{ name: 'Unsubscribe', act: () => unsubscribe(row), changes: (me) => [...after.follow(entry.model, entry.id, me), keys.of(entry.model, entry.id)] }];
 
 // The rest of the profile shows these too.

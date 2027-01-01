@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { answerGuild, guildMenu } from './guilds.ts';
 import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
 import { answerPost } from './posts.ts';
@@ -72,11 +73,13 @@ const SOUND = (() => {
 
 function page(path: string): [string, string] {
   if (path === '/challenge') return ['<!doctype html><title>Just a moment...</title><h1>Checking your browser</h1>', ''];
+  const [, slug, number] = /^\/(members|studios|clubs)\/(\d+)$/.exec(path) ?? [];
+  const id = Number(number);
   return [
-    `<!doctype html><html><head><title>Original</title><style>${STYLES}</style>${/^\/members\/\d+$/.test(path) ? MEMBER_HEAD : ''}</head><body>
+    `<!doctype html><html><head><title>Original</title><style>${STYLES}</style>${id ? MEMBER_HEAD : ''}</head><body>
     <div id="BodyWrapper"><nav id="PrimaryNav"><a href="/">GameBanana</a><div id="SiteMenu">Menu</div></nav>
     <section id="MainContent"><h1>Original ${path}</h1>
-    ${path.startsWith('/members/settings/') ? FORM : ''}${/^\/members\/\d+$/.test(path) ? memberMenu(Number(path.split('/')[2])) : ''}</section>`,
+    ${path.startsWith('/members/settings/') ? FORM : ''}${slug === 'members' ? memberMenu(id) : slug ? guildMenu(slug, id) : ''}</section>`,
     `<div id="PageFooter">Footer</div></div><aside id="SecondaryNav">Icons</aside><script src="/late.js"></script></body></html>`,
   ];
 }
@@ -101,7 +104,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (typeof reply?.body === 'string') return send(res, reply.status ?? 200, 'text/html', reply.body);
     if (reply?.body !== undefined) return send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
     if (reply?.status && reply.status >= 400) return send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
-    const made = answer(path, query, method) ?? answerMember(path, query, method) ?? answerPost(path, query, method);
+    const made = answer(path, query, method) ?? answerMember(path, query, method) ?? answerGuild(path, query, method) ?? answerPost(path, query, method);
     if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
     const file = join(API, `${path}.json`);

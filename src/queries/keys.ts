@@ -13,9 +13,11 @@ export const keys = {
   comments: (model: string, id: number) => ['comments', model, id],
   replies: (comment: number) => ['replies', comment],
   member: (id: number) => ['member', id],
+  /** A studio or club. */
+  guild: (model: string, id: number) => ['guild', model, id],
   game: (id: number) => ['game', id],
   /** Whatever this kind of thing is. */
-  of: (model: string, id: number): QueryKey => (model === 'Member' ? keys.member(id) : model === 'Game' ? keys.game(id) : keys.post(model, id)),
+  of: (model: string, id: number): QueryKey => (model === 'Member' ? keys.member(id) : model === 'Game' ? keys.game(id) : model === 'Studio' || model === 'Club' ? keys.guild(model, id) : keys.post(model, id)),
   file: (id: number) => ['file', id],
   /** What hardly ever changes and is the same for everyone. It stays for as long as the page is open. */
   kept: (name: string, ...of: (string | number | boolean)[]) => ['kept', name, ...of],

@@ -302,31 +302,31 @@ export async function loadNumbers({ id, numbers }: Profile, signal?: AbortSignal
   return { ...Object.fromEntries(Object.entries(found).filter(([, value]) => typeof value === 'number')), ...numbers };
 }
 
-export const loadMayComment = async (id: number, signal?: AbortSignal): Promise<boolean> => (await apiGet<any>(`Member/${id}/Config`, { signal }))?._aAccess?.Post_Add === true;
+export const loadMayComment = async (model: string, id: number, signal?: AbortSignal): Promise<boolean> => (await apiGet<any>(`${model}/${id}/Config`, { signal }))?._aAccess?.Post_Add === true;
 
-/** The address of the style a member made for their profile, or nothing. */
-export async function loadStyleAddress(id: number): Promise<string> {
-  const address = (await loadConfig(`/members/${id}`, FRESH))?._sUberstyleUrl ?? '';
+/** The address of the style someone made for the page at this path, or nothing. */
+export async function loadStyleAddress(path: string): Promise<string> {
+  const address = (await loadConfig(path, FRESH))?._sUberstyleUrl ?? '';
   return isGameBanana(address) ? address : '';
 }
 
-/** What only GameBanana's own page of a member says. */
-export interface MemberPage {
+/** What only GameBanana's own page of a member, studio or club says. */
+export interface OwnPage {
   /** How many of everything they posted. What is not a section of ours goes by the word in its address. */
   counts: SectionCount[];
   /** GameBanana's own style files, which the styles of members build on. */
   css: string[];
 }
 
-export async function loadMemberPage(id: number, signal?: AbortSignal): Promise<MemberPage> {
-  const page = new DOMParser().parseFromString(await pageGet(`members/${id}`, signal), 'text/html');
+export async function loadOwnPage(slug: 'members' | 'studios' | 'clubs', id: number, signal?: AbortSignal): Promise<OwnPage> {
+  const page = new DOMParser().parseFromString(await pageGet(`${slug}/${id}`, signal), 'text/html');
   const css = [...page.querySelectorAll('link[rel="stylesheet"]')].map((one) => one.getAttribute('href') ?? '');
   const counts = new Map<string, SectionCount>();
-  for (const a of page.querySelectorAll(`a[href*="/members/submissions/"]`)) {
-    const slug = new RegExp(`/members/submissions/(\\w+)/${id}$`).exec(a.getAttribute('href')!)?.[1];
+  for (const a of page.querySelectorAll(`a[href*="/${slug}/submissions/"]`)) {
+    const section = new RegExp(`/${slug}/submissions/(\\w+)/${id}$`).exec(a.getAttribute('href')!)?.[1];
     const number = Number((a.querySelector('itemCount')?.textContent ?? '').replace(/\D/g, ''));
     const name = text(a.querySelector('span')?.textContent);
-    if (slug && number && name) counts.set(slug, { model: bySlug(slug)?.model ?? slug, name, count: number });
+    if (section && number && name) counts.set(section, { model: bySlug(section)?.model ?? section, name, count: number });
   }
   return { counts: [...counts.values()], css: css.filter(isGameBanana) };
 }

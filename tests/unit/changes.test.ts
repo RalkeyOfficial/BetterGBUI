@@ -44,7 +44,9 @@ test('each change says what else shows it', () => {
   expect(after.vote('Poll', 7, 5)).toEqual([[...keys.post('Poll', 7), 'votes'], [...me, 'votedpolls']]);
   expect(after.vote('Idea', 7, 5)[1]).toEqual([...me, 'ratedideas']);
   expect(after.subscriber(9, 5)).toEqual([[...me, 'profile'], [...me, 'subscribers'], keys.member(9)]);
-  expect(after.guild(5)).toEqual([[...me, 'profile'], [...me, 'studios'], [...me, 'clubs']]);
+  const studio = keys.guild('Studio', 7);
+  expect(after.guild('Studio', 7, 5)).toEqual([[...studio, 'profile'], [...studio, 'members'], [...me, 'profile'], [...me, 'studios'], [...me, 'clubs']]);
+  expect(after.follow('Studio', 7, 5)).toEqual([[...studio, 'subscribers'], [...me, 'subscriptions']]);
 });
 
 test('what is on screen stays as it is, and is asked for again the next time it shows', async () => {

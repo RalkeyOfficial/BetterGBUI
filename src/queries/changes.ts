@@ -60,5 +60,5 @@ export const after = {
   part: (model: string, id: number, name: string) => part(keys.post(model, id), name),
   vote: (model: string, id: number, me: number) => [...part(keys.post(model, id), 'votes'), ...part(keys.member(me), model === 'Poll' ? 'votedpolls' : 'ratedideas')],
   subscriber: (them: number, me: number): QueryKey[] => [...part(keys.member(me), 'profile', 'subscribers'), keys.member(them)],
-  guild: (me: number) => part(keys.member(me), 'profile', 'studios', 'clubs'),
+  guild: (model: string, id: number, me: number) => [...part(keys.guild(model, id), 'profile', 'members'), ...part(keys.member(me), 'profile', 'studios', 'clubs')],
 };

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, ref, useTemplateRef, watch } from 'vue';
-import { loadMayComment, loadMemberPage, loadNumbers, loadProfile, loadStyleAddress, type Numbers, type Profile } from '../../api/profile';
+import { loadMayComment, loadNumbers, loadOwnPage, loadProfile, loadStyleAddress, type Numbers, type Profile } from '../../api/profile';
 import { LATEST_FIRST } from '../../api/profileLists';
 import type { MemberTab, View } from '../../mode';
 import { original } from '../../origin';
@@ -50,17 +50,17 @@ const { shown, start, change } = useShown(loaded, (profile) => [...keys.member(p
 const whole = computed(() => shown.value !== null && !shown.value.banned);
 const numbersKey = () => [...of('profile'), 'numbers'];
 const { data: numbers } = useLoad((signal) => loadNumbers(shown.value!, signal), numbersKey, () => whole.value);
-const { data: page } = useLoad((signal) => loadMemberPage(id.value, signal), () => of('page'), () => whole.value);
+const { data: page } = useLoad((signal) => loadOwnPage('members', id.value, signal), () => of('page'), () => whole.value);
 // Without the page the numbers per section are missing.
 const counts = computed(() => page.value?.counts ?? []);
 const { data: list, failed: unlisted } = useFirstPage(() => submissionsKey(id.value, LATEST_FIRST), () => submissions(id.value, LATEST_FIRST), () => whole.value);
 const posted = computed(() => list.value ?? (unlisted.value ? null : undefined));
-const { data: allowed } = useLoad((signal) => loadMayComment(id.value, signal), () => of('rights'), () => whole.value && isMember.value);
+const { data: allowed } = useLoad((signal) => loadMayComment('Member', id.value, signal), () => of('rights'), () => whole.value && isMember.value);
 const may = computed(() => (isMember.value ? allowed.value : null));
 /** Once opened, the overview stays, so a text someone is writing there is not lost. */
 const seen = ref(false);
 
-const { data: address, failed: unanswered, retry: askAddress } = useLoad(() => loadStyleAddress(id.value), () => of('style'));
+const { data: address, failed: unanswered, retry: askAddress } = useLoad(() => loadStyleAddress(`/members/${id.value}`), () => of('style'));
 /** Stays while it is asked for again. */
 const unknown = ref(false);
 watch([unanswered, address], ([failed, found]) => (unknown.value = found === null && (failed || unknown.value)), { immediate: true });
@@ -68,7 +68,7 @@ const style = computed(() => address.value ?? (unknown.value ? null : undefined)
 const styled = computed<Styled | null>(() => {
   const member = id.value;
   if (!whole.value || style.value === undefined) return null;
-  return { kind: 'Member', id: member, style: style.value, colors: {}, css: async () => (await kept([...keys.member(member), 'page'], (signal) => loadMemberPage(member, signal))).css };
+  return { kind: 'Member', id: member, style: style.value, colors: {}, css: async () => (await kept([...keys.member(member), 'page'], (signal) => loadOwnPage('members', member, signal))).css };
 });
 const { state, dress, setOn, retry } = useStyle(styled);
 const mine = computed(() => account.value?.id === shown.value?.id);
