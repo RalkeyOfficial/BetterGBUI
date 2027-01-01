@@ -66,7 +66,7 @@ async function open({ key }: Todo): Promise<void> {
         </ul>
       </template>
     </template>
-    <p v-if="list.state.value === 'done' && !todos.length" class="nothing">Nothing is planned.</p>
+    <p v-if="list.state.value === 'done' && !todos.length && !has(rights, 'Todo_Add')" class="nothing">Nothing is planned.</p>
     <MoreBelow :list="list" what="todos" />
   </div>
 </template>

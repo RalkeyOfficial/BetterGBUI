@@ -63,7 +63,7 @@ async function trash(): Promise<void> {
         <template v-if="plus">
           <label>Deadline<input v-model="form.deadline" type="date" /></label>
           <div class="todo-color">
-            <label>Color<input type="color" :value="form.color || '#f7ce3e'" @input="form.color = ($event.target as HTMLInputElement).value" /></label>
+            <label>Color<input type="color" :class="{ 'todo-blank': !form.color }" :value="form.color || '#f7ce3e'" @input="form.color = ($event.target as HTMLInputElement).value" /></label>
             <button type="button" class="btn" :aria-pressed="!form.color" @click="form.color = ''">No color</button>
           </div>
           <label class="toggle"><input v-model="form.sticky" type="checkbox" />Keep it at the top</label>

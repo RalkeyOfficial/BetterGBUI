@@ -1738,7 +1738,7 @@
     padding: 6px 4px;
     border-bottom: 1px solid var(--line);
 
-    > [role='alert'] {
+    > :is([role='alert'], [role='status']) {
       grid-column: 2 / -1;
       overflow-wrap: anywhere;
     }
@@ -1753,6 +1753,11 @@
       width: 18px;
       height: 18px;
     }
+  }
+
+  /* As wide as a box, so the texts stand below each other. */
+  .log-page:has(.todo-tick) .todo-item > .icon {
+    margin-inline: 7px;
   }
 
   .todo-colored {
@@ -1928,7 +1933,21 @@
     gap: 10px;
 
     [aria-pressed='true'] {
+      background: var(--tint);
       color: var(--accent);
+    }
+  }
+
+  /* The browser always shows a color, also without one. */
+  .todo-form input.todo-blank {
+    background: linear-gradient(to top right, transparent 48%, var(--muted) 48% 52%, transparent 52%) var(--raised);
+
+    &::-webkit-color-swatch {
+      opacity: 0;
+    }
+
+    &::-moz-color-swatch {
+      opacity: 0;
     }
   }
 

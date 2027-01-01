@@ -603,6 +603,51 @@ test('a new todo that arrived while someone was elsewhere leaves nothing behind'
   await expect(field(page)).toHaveValue('');
 });
 
+test('the message above a new todo is about the text that was sent', async ({ page, server }) => {
+  const all = [todo(1)];
+  const alert = log(page).getByRole('alert');
+  has(server, all);
+  await open(page);
+  await quiet(server);
+  for (const [reply, said] of [[REFUSED, 'Not today'], [{ status: 502 }, MAY]] as const) {
+    server.set(ADD, reply);
+    slow(server, all, 500);
+    await field(page).fill('Todo 2');
+    await field(page).press('Enter');
+    await expect(alert).toHaveText(said);
+    await expect(button(log(page), 'Add')).toBeEnabled();
+    await quiet(server);
+    await expect(alert).toHaveText(said);
+    await field(page).fill('Todo 3');
+    await expect(alert).toHaveCount(0);
+    await field(page).fill('Todo 2');
+    await expect(alert).toHaveText(said);
+    await field(page).fill('');
+    await expect(alert).toHaveCount(0);
+  }
+  expect(sent(server)).toHaveLength(2);
+});
+
+test('an empty list only says so to who cannot add one', async ({ page, server }) => {
+  const none = log(page).getByText('Nothing is planned.');
+  has(server, []);
+  await open(page);
+  await expect(field(page)).toBeVisible();
+  await quiet(server);
+  await expect(none).toHaveCount(0);
+  has(server, [], {});
+  await page.reload({ waitUntil: 'commit' });
+  await expect(none).toBeVisible();
+});
+
+test('todos with and without a box have their text in the same place', async ({ page, server }) => {
+  has(server, [todo(1), todo(2, { _aAccess: { Todo_Trash: true } }), todo(3, { ...DONE, _aAccess: {} })]);
+  await open(page);
+  const left = async (text: string) => (await log(page).getByText(text, { exact: true }).boundingBox())!.x;
+  expect(await left('Todo 2')).toBe(await left('Todo 1'));
+  expect(await left('Todo 3')).toBe(await left('Todo 1'));
+});
+
 test('a tick that someone else already did says that it went the other way', async ({ page, server }) => {
   const all = [todo(1), todo(2, DONE)];
   has(server, all);
