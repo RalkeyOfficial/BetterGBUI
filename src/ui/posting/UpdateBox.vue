@@ -23,7 +23,7 @@ import ChangeLines from './ChangeLines.vue';
 import FoldRow from './FoldRow.vue';
 import PartBox from './PartBox.vue';
 import './posting.css';
-import { nextVersions } from './suggest';
+import { nextVersions, readLines } from './suggest';
 
 const props = defineProps<{ update?: Update }>();
 const emit = defineEmits<{ close: [] }>();
@@ -32,9 +32,15 @@ const me = account.value!.id!;
 const place = props.update ? `Update/${props.update.key}` : `${post.model}/${post.id}/Update`;
 const listKey = [...keys.post(post.model, post.id), 'updates'];
 
-/** The files are apart, as long as nobody chose them. */
-type Filled = Omit<UpdateForm, 'files'> & { files: number[] | null };
-const start = (): Filled => (props.update ? formOf(props.update) : { ...emptyUpdate(), files: null });
+interface Filled extends Omit<UpdateForm, 'files'> {
+  /** Null as long as nobody changed them. */
+  files: number[] | null;
+  /** The files that went along by themselves the last time it was sent. */
+  auto: number[] | null;
+  /** A list of changes that was not added yet. */
+  pasted: string;
+}
+const start = (): Filled => ({ ...emptyUpdate(), files: null, ...(props.update && formOf(props.update)), auto: null, pasted: '' });
 const before = start();
 const form = ref(start());
 
@@ -52,8 +58,9 @@ const withFiles = WITH_FILES.includes(post.model);
 const { data: choices, failed: fileless, retry } = useLoad((signal) => loadFileChoices(post.model, post.id, signal), () => [...keys.post(post.model, post.id), 'choices'], () => withFiles, true);
 /** Those that came after the latest update most likely belong to this one. */
 const added = computed(() => (latest.value ? (choices.value ?? []).filter((file) => file.added > latest.value!.at).map((file) => file.id) : []));
+const auto = computed(() => form.value.auto ?? added.value);
 const files = computed(() => {
-  const chosen = form.value.files ?? added.value;
+  const chosen = form.value.files ?? auto.value;
   // A file can be gone since it was chosen.
   return props.update || !choices.value ? chosen : chosen.filter((id) => choices.value!.some((file) => file.id === id));
 });
@@ -68,7 +75,8 @@ const changesPart = useTemplateRef('changesPart');
 const version = computed(() => form.value.version.trim());
 const title = computed(() => form.value.title.trim());
 const told = computed(() => form.value.changes.some((line) => line.text.trim()));
-const empty = computed(() => !version.value && !told.value && !title.value && !form.value.text && !files.value.length);
+const otherFiles = computed(() => form.value.files !== null && (files.value.length !== auto.value.length || files.value.some((id) => !auto.value.includes(id))));
+const empty = computed(() => !version.value && !told.value && !title.value && !form.value.text && !otherFiles.value && !readLines(form.value.pasted).length);
 /** What is recommended and not filled in. */
 const open = computed(() => [
   ...(version.value ? [] : [{ part: versionPart, name: 'Version', why: 'Without it, people cannot see that there is something newer.' }]),
@@ -82,12 +90,10 @@ const found = shallowRef<Draft<Filled> | null>(null);
 let sentAt = 0;
 const unkept = ref(false);
 
-/** Lines without a word are nothing yet. */
-const filled = (one: Filled) => JSON.stringify({ ...one, changes: one.changes.filter((line) => line.text.trim()) });
 async function keep(): Promise<void> {
-  const changed = filled(form.value) !== filled(before);
+  const changed = props.update ? JSON.stringify(form.value) !== JSON.stringify(before) : !empty.value;
   // The browser cannot keep what Vue watches, so it gets a copy.
-  const draft = changed ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(form.value)) } : null;
+  const draft = changed || sentAt ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(form.value)) } : null;
   unkept.value = !(await keepDraft(me, place, draft)) && changed;
 }
 watch(form, () => ready.value && keep(), { deep: true, flush: 'sync' });
@@ -103,6 +109,8 @@ onMounted(async () => {
 const round = ref(0);
 async function startOver(): Promise<void> {
   sentAt = 0;
+  failed.value = '';
+  asking.value = false;
   found.value = null;
   form.value = start();
   round.value++;
@@ -114,17 +122,27 @@ const lines = useTemplateRef('lines');
 const pad = useTemplateRef('pad');
 const fill = useTemplateRef('fill');
 const asking = ref(false);
+watch(() => open.value.length, (left) => !left && (asking.value = false));
 
 const { busy, failed, run } = useAct(async () => {
-  // If the list is asked again, it no longer changes which files belong to this.
-  form.value.files = files.value;
+  const earlier = { sentAt, auto: form.value.auto };
   sentAt = now();
+  // If the list is asked again, it no longer changes which files belong to this.
+  form.value.auto = auto.value;
   await keep();
   try {
-    await addUpdate(post.model, post.id, { ...form.value, version: version.value, title: title.value, files: files.value });
+    await addUpdate(post.model, post.id, {
+      ...form.value,
+      version: version.value,
+      title: title.value,
+      changes: form.value.changes.map(({ kind, text }) => ({ kind, text: text.trim() })),
+      files: files.value,
+    });
   } catch (error) {
     if (refused(error)) {
-      sentAt = 0;
+      // It says nothing about an earlier try without an answer.
+      sentAt = earlier.sentAt;
+      form.value.auto = earlier.auto;
       await keep();
     }
     throw error;
@@ -136,6 +154,7 @@ const { busy, failed, run } = useAct(async () => {
 
 async function send(): Promise<void> {
   asking.value = false;
+  lines.value!.finish();
   if (pad.value) form.value.text = pad.value.finish();
   const worked = await run();
   // Without a clear answer, the list tells whether it is there.
@@ -171,7 +190,7 @@ function goTo({ part }: (typeof open.value)[number]): void {
         </div>
       </PartBox>
       <PartBox ref="changesPart" title="What changed" about="One line for each change, so people can see whether they want it." :mark="told ? 'done' : 'wanted'">
-        <ChangeLines ref="lines" v-model="form.changes" />
+        <ChangeLines ref="lines" v-model="form.changes" v-model:pasted="form.pasted" />
       </PartBox>
       <PartBox v-if="withFiles && (!choices || choices.length)" title="Files" about="The files that belong to this update.">
         <PartFailed v-if="fileless" what="The files of this post" @retry="retry" />
@@ -195,7 +214,7 @@ function goTo({ part }: (typeof open.value)[number]): void {
         <ul>
           <li v-for="one in open" :key="one.name"><button type="button" class="link" @click="goTo(one)">{{ one.name }}</button><span class="muted">{{ one.why }}</span></li>
         </ul>
-        <div><button ref="fill" type="button" class="btn main" @click="goTo(open[0]!)">Fill it in</button><button type="button" class="btn" @click="send">Post without it</button></div>
+        <div><button ref="fill" type="button" class="btn main" @click="goTo(open[0]!)">Fill it in</button><button type="button" class="btn" :disabled="looking || empty" @click="send">Post without it</button></div>
       </div>
       <div class="upd-send">
         <p v-if="failed" role="alert" class="bad">{{ failed }}</p>

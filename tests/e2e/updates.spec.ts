@@ -64,7 +64,7 @@ test('a whole update, from an empty dialog to the list', async ({ page, server }
   await button(page, 'Bugfix').click();
   await expect(line(page, 0)).toBeFocused();
   await expect(line(page, 0)).toHaveAttribute('placeholder', 'For example: Numbers no longer disappear');
-  await page.keyboard.type('No more <flicker>');
+  await page.keyboard.type(' No more <flicker> ');
   await page.keyboard.press('Enter');
   await expect(line(page, 1)).toBeFocused();
   await page.keyboard.type('Another size');
@@ -196,13 +196,17 @@ test('a refusal says why and keeps everything', async ({ page, server }) => {
 
 test('without an answer the next one is warned', async ({ page, server }) => {
   server.set(ADD, { status: 502 });
+  server.set(`Mod/${FULL}/Files`, { body: [file(21, { _tsDateAdded: today }), file(1)] });
   await open(page);
   await fill(page);
   await quiet(server);
   const before = server.count(LIST);
+  server.set(LIST, updatesOf(1, { _sVersion: '1.3', _tsDateAdded: today + 60 }));
   await post(page).click();
   await expect(box(page).getByRole('alert')).toHaveText('GameBanana gave no answer, so it may have worked. Check that before you try again.');
   await expect.poll(() => server.count(LIST)).toBe(before + 1);
+  await expect(button(page, '1.3.1, small fix')).toBeVisible();
+  await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
   await line(page, 0).fill('A tiny size');
   await page.reload({ waitUntil: 'commit' });
   await view(page).getByRole('button', { name: 'Add update' }).click();
@@ -325,6 +329,118 @@ test('a new file is chosen in a draft where nobody chose files', async ({ page, 
   await view(page).getByRole('button', { name: 'Add update' }).click();
   await expect(version(page)).toHaveValue('1.3');
   await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a pasted list that was not added yet comes back too', async ({ page, server }) => {
+  const list = (on: Page) => box(on).getByRole('textbox', { name: 'One change on each line' });
+  const first = await page.context().newPage();
+  await open(first);
+  await button(first, 'Paste a list').click();
+  await first.keyboard.insertText('One, Addition\nTwo');
+  await first.close();
+  await open(page);
+  await expect(list(page)).toHaveValue('One, Addition\nTwo');
+  // What is in it cannot be out of sight.
+  await button(page, 'Paste a list').click();
+  await expect(list(page)).toBeFocused();
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(list(page)).toHaveCount(0);
+  await expect.poll(() => kept(page)).toEqual([]);
+
+  await version(page).fill('1.3');
+  await post(page).click();
+  await button(page, 'Paste a list').click();
+  await page.keyboard.insertText('  Three ');
+  await button(page, 'Post without it').click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body._aChangeLog)).toEqual([[{ text: 'Three', cat: '' }]]);
+});
+
+test('a refusal does not take away the warning of an earlier try', async ({ page, server }) => {
+  server.set(ADD, { status: 502 });
+  await open(page);
+  await fill(page);
+  await post(page).click();
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  server.set(ADD, { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'One update a day' } });
+  await post(page).click();
+  await expect(box(page).getByRole('alert')).toHaveText('One update a day');
+  await button(page, 'Close').click();
+  await view(page).getByRole('button', { name: 'Add update' }).click();
+  await expect(box(page)).toContainText('This was on its way 1 minute ago, without an answer.');
+});
+
+test('an empty update cannot be posted from the question before it', async ({ page }) => {
+  await open(page);
+  await version(page).fill('1.3');
+  await post(page).click();
+  await expect(button(page, 'Post without it')).toBeEnabled();
+  await version(page).fill('');
+  await expect(button(page, 'Post without it')).toBeDisabled();
+  await fill(page);
+  await expect(button(page, 'Post without it')).toHaveCount(0);
+  await line(page, 0).fill('');
+  await expect(part(page, 'What changed')).toContainText('Recommended');
+  await expect(button(page, 'Post without it')).toHaveCount(0);
+});
+
+test('files count once someone changed them', async ({ page, server }) => {
+  server.set(`Mod/${FULL}/Files`, { body: [file(21, { _tsDateAdded: today }), file(1)] });
+  await open(page);
+  await expect(button(page, 'file_21.zip')).toHaveAttribute('aria-pressed', 'true');
+  await expect(post(page)).toBeDisabled();
+  await button(page, 'file_21.zip').click();
+  await expect(post(page)).toBeEnabled();
+  await button(page, 'file_21.zip').click();
+  await expect(post(page)).toBeDisabled();
+});
+
+test('a form that was emptied again is not kept, unless it may have been posted', async ({ page, server }) => {
+  const again = async () => {
+    await button(page, 'Close').click();
+    await view(page).getByRole('button', { name: 'Add update' }).click();
+    await expect(version(page)).toBeFocused();
+  };
+  await open(page);
+  await button(page, 'file_1.zip').click();
+  await button(page, 'file_1.zip').click();
+  await again();
+  await expect(box(page)).not.toContainText('You were writing this');
+
+  server.set(ADD, { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'One update a day' } });
+  const tryIt = async () => {
+    await fill(page);
+    await post(page).click();
+    await expect(box(page).getByRole('alert')).toBeVisible();
+    await version(page).fill('');
+    await line(page, 0).fill('');
+    await again();
+  };
+  await tryIt();
+  await expect(box(page)).not.toContainText('You were writing this');
+  server.set(ADD, { status: 502 });
+  await tryIt();
+  await expect(box(page)).toContainText('This was on its way 1 minute ago, without an answer.');
+});
+
+test('starting over leaves nothing of before', async ({ page, server }) => {
+  server.set(ADD, { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'One update a day' } });
+  const startOver = async () => {
+    await button(page, 'Close').click();
+    await view(page).getByRole('button', { name: 'Add update' }).click();
+    await post(page).click();
+    await expect(box(page).getByRole('alert')).toBeVisible();
+    await button(page, 'Start over').click();
+    await button(page, 'Throw this away?').click();
+    await expect(version(page)).toHaveValue('');
+    await expect(box(page).getByRole('alert')).toHaveCount(0);
+  };
+  await open(page);
+  await fill(page);
+  await startOver();
+  await version(page).fill('1.3');
+  await startOver();
 });
 
 test('another account and another post do not see it', async ({ page, server }) => {

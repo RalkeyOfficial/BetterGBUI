@@ -6,6 +6,8 @@ import { readLines } from './suggest';
 
 /** What changed, one line for each. */
 const lines = defineModel<Change[]>({ required: true });
+/** A pasted list that was not added yet. */
+const pasted = defineModel<string>('pasted', { default: '' });
 defineExpose({ finish });
 
 const EXAMPLES: Record<string, string> = {
@@ -20,8 +22,7 @@ const known = (kind: string) => !/\w/.test(kind) || (CHANGES as readonly string[
 const box = useTemplateRef('box');
 const fields = useTemplateRef('fields');
 const paste = useTemplateRef('paste');
-const pasted = ref('');
-const pasting = ref(false);
+const pasting = ref(pasted.value !== '');
 
 async function toLine(at: number, part = '[type=text]'): Promise<void> {
   await nextTick();
@@ -51,13 +52,14 @@ function remove(at: number): void {
 }
 
 async function togglePaste(): Promise<void> {
-  pasting.value = !pasting.value;
+  // What is in it stays in sight.
+  pasting.value = pasted.value !== '' || !pasting.value;
   await nextTick();
   paste.value?.focus();
 }
-/** Takes over a pasted list that was not added yet. */
+/** Takes over the pasted list. */
 function finish(): void {
-  if (pasting.value) lines.value = [...lines.value, ...readLines(pasted.value)];
+  if (pasted.value) lines.value = [...lines.value, ...readLines(pasted.value)];
   pasted.value = '';
   pasting.value = false;
 }
