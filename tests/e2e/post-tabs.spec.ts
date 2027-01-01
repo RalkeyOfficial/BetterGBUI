@@ -16,7 +16,8 @@ test('the overview has the latest update and what is planned', async ({ page }) 
   await expect(latest).not.toContainText('Update 2');
   await expect(latest.getByRole('link', { name: 'All 7 updates' })).toHaveAttribute('href', `${SITE}/mods/updates/${FULL}`);
   const planned = part(page, 'Still to do');
-  await expect(planned.getByRole('listitem')).toHaveText([/Todo 1\s*Urgent/, /Todo 2\s*40%/]);
+  await expect(planned.getByRole('listitem')).toHaveText([/Todo 1\s*Urgent/, /Todo 2/]);
+  await expect(planned.getByRole('img', { name: '40%' })).toBeVisible();
   await expect(planned.getByRole('link', { name: 'All 3 todos' })).toHaveAttribute('href', `${SITE}/mods/todos/${FULL}`);
 });
 
@@ -37,7 +38,8 @@ test('tabs open in place, and Back returns without asking for the mod again', as
 
 test('todos put what is open first', async ({ page }) => {
   await open(page, 'todos');
-  await expect(rows(page)).toHaveText([/Todo 1\s*Urgent/, /Todo 2\s*40%/, /Todo 3\s*Done/]);
+  await expect(rows(page)).toHaveText([/Todo 1\s*Urgent/, /Todo 2/, /Todo 3/]);
+  await expect(view(page).getByRole('heading', { name: 'Done', exact: true })).toBeVisible();
 });
 
 test('issues say whether they are open, and nobody\'s address', async ({ page }) => {

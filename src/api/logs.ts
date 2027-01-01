@@ -86,7 +86,11 @@ export interface TodoForm {
   color: string;
   sticky: boolean;
 }
-const PRIORITIES = ['Low', 'Normal', 'High'];
+/** From 1 to 3. */
+export const PRIORITIES = ['Low', 'Normal', 'High'];
+
+/** Its text is not cleaned, so what looks like a tag stays in it. */
+export const formOfTodo = ({ raw, level, percent, deadline, color, sticky }: Todo): TodoForm => ({ text: (raw as any)._sText ?? '', level, percent, deadline, color, sticky });
 
 export async function addTodo(model: string, id: number, said: string, level: number): Promise<void> {
   await apiSend('POST', `${model}/${id}/Todo/Add`, { _nCompletion: 0, _nPriority: level, _sText: said });
@@ -94,10 +98,10 @@ export async function addTodo(model: string, id: number, said: string, level: nu
 /** `plus` is the unlock Todos+. Without it, what comes with it is not sent. */
 export async function editTodo(todo: Todo, form: TodoForm, plus: boolean): Promise<Todo> {
   const { _sColor, _dsDeadline, _bIsSticky, ...others } = todo.raw as any;
-  // A text, color or deadline can read differently from what GameBanana gave, so it is only replaced when changed.
+  // A color or deadline can read differently from what GameBanana gave, so it is only replaced when changed.
   const sent = {
     ...(plus ? todo.raw : others),
-    ...(form.text !== todo.text && { _sText: form.text }),
+    _sText: form.text,
     _nPriority: form.level,
     _nCompletion: form.percent,
     ...(plus && { _bIsSticky: form.sticky }),

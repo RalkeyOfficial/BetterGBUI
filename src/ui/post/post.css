@@ -1728,29 +1728,219 @@
     font-size: 14px;
   }
 
-  .task {
+  /* Todos */
+  .todo-item {
     display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 9px 0;
-    border-top: 1px solid var(--line);
-    overflow-wrap: anywhere;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2px 12px;
+    min-height: 44px;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--line);
 
-    .icon {
-      margin-top: 2px;
+    > [role='alert'] {
+      grid-column: 2 / -1;
+      overflow-wrap: anywhere;
+    }
+
+    .file-info {
+      grid-column: 4;
+      margin: 0;
+    }
+
+    .file-info .icon,
+    .file-info .icon svg {
+      width: 18px;
+      height: 18px;
     }
   }
 
-  .task:first-child {
-    border-top: 0;
+  .todo-colored {
+    border-left: 3px solid;
   }
 
-  .task.done > span {
+  .todo-text {
+    overflow-wrap: anywhere;
+
+    small {
+      display: block;
+      color: var(--muted);
+    }
+  }
+
+  .todo-done > :is(.icon, .todo-text) {
     color: var(--muted);
   }
 
-  .task.done > span:not(.icon) {
-    text-decoration: line-through;
+  .todo-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    color: var(--muted);
+
+    &:last-child {
+      grid-column: 3 / -1;
+    }
+  }
+
+  .todo-bar {
+    width: 90px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--line);
+
+    i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+  }
+
+  .todo-level {
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: var(--raised);
+  }
+
+  .todo-high {
+    background: var(--tint);
+    color: var(--accent);
+  }
+
+  .todo-tick {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+
+    .todo-box {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .todo-delete:not(:has(.icon)) {
+    width: auto;
+    padding: 0 10px;
+    color: var(--danger);
+  }
+
+  .todo-head {
+    margin: 24px 0 8px;
+    font-size: 16.5px;
+  }
+
+  .todo-new {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-bottom: 16px;
+
+    > input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    > p {
+      flex-basis: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .muted {
+      font-size: 14px;
+    }
+  }
+
+  .todo-levels [aria-pressed='true'] {
+    background: var(--tint);
+    color: var(--accent);
+  }
+
+  .todo-form {
+    display: grid;
+    gap: 14px;
+    margin: 8px 0;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: var(--card);
+
+    label:not(.toggle),
+    .todo-parts p {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    input {
+      color: var(--text);
+    }
+
+    input:is([type='date'], [type='color']) {
+      height: 40px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--raised);
+      font: inherit;
+    }
+
+    input[type='color'] {
+      width: 54px;
+      padding: 3px;
+    }
+  }
+
+  .todo-parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 14px 30px;
+
+    .toggle {
+      min-height: 40px;
+    }
+  }
+
+  .todo-parts p {
+    margin-bottom: 9px;
+  }
+
+  .todo-slide {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    color: var(--text);
+
+    input {
+      width: 170px;
+    }
+  }
+
+  .todo-color {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+
+    [aria-pressed='true'] {
+      color: var(--accent);
+    }
+  }
+
+  .todo-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    .btn {
+      height: 36px;
+      padding: 0 12px;
+    }
   }
 
   .issues {
@@ -1996,6 +2186,27 @@
     .changes li {
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
+    }
+
+    .todo-new > input {
+      flex-basis: 100%;
+    }
+
+    .todo-new > .btn {
+      margin-left: auto;
+    }
+
+    /* Below the text, or nothing is left for that. */
+    .todo-item > .todo-marks {
+      grid-area: 2 / 2;
+    }
+
+    .todo-bar {
+      width: 46px;
+    }
+
+    .todo-item .file-info {
+      grid-row: 1;
     }
 
     .points {

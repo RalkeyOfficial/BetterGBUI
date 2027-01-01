@@ -40,6 +40,12 @@ export const moment = (time: number): string => new Date(time * 1000).toLocaleSt
 /** A date, as "May 3, 2020". */
 export const day = (time: number): string => new Date(time * 1000).toLocaleDateString('en', { dateStyle: 'long' });
 
+/** "2027-01-31" as "31 January 2027", and nothing for a day that does not exist. */
+export function dateOf(date: string): string {
+  const at = new Date(date);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date) ? at.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) : '';
+}
+
 export const isRecent = (time: number): boolean => now() - time < DAY;
 export const full = (n: number): string => n.toLocaleString('en');
 export const amount = (n: number, one: string, more = `${one}s`): string => `${full(n)} ${n === 1 ? one : more}`;

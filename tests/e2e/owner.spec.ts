@@ -175,7 +175,8 @@ test('the first update and todo can be added', async ({ page, server }) => {
   await expect(head(page).getByRole('button', { name: 'Add update' })).toBeVisible();
   await tabs(page).getByRole('link', { name: 'Todos' }).click();
   await expect(view(page).getByText('Subscribers get a notification when you complete one.')).toBeVisible();
-  await expect(view(page).getByRole('link', { name: 'Add or change todos' })).toHaveAttribute('href', original(`/mods/todos/${FULL}`));
+  await expect(view(page).getByRole('textbox', { name: 'What do you want to do?' })).toBeVisible();
+  await expect(view(page).getByRole('link', { name: 'Add or change todos' })).toHaveCount(0);
 });
 
 test("GameBanana's own page for updates opens under our bar", async ({ page }) => {

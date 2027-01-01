@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ago, longAgo, short, size } from '../../src/ui/format';
+import { ago, dateOf, longAgo, short, size } from '../../src/ui/format';
 
 test.each([[0, '0'], [999, '999'], [1000, '1.0k'], [6498, '6.5k'], [9999, '10k'], [33285, '33k'], [999_999, '1.0M'], [1_101_594, '1.1M']])('%i', (n, text) =>
   expect(short(n)).toBe(text));
@@ -23,3 +23,5 @@ test.each([
   [220_569_614, '221 MB'],
   [3_200_000_000, '3.2 GB'],
 ])('%i bytes is %s', (bytes, said) => expect(size(bytes)).toBe(said));
+
+test.each([['2027-01-31', '31 January 2027'], ['1970-01-01', '1 January 1970'], ['2027-02-31', ''], ['0000-00-00', ''], ['', '']])('the day %s is "%s"', (date, said) => expect(dateOf(date)).toBe(said));

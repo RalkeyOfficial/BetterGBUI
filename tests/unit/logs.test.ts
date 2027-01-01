@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { addTodo, addUpdate, editTodo, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, removeTodo, type TodoForm, toggleTodo } from '../../src/api/logs';
+import { addTodo, addUpdate, editTodo, editUpdate, emptyUpdate, filesOf, formOf, formOfTodo, loadFileChoices, removeTodo, type TodoForm, toggleTodo } from '../../src/api/logs';
 import { toTodo, toUpdate } from '../../src/api/postLists';
 import { json, stubFetch } from './fetch';
 
@@ -94,10 +94,7 @@ test('the files of a post to choose from', async () => {
 });
 
 const TODO = { _idRow: 3, _sText: 'Add &amp; test', _nPriority: '2', _sPriority: 'Normal', _bIsComplete: false, _nCompletion: 40, _bIsSticky: true, _sColor: '#00b8e6', _dsDeadline: '2027-01-31', _aAccess: { Todo_Edit: true, Todo_Trash: true }, _nUnknown: 3 };
-const formFor = (record: object, more: Partial<TodoForm> = {}): TodoForm => {
-  const { text, level, percent, deadline, color, sticky } = toTodo(record)!;
-  return { text, level, percent, deadline, color, sticky, ...more };
-};
+const formFor = (record: object, more: Partial<TodoForm> = {}): TodoForm => ({ ...formOfTodo(toTodo(record)!), ...more });
 
 test('a new todo', async () => {
   expect((await sent({ 'Mod/7/Todo/Add': {} }, () => addTodo('Mod', 7, 'Do it', 2)))[0]).toEqual([['POST', 'Mod/7/Todo/Add', { _nCompletion: 0, _nPriority: 2, _sText: 'Do it' }]]);
@@ -115,6 +112,15 @@ test('a todo changed with Todos+', async () => {
   const [requests, result] = await sent({ 'Todo/3': {} }, () => editTodo(toTodo(TODO)!, formFor(TODO, { text: 'Test it', level: 1, color: '', deadline: '2027-02-01', sticky: false }), true));
   expect(requests).toEqual([['PATCH', 'Todo/3', { ...TODO, _sText: 'Test it', _nPriority: 1, _sColor: '', _dsDeadline: '2027-02-01', _bIsSticky: false }]]);
   expect(result).toMatchObject({ text: 'Test it', priority: 'Low', level: 1, color: '', deadline: '2027-02-01', sticky: false, raw: { _nUnknown: 3 } });
+});
+
+test('a text that looks like a tag goes into the form and back', async () => {
+  const keys = { _idRow: 3, _sText: '<Shift> key', _nPriority: '2', _nCompletion: 0 };
+  expect(formFor(keys).text).toBe('<Shift> key');
+  const body = async (more: Partial<TodoForm>) => ((await sent({ 'Todo/3': {} }, () => editTodo(toTodo(keys)!, formFor(keys, more), false)))[0][0]![2] as any)._sText;
+  expect(await body({ level: 3 })).toBe('<Shift> key');
+  // This is how it reads on the page already.
+  expect(await body({ text: toTodo(keys)!.text })).toBe('key');
 });
 
 test('a color or deadline that never was and is still empty stays away, and one we cannot read stays', async () => {

@@ -1,0 +1,618 @@
+import type { Locator, Page } from '@playwright/test';
+import { FULL, fullMod, pageOf } from '../fixtures/posts.ts';
+import type { FakeSite } from '../fixtures/server.ts';
+import { expect, faint, fixture, quiet, test } from './extension';
+
+const ADD = `Mod/${FULL}/Todo/Add`;
+const LIST = `Mod/${FULL}/Todos`;
+const MAY = 'GameBanana gave no answer, so it may have worked. Check that before you try again.';
+
+const view = (page: Page) => page.locator('bgbui-view');
+const log = (page: Page) => view(page).locator('.log-page');
+const tab = (page: Page) => view(page).getByRole('navigation', { name: 'This mod' }).getByRole('link', { name: 'Todos' });
+const field = (page: Page) => log(page).getByRole('textbox', { name: 'What do you want to do?' });
+const rows = (page: Page) => log(page).getByRole('listitem');
+/** The todos below the heading "Done". */
+const finished = (page: Page) => log(page).locator('h2:text-is("Done") + ul').getByRole('listitem');
+const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
+const box = (page: Page, text: string) => log(page).getByRole('checkbox', { name: `Done: ${text}`, exact: true });
+const pencil = (page: Page, text: string) => log(page).getByRole('button', { name: `Change: ${text}`, exact: true });
+const form = (page: Page) => log(page).getByRole('group', { name: 'Change this todo' });
+const button = (on: Page | Locator, name: string) => on.getByRole('button', { name, exact: true });
+const words = (page: Page) => form(page).getByRole('textbox', { name: 'Todo' });
+const slider = (page: Page) => form(page).getByRole('slider', { name: 'How far is it?' });
+const sent = (server: FakeSite) => server.hits.filter((h) => h.method !== 'GET').map((h) => [`${h.method} ${h.path}`, ...(h.body ? [JSON.parse(h.body)] : [])]);
+
+const todo = (id: number, more: object = {}): any => ({
+  _idRow: id, _sText: `Todo ${id}`, _sPriority: 'Normal', _nPriority: '2', _nCompletion: 0, _bIsComplete: false, _bIsSticky: false, _sColor: '', _dsDeadline: '',
+  _aAccess: { Todo_Edit: true, Todo_Trash: true }, _nUnknown: 7, ...more,
+});
+const HIGH = { _sPriority: 'High', _nPriority: '3' };
+const LOW = { _sPriority: 'Low', _nPriority: '1' };
+const DONE = { _bIsComplete: true, _nCompletion: 100 };
+
+/** A mod with these todos. What is changed in `all` later is what GameBanana says from then on. */
+function has(server: FakeSite, all: any[], rights: object = { Todo_Add: true }): void {
+  server.set(`Mod/${FULL}/Config`, { body: { _aAccess: rights } });
+  server.set(`Mod/${FULL}/ProfilePage`, () => ({ body: fullMod(FULL, { _nAllTodosCount: all.length, _bHasTodos: all.length > 0 }) }));
+  server.set(LIST, (query) => {
+    const only = query.get('_bIsComplete');
+    const some = all.filter((t) => only === null || String(t._bIsComplete) === only);
+    return pageOf(some.length, (n) => some[n - 1], Number(query.get('_nPerpage')))(query);
+  });
+  for (const one of all)
+    server.set(`Todo/${one._idRow}/Toggle`, () => {
+      one._bIsComplete = !one._bIsComplete;
+      return { body: { _bIsComplete: one._bIsComplete } };
+    });
+}
+const withPlus = (server: FakeSite) => server.set('Member/UiConfig', { body: { ...fixture('Member/UiConfig'), _aEnabledUnlocks: ['todosplus'] } });
+
+async function open(page: Page, tabName = 'todos'): Promise<void> {
+  await page.goto(`/mods/${tabName}/${FULL}`, { waitUntil: 'commit' });
+}
+async function change(page: Page, text: string): Promise<void> {
+  await pencil(page, text).click();
+  await expect(words(page)).toBeFocused();
+}
+/** A tab that opened meanwhile, and back. */
+const visit = (page: Page, name: string) => view(page).getByRole('navigation', { name: 'This mod' }).getByRole('link', { name }).click();
+
+test('a visitor sees what is planned, in order, and can change nothing', async ({ page, server }) => {
+  const no = { _aAccess: { Todo_Edit: false, Todo_Trash: false } };
+  has(server, [
+    todo(1, { ...DONE, ...no }), todo(2, { ...LOW, ...no }), todo(3, { ...no, _nCompletion: 42 }), todo(4, { ...HIGH, ...no }), todo(5, no),
+    todo(6, { ...LOW, ...no, _bIsSticky: true, _dsDeadline: '2027-01-31', _sColor: '#00b8e6' }), todo(7, { ...DONE, ...HIGH, ...no, _dsDeadline: '0000-00-00' }),
+  ], {});
+  await open(page);
+  await expect(rows(page)).toHaveText([/Todo 6\s*Before 31 January 2027\s*At the top\s*Low/, /Todo 4\s*High/, /^\s*Todo 3\s*$/, /^\s*Todo 5\s*$/, /Todo 2\s*Low/, /^\s*Todo 7\s*$/, /^\s*Todo 1\s*$/]);
+  await expect(finished(page)).toHaveText([/Todo 7/, /Todo 1/]);
+  await expect(row(page, 'Todo 6')).toHaveCSS('border-left', '3px solid rgb(0, 184, 230)');
+  const bar = log(page).getByRole('img');
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toHaveAttribute('title', '42%');
+  await expect(row(page, 'Todo 3').getByRole('img', { name: '42%' })).toBeVisible();
+  await expect(log(page).locator('button, input, a')).toHaveCount(0);
+  await expect(log(page)).not.toContainText('Subscribers get');
+  await expect(tab(page)).toHaveText('Todos2/7');
+});
+
+test('the overview shows a todo without controls', async ({ page, server }) => {
+  has(server, [todo(1, { _nCompletion: 40 })]);
+  await page.goto(`/mods/${FULL}`, { waitUntil: 'commit' });
+  const planned = view(page).locator('section').filter({ has: page.getByRole('heading', { name: 'Still to do' }) });
+  await expect(planned.getByRole('img', { name: '40%' })).toBeVisible();
+  await expect(planned.locator('button, input')).toHaveCount(0);
+});
+
+test('a new todo with Enter, and the next one right after it', async ({ page, server }) => {
+  const all = [todo(1), todo(2, DONE)];
+  has(server, all);
+  await open(page);
+  await expect(tab(page)).toHaveText('Todos1/2');
+  await expect(log(page)).toContainText('Subscribers get a notification when you complete one.');
+  await expect(field(page)).toHaveAttribute('placeholder', 'What do you want to do?');
+  await expect(field(page)).toHaveAttribute('maxlength', '200');
+  await expect(button(log(page), 'Normal')).toHaveAttribute('aria-pressed', 'true');
+  await quiet(server);
+  const before = server.count(LIST);
+
+  await field(page).press('Enter');
+  await field(page).fill('   ');
+  await button(log(page), 'Add').click();
+  await expect(field(page)).toBeFocused();
+  server.set(ADD, () => void (all.length === 2 && all.push(todo(3))));
+  await field(page).fill('  Todo 3 ');
+  await field(page).press('Enter');
+  await expect(row(page, 'Todo 3')).toBeVisible();
+  await expect(field(page)).toHaveValue('');
+  await expect(field(page)).toBeFocused();
+  await expect(tab(page)).toHaveText('Todos1/3');
+  await quiet(server);
+  // The list and the number of open ones.
+  expect(server.count(LIST)).toBe(before + 2);
+
+  server.set(ADD, () => void (all.length === 3 && all.push(todo(4, HIGH))));
+  await page.keyboard.type('Todo 4');
+  await button(log(page), 'High').click();
+  await button(log(page), 'Add').click();
+  await expect(rows(page).first()).toContainText('Todo 4');
+  await expect(field(page)).toBeFocused();
+  expect(sent(server)).toEqual([
+    [`POST ${ADD}`, { _nCompletion: 0, _nPriority: 2, _sText: 'Todo 3' }],
+    [`POST ${ADD}`, { _nCompletion: 0, _nPriority: 3, _sText: 'Todo 4' }],
+  ]);
+});
+
+test('a double click on Add adds one', async ({ page, server }) => {
+  has(server, [todo(1)]);
+  server.set(ADD, { body: {}, delayMs: 100 });
+  await open(page);
+  await field(page).fill('Once');
+  await button(log(page), 'Add').dblclick();
+  await expect(field(page)).toHaveValue('');
+  await quiet(server);
+  expect(sent(server)).toHaveLength(1);
+  await expect(field(page)).toBeFocused();
+});
+
+test('the first todo of a post, and deleting the last one', async ({ page, server }) => {
+  const all: any[] = [];
+  has(server, all);
+  await open(page, 'updates');
+  await visit(page, 'Overview');
+  await expect(tab(page)).toHaveText('Todos');
+  await visit(page, 'Todos');
+  for (const id of [1, 2]) {
+    server.set(ADD, () => void (all.length || all.push(todo(id))));
+    await field(page).fill(`Todo ${id}`);
+    await field(page).press('Enter');
+    await expect(row(page, `Todo ${id}`)).toBeVisible();
+    await expect(tab(page)).toHaveText('Todos0/1');
+
+    await change(page, `Todo ${id}`);
+    await button(form(page), 'Delete').click();
+    expect(server.count(`Todo/${id}`, 'DELETE')).toBe(0);
+    all.length = 0;
+    await button(form(page), 'Really delete it?').click();
+    await expect(rows(page)).toHaveCount(0);
+    await expect(tab(page)).toHaveText('Todos');
+    await expect(field(page)).toBeFocused();
+    await visit(page, 'Overview');
+    await expect(view(page).getByRole('region', { name: 'Files' })).toBeVisible();
+    await expect(view(page).getByRole('heading', { name: 'Still to do' })).toHaveCount(0);
+    await visit(page, 'Todos');
+  }
+  expect(sent(server).map(([call]) => call)).toEqual([`POST ${ADD}`, 'DELETE Todo/1', `POST ${ADD}`, 'DELETE Todo/2']);
+});
+
+test('a refused todo stays in the field, also in a new page', async ({ page, server }) => {
+  has(server, [todo(1)]);
+  await open(page);
+  for (const [reply, said] of [
+    [{ status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Too many todos' } }, 'Too many todos'],
+    [{ status: 401 }, 'GameBanana did not accept that. Try again in a moment.'],
+  ] as const) {
+    server.set(ADD, reply);
+    await field(page).fill('Something');
+    await field(page).press('Enter');
+    await expect(log(page).getByRole('alert')).toHaveText(said);
+    await expect(field(page)).toHaveValue('Something');
+    await expect(field(page)).toBeFocused();
+    await page.reload({ waitUntil: 'commit' });
+    await expect(field(page)).toHaveValue('Something');
+  }
+  await expect(tab(page)).toHaveText('Todos0/1');
+});
+
+test('a new todo without an answer is not sent again, and shows when it is there', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  server.set(ADD, () => {
+    all.push(todo(2));
+    return { status: 502 };
+  });
+  await quiet(server);
+  const reply = (query: URLSearchParams) => pageOf(all.length, (n) => all[n - 1], 30)(query);
+  server.set(LIST, (query) => ({ ...reply(query), delayMs: 800 }));
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await expect(log(page).getByRole('alert')).toHaveText(MAY);
+  // Until the list tells whether it is there.
+  await expect(button(log(page), 'Add')).toBeDisabled();
+  await expect(row(page, 'Todo 2')).toBeVisible();
+  await expect(button(log(page), 'Add')).toBeEnabled();
+  await expect(field(page)).toHaveValue('Todo 2');
+  await expect(tab(page)).toHaveText('Todos0/2');
+  await quiet(server);
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('a todo that is still on its way is not offered again in another tab of the post', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  server.set(ADD, { delayMs: 1500, body: {} });
+  await field(page).fill('Todo 2');
+  await field(page).press('Enter');
+  await expect.poll(() => server.count(ADD, 'POST')).toBe(1);
+  await visit(page, 'Updates');
+  await expect(field(page)).toHaveCount(0);
+  await visit(page, 'Todos');
+  await expect(button(log(page), 'Add')).toBeDisabled();
+  await field(page).press('Enter');
+  all.push(todo(2));
+  await expect(field(page)).toHaveValue('');
+  await expect(button(log(page), 'Add')).toBeEnabled();
+  await expect(row(page, 'Todo 2')).toBeVisible();
+  await expect(tab(page)).toHaveText('Todos0/2');
+  expect(sent(server)).toHaveLength(1);
+});
+
+test('a ticked todo moves with the focus, and back', async ({ page, server }) => {
+  const all = [todo(1), todo(2), todo(3, DONE)];
+  has(server, all);
+  await open(page);
+  await expect(tab(page)).toHaveText('Todos1/3');
+  let answer = () => {};
+  await page.route('**/Todo/1/Toggle', async (route) => {
+    await new Promise<void>((done) => (answer = done));
+    await route.continue();
+  });
+  await box(page, 'Todo 1').focus();
+  await page.keyboard.press('Space');
+  await expect(box(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 1')).toBeChecked();
+  await expect(pencil(page, 'Todo 1')).toBeDisabled();
+  await expect(box(page, 'Todo 2')).toBeEnabled();
+  answer();
+  await expect(finished(page)).toHaveText([/Todo 1/, /Todo 3/]);
+  await expect(box(page, 'Todo 1')).toBeChecked();
+  await expect(box(page, 'Todo 1')).toBeFocused();
+  await expect(tab(page)).toHaveText('Todos2/3');
+  await quiet(server);
+  await expect(box(page, 'Todo 1')).toBeFocused();
+  await page.unroute('**/Todo/1/Toggle');
+
+  await page.keyboard.press('Space');
+  await expect(finished(page)).toHaveText([/Todo 3/]);
+  await expect(box(page, 'Todo 1')).not.toBeChecked();
+  await expect(box(page, 'Todo 1')).toBeFocused();
+  await expect(tab(page)).toHaveText('Todos1/3');
+  expect(sent(server)).toEqual([['PATCH Todo/1/Toggle'], ['PATCH Todo/1/Toggle']]);
+});
+
+test('the focus stays where someone went while a todo was ticked', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1/Toggle', () => {
+    all[0]._bIsComplete = true;
+    return { body: {}, delayMs: 500 };
+  });
+  await open(page);
+  await box(page, 'Todo 1').click();
+  await field(page).fill('Mine');
+  await expect(finished(page)).toHaveText([/Todo 1/]);
+  await quiet(server);
+  await expect(field(page)).toBeFocused();
+});
+
+test('ticking with the mouse does not move the page', async ({ page, server }) => {
+  has(server, Array.from({ length: 28 }, (_, i) => todo(i + 1)));
+  await open(page);
+  await box(page, 'Todo 1').click();
+  await expect(finished(page)).toHaveText([/Todo 1/]);
+  await expect(box(page, 'Todo 1')).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('a double click on a box sends one request', async ({ page, server }) => {
+  has(server, [todo(1), todo(2), todo(3)]);
+  await open(page);
+  await box(page, 'Todo 1').dblclick();
+  await expect(finished(page)).toHaveText([/Todo 1/]);
+  // The next one is now in the place of the one before, and the answer can be there before the second half of the double click.
+  await box(page, 'Todo 2').click({ clickCount: 2, delay: 150 });
+  await expect(finished(page)).toHaveText([/Todo 1/, /Todo 2/]);
+  await quiet(server);
+  expect(sent(server)).toEqual([['PATCH Todo/1/Toggle'], ['PATCH Todo/2/Toggle']]);
+});
+
+test('a refused tick puts the box back and says why', async ({ page, server }) => {
+  has(server, [todo(1), todo(2)]);
+  server.set('Todo/1/Toggle', { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'This todo is locked' } });
+  await open(page);
+  await quiet(server);
+  const before = server.count(LIST);
+  await box(page, 'Todo 1').click();
+  await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText('This todo is locked');
+  await expect(box(page, 'Todo 1')).not.toBeChecked();
+  await expect(box(page, 'Todo 1')).toBeEnabled();
+  await expect(box(page, 'Todo 1')).toBeFocused();
+  await expect(finished(page)).toHaveCount(0);
+  await expect(tab(page)).toHaveText('Todos0/2');
+  await quiet(server);
+  expect(server.count(LIST)).toBe(before);
+  expect(sent(server)).toHaveLength(1);
+});
+
+for (const worked of [true, false])
+  test(`a tick without an answer shows how it is on GameBanana, where it ${worked ? 'worked' : 'did not work'}`, async ({ page, server }) => {
+    const all = [todo(1), todo(2)];
+    has(server, all);
+    await open(page);
+    server.set('Todo/1/Toggle', () => {
+      all[0]._bIsComplete = worked;
+      return { status: 502 };
+    });
+    await box(page, 'Todo 1').click();
+    if (worked) await expect(finished(page)).toHaveText([/Todo 1/]);
+    else await expect(row(page, 'Todo 1').getByRole('alert')).toHaveText(MAY);
+    await expect(box(page, 'Todo 1')).toBeEnabled();
+    await expect(box(page, 'Todo 1')).toBeChecked({ checked: worked });
+    await expect(box(page, 'Todo 1')).toBeFocused();
+    await expect(tab(page)).toHaveText(`Todos${worked ? 1 : 0}/2`);
+    await quiet(server);
+    expect(sent(server)).toHaveLength(1);
+  });
+
+test('changing a todo without Todos+ leaves the rest of it alone', async ({ page, server }) => {
+  const one = todo(1, { _nCompletion: 42, _bIsSticky: true, _sColor: '#00b8e6', _dsDeadline: '2027-01-31' });
+  const all = [one, todo(2)];
+  has(server, all);
+  await open(page);
+  await change(page, 'Todo 1');
+  await expect(words(page)).toHaveValue('Todo 1');
+  await expect(words(page)).toHaveAttribute('maxlength', '200');
+  await expect(slider(page)).toHaveValue('42');
+  await expect(slider(page)).toHaveAttribute('max', '99');
+  await expect(form(page)).toContainText('42%');
+  await expect(form(page)).not.toContainText(/Deadline|Color|top/);
+  await expect(button(form(page), 'Normal')).toHaveAttribute('aria-pressed', 'true');
+  await words(page).fill('Another text');
+  await words(page).press('Enter');
+  await quiet(server);
+  expect(sent(server)).toEqual([]);
+
+  all[0] = { ...one, _sText: 'Another text' };
+  await button(form(page), 'Save').click();
+  await expect(pencil(page, 'Another text')).toBeFocused();
+  await expect(form(page)).toHaveCount(0);
+  const { _sColor, _dsDeadline, _bIsSticky, ...others } = one;
+  expect(sent(server)).toEqual([['PATCH Todo/1', { ...others, _sText: 'Another text', _nPriority: 2, _nCompletion: 42 }]]);
+  await expect(row(page, 'Another text')).toContainText('Before 31 January 2027');
+});
+
+test('changing everything of a todo with Todos+', async ({ page, server }) => {
+  const one = todo(1);
+  const all = [one, todo(2, HIGH)];
+  has(server, all);
+  withPlus(server);
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Another text');
+  await button(form(page), 'High').click();
+  await slider(page).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(form(page)).toContainText('1%');
+  await expect(button(form(page), 'No color')).toHaveAttribute('aria-pressed', 'true');
+  await form(page).getByLabel('Color', { exact: true }).fill('#00b8e6');
+  await expect(button(form(page), 'No color')).toHaveAttribute('aria-pressed', 'false');
+  await form(page).getByLabel('Deadline').fill('2027-01-31');
+  await form(page).getByRole('checkbox', { name: 'Keep it at the top' }).check();
+  const now = { ...one, _sText: 'Another text', _nPriority: 3, _nCompletion: 1, _bIsSticky: true, _sColor: '#00b8e6', _dsDeadline: '2027-01-31' };
+  all[0] = { ...now, ...HIGH };
+  await button(form(page), 'Save').click();
+  await expect(rows(page).first()).toHaveText(/Another text\s*Before 31 January 2027\s*At the top\s*High/);
+  await expect(pencil(page, 'Another text')).toBeFocused();
+
+  await change(page, 'Another text');
+  await button(form(page), 'No color').click();
+  await form(page).getByLabel('Deadline').fill('');
+  all[0] = { ...all[0], _sColor: '', _dsDeadline: '' };
+  await button(form(page), 'Save').click();
+  await expect(rows(page).first()).not.toContainText('Before');
+  expect(sent(server)).toEqual([['PATCH Todo/1', now], ['PATCH Todo/1', { ...now, _sPriority: 'High', _sColor: '', _dsDeadline: '' }]]);
+});
+
+test('leaving the form, and saving without a change, sends nothing', async ({ page, server }) => {
+  has(server, [todo(1), todo(2)]);
+  await open(page);
+  for (const leave of [() => page.keyboard.press('Escape'), () => button(form(page), 'Cancel').click()]) {
+    await change(page, 'Todo 1');
+    await words(page).fill('Another text');
+    await leave();
+    await expect(form(page)).toHaveCount(0);
+    await expect(pencil(page, 'Todo 1')).toBeFocused();
+  }
+  await change(page, 'Todo 1');
+  await expect(words(page)).toHaveValue('Todo 1');
+  await button(form(page), 'Save').click();
+  await expect(pencil(page, 'Todo 1')).toBeFocused();
+  await change(page, 'Todo 1');
+  await words(page).fill(' ');
+  await expect(button(form(page), 'Save')).toBeDisabled();
+  expect(sent(server)).toEqual([]);
+});
+
+test('how far it is goes to 100 only when it is there, and not for what is done', async ({ page, server }) => {
+  has(server, [todo(1, { _nCompletion: 100 }), todo(2, DONE)]);
+  await open(page);
+  await change(page, 'Todo 1');
+  await expect(slider(page)).toHaveValue('100');
+  await expect(slider(page)).toHaveAttribute('max', '100');
+  await button(form(page), 'Cancel').click();
+  await change(page, 'Todo 2');
+  await expect(slider(page)).toHaveCount(0);
+  await button(form(page), 'Low').click();
+  await button(form(page), 'Save').click();
+  await expect(form(page)).toHaveCount(0);
+  expect(sent(server)).toEqual([['PATCH Todo/2', expect.objectContaining({ _nPriority: 1, _nCompletion: 100, _bIsComplete: true })]]);
+});
+
+test('what looks like a tag stays in the text', async ({ page, server }) => {
+  has(server, [todo(1, { _sText: 'The <Shift> key' })]);
+  await open(page);
+  await log(page).getByRole('button', { name: /^Change: / }).click();
+  await expect(words(page)).toHaveValue('The <Shift> key');
+  await button(form(page), 'High').click();
+  await button(form(page), 'Save').click();
+  await expect(form(page)).toHaveCount(0);
+  expect(sent(server)).toEqual([['PATCH Todo/1', expect.objectContaining({ _sText: 'The <Shift> key', _nPriority: 3 })]]);
+});
+
+test('what someone types survives a new list, and the rest of the todo is the newest', async ({ page, server }) => {
+  const all = [todo(1), todo(2), todo(3)];
+  has(server, all);
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine');
+  await pencil(page, 'Todo 2').click();
+  const forms = form(page);
+  await forms.nth(1).getByRole('textbox').fill('Mine too');
+  // Someone else finishes the first one further, and the second one altogether.
+  all[0] = { ...all[0], _nCompletion: 60, _sText: 'Theirs' };
+  all[1] = { ...all[1], ...DONE };
+  await box(page, 'Todo 3').click();
+  await expect(box(page, 'Todo 3')).toBeChecked();
+  await expect(box(page, 'Todo 3')).toBeEnabled();
+  await quiet(server);
+  await expect(forms).toHaveCount(2);
+  await expect(forms.nth(0).getByRole('textbox')).toHaveValue('Mine');
+  await expect(forms.nth(1).getByRole('textbox')).toHaveValue('Mine too');
+  await forms.nth(0).getByRole('textbox').fill('Mine!');
+  await button(forms.nth(0), 'Save').click();
+  await expect(forms).toHaveCount(1);
+  await expect(forms.getByRole('textbox')).toHaveValue('Mine too');
+  await button(forms, 'Cancel').click();
+  await expect(finished(page)).toHaveText([/Todo 2/, /Todo 3/]);
+  expect(sent(server)).toEqual([['PATCH Todo/3/Toggle'], ['PATCH Todo/1', expect.objectContaining({ _sText: 'Mine!', _nCompletion: 60 })]]);
+});
+
+test('what someone types stays when the todo is deleted meanwhile', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  server.set('Todo/1', { status: 404, body: { _sErrorCode: 'GONE', _sErrorMessage: 'This todo does not exist' } });
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine');
+  all.shift();
+  await box(page, 'Todo 2').click();
+  await expect(tab(page)).toHaveText('Todos2/2');
+  await quiet(server);
+  await expect(words(page)).toHaveValue('Mine');
+  await button(form(page), 'Save').click();
+  await expect(form(page).getByRole('alert')).toHaveText('This todo does not exist');
+  await button(form(page), 'Cancel').click();
+  await expect(rows(page)).toHaveText([/Todo 2/]);
+});
+
+test('typing goes on when the todos change places', async ({ page, server }) => {
+  const all = [todo(1, HIGH), todo(2), todo(3, { ...LOW, _aAccess: {} })];
+  has(server, all);
+  server.set('Todo/1', () => {
+    all[0] = { ...all[0], _sPriority: 'Low', _nPriority: '1' };
+    return { body: {}, delayMs: 300 };
+  });
+  await open(page);
+  await change(page, 'Todo 2');
+  await pencil(page, 'Todo 1').click();
+  await button(form(page).first(), 'Low').click();
+  await button(form(page).first(), 'Save').click();
+  await words(page).last().fill('Mine');
+  await page.keyboard.press('Home');
+  await expect(rows(page)).toHaveText([/Keep|Save/, /Todo 1/, /Todo 3/]);
+  await quiet(server);
+  await page.keyboard.type('Not ');
+  await expect(words(page)).toHaveValue('Not Mine');
+});
+
+test('a refused change says why and keeps the form', async ({ page, server }) => {
+  has(server, [todo(1)]);
+  server.set('Todo/1', { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not today' } });
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Another text');
+  await button(form(page), 'Save').click();
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+  await expect(words(page)).toHaveValue('Another text');
+  await expect(button(form(page), 'Save')).toBeFocused();
+  await button(form(page), 'Delete').click();
+  await button(form(page), 'Really delete it?').click();
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+  await expect(button(form(page), 'Delete')).toBeFocused();
+  await expect(tab(page)).toHaveText('Todos0/1');
+  expect(sent(server).map(([call]) => call)).toEqual(['PATCH Todo/1', 'DELETE Todo/1']);
+});
+
+test('what is put back after a change without an answer is sent too', async ({ page, server }) => {
+  const all = [todo(1)];
+  has(server, all);
+  await open(page);
+  await change(page, 'Todo 1');
+  await words(page).fill('Another text');
+  server.set('Todo/1', () => {
+    all[0] = { ...all[0], _sText: 'Another text' };
+    return { status: 502 };
+  });
+  await button(form(page), 'Save').click();
+  await expect(form(page).getByRole('alert')).toHaveText(MAY);
+  await expect(button(form(page), 'Save')).toBeEnabled();
+  await quiet(server);
+  expect(sent(server)).toHaveLength(1);
+  server.set('Todo/1', () => {
+    all[0] = { ...all[0], _sText: 'Todo 1' };
+    return { body: {} };
+  });
+  await words(page).fill('Todo 1');
+  await button(form(page), 'Save').click();
+  await expect(pencil(page, 'Todo 1')).toBeFocused();
+  expect(sent(server).map(([, body]: any) => body._sText)).toEqual(['Another text', 'Todo 1']);
+});
+
+test('deleting one without an answer takes it away when it is gone', async ({ page, server }) => {
+  const all = [todo(1), todo(2)];
+  has(server, all);
+  await open(page);
+  await change(page, 'Todo 1');
+  server.set('Todo/1', () => {
+    all.shift();
+    return { status: 502 };
+  });
+  await button(form(page), 'Delete').click();
+  await button(form(page), 'Really delete it?').click();
+  await expect(rows(page)).toHaveText([/Todo 2/]);
+  await expect(tab(page)).toHaveText('Todos0/1');
+  expect(sent(server)).toEqual([['DELETE Todo/1']]);
+});
+
+test('only what someone may do with a todo is offered', async ({ page, server }) => {
+  const all = [
+    todo(1, { _aAccess: { Todo_Edit: true, Todo_Trash: false } }),
+    todo(2, { _aAccess: { Todo_Edit: false, Todo_Trash: true } }),
+    todo(3, { _aAccess: { Todo_Edit: false, Todo_Trash: false } }),
+  ];
+  has(server, all, {});
+  await open(page);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(field(page)).toHaveCount(0);
+  await expect(log(page).getByRole('checkbox')).toHaveCount(1);
+  await expect(log(page).getByRole('button', { name: /^Change: / })).toHaveCount(1);
+  await expect(row(page, 'Todo 3').locator('button, input')).toHaveCount(0);
+  await change(page, 'Todo 1');
+  await expect(button(form(page), 'Delete')).toHaveCount(0);
+  await button(form(page), 'Cancel').click();
+
+  const trash = row(page, 'Todo 2').getByRole('button');
+  await expect(trash).toHaveAccessibleName('Delete: Todo 2');
+  await trash.click();
+  await expect(trash).toHaveText('Really delete it?');
+  expect(sent(server)).toEqual([]);
+  all.splice(1, 1);
+  await trash.click();
+  await expect(rows(page)).toHaveText([/Todo 1/, /Todo 3/]);
+  await expect(tab(page)).toHaveText('Todos0/2');
+  expect(sent(server)).toEqual([['DELETE Todo/2']]);
+});
+
+test('a long word and everything a todo can have fit on a phone', async ({ page, server }) => {
+  const long = 'W'.repeat(200);
+  has(server, [todo(1, { ...HIGH, _sText: long, _nCompletion: 42, _bIsSticky: true, _sColor: '#00b8e6', _dsDeadline: '2027-09-30' }), todo(2, { ...DONE, _sText: `${long.slice(1)}M` }), todo(3, { _sText: `${long.slice(1)}N`, _aAccess: { Todo_Trash: true } })]);
+  withPlus(server);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await expect(rows(page)).toHaveCount(3);
+  await fits();
+  // The text keeps most of the width.
+  const text = (await log(page).getByText(long).boundingBox())!;
+  expect(text.width).toBeGreaterThan(200);
+  await row(page, `${long.slice(1)}N`).getByRole('button').click();
+  await fits();
+  await field(page).fill(long);
+  await pencil(page, long).click();
+  await expect(words(page)).toHaveValue(long);
+  await fits();
+  expect(await log(page).evaluate(faint)).toEqual([]);
+});
