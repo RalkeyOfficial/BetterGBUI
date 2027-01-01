@@ -1782,8 +1782,17 @@
   }
 
   /* As wide as a box, so the texts stand below each other. */
-  .log-page:has(.todo-tick) .todo-item > .icon {
+  .log-page:has(:is(.todo-tick, .todo-tickable)) .todo-item > .icon {
     margin-inline: 7px;
+  }
+
+  /* The room for the box and the button is there before they are, so nothing moves when they come. */
+  .todo-mine {
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(32px, auto);
+
+    > .icon {
+      margin-block: 7px;
+    }
   }
 
   .todo-colored {
@@ -1810,7 +1819,7 @@
     gap: 4px 12px;
     color: var(--muted);
 
-    &:last-child {
+    :where(.todo-item:not(.todo-mine)) > &:last-child {
       grid-column: 3 / -1;
     }
   }

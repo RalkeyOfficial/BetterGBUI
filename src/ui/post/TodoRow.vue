@@ -5,6 +5,7 @@ import type { Todo } from '../../api/postLists';
 import type { List } from '../browse/useList';
 import Icon from '../Icon.vue';
 import ConfirmButton from './ConfirmButton.vue';
+import { isMember } from './context';
 import { useTodoAct } from './todoAct';
 import TodoItem from './TodoItem.vue';
 import { placeOfTodo, stateOf } from './todoState';
@@ -33,13 +34,14 @@ async function tick(): Promise<void> {
 </script>
 
 <template>
-  <TodoItem :todo="todo">
-    <template v-if="todo.mayEdit" #box>
+  <!-- What someone does belongs to their account, so that is known first. The classes keep the room for it. -->
+  <TodoItem :todo="todo" :class="{ 'todo-mine': todo.mayEdit || todo.mayTrash, 'todo-tickable': todo.mayEdit }">
+    <template v-if="isMember && todo.mayEdit" #box>
       <!-- The second half of a double click would undo the first, or tick the next one. -->
       <label class="todo-tick" @click="$event.detail > 1 && $event.preventDefault()"><input type="checkbox" class="todo-box" :checked="state.ticked ?? todo.done" :disabled="off" :aria-label="`Done: ${todo.text}`" @change="emit('follow', '.todo-box', tick())" /></label>
     </template>
-    <button v-if="todo.mayEdit" type="button" class="file-info todo-change" :disabled="off" :aria-label="`Change: ${todo.text}`" title="Change" @click="emit('change')"><Icon name="pencil" /></button>
-    <ConfirmButton v-else-if="todo.mayTrash" class="file-info todo-delete" title="Delete" sure="Really delete it?" :disabled="off" @yes="emit('follow', '.todo-delete', run(() => remove(todo)))"><Icon name="trash-2" /><span class="sr">Delete: {{ todo.text }}</span></ConfirmButton>
+    <button v-if="isMember && todo.mayEdit" type="button" class="file-info todo-change" :disabled="off" :aria-label="`Change: ${todo.text}`" title="Change" @click="emit('change')"><Icon name="pencil" /></button>
+    <ConfirmButton v-else-if="isMember && todo.mayTrash" class="file-info todo-delete" title="Delete" sure="Really delete it?" :disabled="off" @yes="emit('follow', '.todo-delete', run(() => remove(todo)))"><Icon name="trash-2" /><span class="sr">Delete: {{ todo.text }}</span></ConfirmButton>
     <p v-if="opening" role="status" class="muted">Looking for newer changes…</p>
     <p v-else-if="state.failed" role="alert" class="bad">{{ state.failed }}</p>
   </TodoItem>

@@ -545,6 +545,55 @@ test('a page that stays open shows nothing of the one who logged out elsewhere',
   await other.close();
 });
 
+const controls = (page: Page) => log(page).locator('button, input');
+
+for (const width of [360, 1280])
+  test(`a todo can be changed once it is known who is there, at ${width} pixels`, async ({ page, server }) => {
+    has(server, [todo(1, { ...HIGH, _nCompletion: 40, _sText: 'A todo with a long text '.repeat(6).trim() }), todo(2, { _aAccess: { Todo_Trash: true } }), todo(3, DONE)]);
+    server.set('Todo/3/Toggle', { ...REFUSED, delayMs: 1000 });
+    server.set('Member/UiConfig', { body: fixture('Member/UiConfig'), delayMs: 1500 });
+    await page.setViewportSize({ width, height: 740 });
+    await open(page);
+    await expect(rows(page)).toHaveCount(3);
+    await expect(controls(page)).toHaveCount(0);
+    await expect(rows(page).locator('> .icon')).toHaveCount(3);
+    // From the top of the list, because the field for a new one comes above it.
+    const places = () => log(page).evaluate((root) => {
+      const top = root.querySelector('ul')!.getBoundingClientRect().top;
+      return [...root.querySelectorAll('.todo-item, .todo-text, .todo-marks')].map((part) => part.getBoundingClientRect()).map(({ x, y, width, height }) => [x, y - top, width, height]);
+    });
+    const before = await places();
+    await expect(log(page).getByRole('checkbox')).toHaveCount(2);
+    await expect(log(page).getByRole('button', { name: /^(Change|Delete): / })).toHaveCount(3);
+    expect(await places()).toEqual(before);
+
+    await box(page, 'Todo 3').click();
+    await log(page).getByRole('button', { name: /^Change: A todo/ }).click();
+    await words(page).fill('Mine');
+    await expect(row(page, 'Todo 3').getByRole('alert')).toHaveText('Not today');
+    await quiet(server);
+    await expect(words(page)).toHaveValue('Mine');
+    expect(sent(server)).toHaveLength(1);
+  });
+
+test('nothing typed is lost when it was not known at first who is there', async ({ page, server }) => {
+  has(server, [todo(1), todo(2)]);
+  server.set('Todo/1', REFUSED);
+  server.set('Member/UiConfig', { status: 500 });
+  await open(page);
+  await expect(rows(page)).toHaveCount(2);
+  await quiet(server);
+  await expect(controls(page)).toHaveCount(0);
+  server.set('Member/UiConfig', { body: fixture('Member/UiConfig') });
+  await view(page).locator('.post-head').getByRole('button', { name: /^Like/ }).click();
+  await change(page, 'Todo 1');
+  await words(page).fill('Mine');
+  await quiet(server);
+  await button(form(page), 'Save').click();
+  await expect(form(page).getByRole('alert')).toHaveText('Not today');
+  await expect(words(page)).toHaveValue('Mine');
+});
+
 test('a new todo that was on its way when the page was loaded again says so', async ({ page, server }) => {
   const all = [todo(1)];
   const note = log(page).getByText('This was on its way 1 minute ago, without an answer. Look at the todos of this post before you add it again.');
