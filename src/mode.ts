@@ -31,6 +31,16 @@ const MEMBER_TABS = {
 /** All submissions together, as GameBanana calls them. */
 const ALL = 'sublog';
 
+/** Tabs of a studio or club with GameBanana's address for them. */
+const GUILD_TABS = { featured: 'featured', members: 'members', open: 'open-positions', rules: 'rules', manage: 'settings' } as const;
+/** Clubs have nothing to post, and no one to look for. */
+const CLUB_TABS: readonly string[] = ['members', 'rules', 'manage'];
+/** Lists about all studios, next to the one of the studios themselves. */
+const STUDIO_LISTS = { ranks: 'ranks', awards: 'logs/awards', open: 'all-open-positions' } as const;
+
+export type GuildModel = 'Studio' | 'Club';
+export type GuildTab = 'overview' | 'submissions' | keyof typeof GUILD_TABS;
+export type StudioList = keyof typeof STUDIO_LISTS;
 export type MemberTab = 'overview' | keyof typeof MEMBER_TABS;
 export type PostTab = 'overview' | keyof typeof POST_TABS;
 export type SectionKey = (typeof SECTION_KEYS)[number];
@@ -44,11 +54,13 @@ export type View =
   | { name: 'game'; id: number; tab: string }
   | { name: 'category'; model: string; id: number }
   /** The tab is a section's model name, `spotlight` or `replies`. */
-  | { name: 'community'; tab: string }
+  | { name: 'community'; tab: string; list?: StudioList }
   /** `files` is Overview, scrolled to the files. */
   | { name: 'post'; model: string; id: number; tab: PostTab }
   /** The part is a section's model name in submissions, the name of a list in tabs with several, and else empty. */
-  | { name: 'member'; id: number; tab: MemberTab; part: string };
+  | { name: 'member'; id: number; tab: MemberTab; part: string }
+  /** A studio or club. The part is a section's model name in submissions, and else empty. `join` opens the form to join. */
+  | { name: 'guild'; model: GuildModel; id: number; tab: GuildTab; part: string; join?: true };
 export type Mode = { kind: 'replaced'; view: View } | { kind: 'framed' } | { kind: 'original'; failed: boolean };
 
 const ORIGINAL = 'bgbui:original';
@@ -69,6 +81,7 @@ function pathOf(view: View): string {
       return `/${sectionOf(view.model).slug}/cats/${view.id}`;
     case 'community':
       if (view.tab === 'spotlight') return '/?bgbui=community';
+      if (view.list) return `/studios/${STUDIO_LISTS[view.list]}`;
       return view.tab === 'replies' ? '/discussions' : `/${sectionOf(view.tab).slug}`;
     case 'game': {
       const { id, tab } = view;
@@ -87,6 +100,14 @@ function pathOf(view: View): string {
       const { path } = MEMBER_TABS[tab];
       if (tab === 'submissions') return `/members/${path}/${part ? sectionOf(part).slug : ALL}/${id}`;
       return `/members/${path}/${part && `${part}/`}${id}`;
+    }
+    case 'guild': {
+      const { id, tab, part } = view;
+      const { slug } = sectionOf(view.model);
+      if (tab === 'overview') return `/${slug}/${view.join ? 'join/' : ''}${id}`;
+      // GameBanana has no page for all of them together.
+      if (tab === 'submissions') return part ? `/${slug}/submissions/${sectionOf(part).slug}/${id}` : `/${slug}/${id}?bgbui=submissions`;
+      return `/${slug}/${GUILD_TABS[tab]}/${id}`;
     }
     case 'settings':
       return `/?bgbui=settings/${view.section}`;
@@ -126,6 +147,26 @@ function parseMember(parts: string[]): View | null {
   return names?.includes(second!) ? { name: 'member', id, tab, part: second! } : null;
 }
 
+/** What comes after `/studios/` or `/clubs/`. */
+function parseGuild(model: GuildModel, parts: string[], own: string | null): View | null {
+  const studio = model === 'Studio';
+  const list = studio && Object.entries(STUDIO_LISTS).find(([, path]) => path === parts.join('/'))?.[0];
+  if (list) return { name: 'community', tab: model, list: list as StudioList };
+  const id = Number(/^\d+$/.exec(parts.at(-1) ?? '')?.[0] ?? 0);
+  const [first, second] = parts;
+  if (!id) return null;
+  const at = (tab: GuildTab, part = ''): View => ({ name: 'guild', model, id, tab, part });
+  if (parts.length === 1) return at(studio && own === 'submissions' ? 'submissions' : 'overview');
+  if (parts.length === 3) {
+    const section = studio && first === 'submissions' ? bySlug(second!) : undefined;
+    return section && !section.own ? at('submissions', section.model) : null;
+  }
+  if (parts.length !== 2) return null;
+  if (first === 'join') return { name: 'guild', model, id, tab: 'overview', part: '', join: true };
+  const tab = Object.entries(GUILD_TABS).find(([, path]) => path === first)?.[0] as keyof typeof GUILD_TABS | undefined;
+  return tab && (studio || CLUB_TABS.includes(tab)) ? at(tab) : null;
+}
+
 export function parseView(url: URL): View | null {
   if (url.origin !== ORIGIN) return null;
   if (url.pathname === '/') {
@@ -138,6 +179,8 @@ export function parseView(url: URL): View | null {
   const parts = url.pathname.split('/').slice(1);
   if (parts.at(-1) === '') parts.pop();
   const [first = '', second, third, ...more] = parts;
+  const guild = second !== undefined && bySlug(first)?.model;
+  if (guild === 'Studio' || guild === 'Club') return parseGuild(guild, parts.slice(1), url.searchParams.get('bgbui'));
   if (more.length && first !== 'members') return null;
   const id = /^\d+$/.test(third ?? '') ? Number(third) : null;
 

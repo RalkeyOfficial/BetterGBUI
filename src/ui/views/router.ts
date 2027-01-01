@@ -17,6 +17,7 @@ let back: Spot | null = null;
 let stopReturning = () => {};
 
 const SITE = 'GameBanana';
+const STUDIO_LISTS = { ranks: 'Studio ranks', awards: 'Studio awards', open: 'Open positions' };
 
 export function titleOf(view: View): string {
   switch (view.name) {
@@ -35,8 +36,10 @@ export function titleOf(view: View): string {
     case 'category':
     case 'post':
     case 'member':
+    case 'guild':
       return SITE;
     case 'community':
+      if (view.list) return `${STUDIO_LISTS[view.list]} - ${SITE}`;
       if (view.tab === 'spotlight') return `Community - ${SITE}`;
       return `${view.tab === 'replies' ? 'Latest replies' : sectionOf(view.tab).name} - ${SITE}`;
     case 'settings':

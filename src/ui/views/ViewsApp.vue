@@ -12,6 +12,7 @@ import CommunityView from './CommunityView.vue';
 import FeaturedView from './FeaturedView.vue';
 import GamesView from './GamesView.vue';
 import GameView from './GameView.vue';
+import GuildView from './GuildView.vue';
 import HomeView from './HomeView.vue';
 import MemberView from './MemberView.vue';
 import PostView from './PostView.vue';
@@ -33,6 +34,7 @@ const PAGES: Partial<Record<View['name'], Component>> = {
   community: CommunityView,
   post: PostView,
   member: MemberView,
+  guild: GuildView,
 };
 
 const view = useView();
