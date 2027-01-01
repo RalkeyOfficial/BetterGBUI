@@ -6,7 +6,7 @@ It is built in stages, see [docs/roadmap.md](docs/roadmap.md). So far it has:
 
 - A new top bar on every page, with clearly named menus that open on click.
 - New pages for finding things: home, games, a game with all its sections and categories, every list, search and the community.
-- New pages for mods and every other kind of post, with downloads, updates, issues, comments, stamps and everything else a member can do there. Comments have an editor with formatting, a source view and keyboard shortcuts.
+- New pages for mods and every other kind of post, with downloads, updates, issues, comments, stamps and everything else a member can do there. You add and change the updates and todos of your own posts there too. Comments have an editor with formatting, a source view and keyboard shortcuts.
 - New pages for members, with everything they posted, their network, medals and lists. A member's own style is taken over in the new look, and can be turned off.
 - One Settings page where you can search every setting by its new or its old name.
 - My activity, My uploads, People and Account status, instead of two separate Control Centers.

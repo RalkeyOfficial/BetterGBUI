@@ -18,9 +18,9 @@ function onClose(): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal" :class="{ 'upd-wide': wide }" :aria-label="title" @cancel="locked && $event.preventDefault()" @close="onClose">
+  <dialog ref="dialog" class="modal" :class="{ 'modal-wide': wide }" :aria-label="title" @cancel="locked && $event.preventDefault()" @close="onClose">
     <div class="modal-head"><h2>{{ title }}</h2><button type="button" class="file-info" aria-label="Close" :disabled="locked" @click="dialog!.close()"><Icon name="x" /></button></div>
-    <div class="upd-body"><slot /></div>
-    <div v-if="$slots.foot" class="upd-foot"><slot name="foot" /></div>
+    <div class="modal-body"><slot /></div>
+    <div v-if="$slots.foot" class="modal-foot"><slot name="foot" /></div>
   </dialog>
 </template>

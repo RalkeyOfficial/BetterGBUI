@@ -126,7 +126,7 @@ async function checkPosts() {
     ['/mods/440088', '.comments .comment', 14],
     ['/mods/440088', '.near .tile', 4],
     ['/mods/updates/440088', '.log > li', 5],
-    ['/mods/todos/440088', '.task', 10],
+    ['/mods/todos/440088', '.todo-item', 10],
     ['/mods/issues/434773', '.issue', 5],
     ['/mods/likes/440088', '.people li', 10],
     ['/mods/license/440088', '.terms', 1],

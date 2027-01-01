@@ -221,7 +221,7 @@ Each part is finished, tested and looked at before the next one starts, and work
 
 1. **Updates and todos**, with "Add update". They do not need the form. The dialog is used again in New version.
 2. **The form, for a new mod.** Start, all eight steps, uploads, drafts, sending.
-3. **Editing and New version**, for mods and tools, with new tools and "Copy from an earlier post".
+3. **Editing and New version**, for mods and tools, with new tools and "Copy from an earlier post". It starts with taking the fields and the draft out of `UpdateBox.vue`, so New version can use them, and with one `editsOf` for updates, todos and the form.
 4. **All other kinds**, in three groups: to download (Sound, Script, Spray, Model), while you make it (WiP, Concept, Project, Tutorial, Contest, Jam), and the rest. Until a kind is done it has GameBanana's own form.
 
 The work is done by subagents, each with a task of its own, and a fresh one reviews each task. In part 2 reading and sending the form, and the steps on screen, can be made at the same time once the values of each part are agreed on. In part 4 the three groups can.

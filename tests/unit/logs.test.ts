@@ -88,8 +88,8 @@ test('the files of a post to choose from', async () => {
   );
   expect(requests).toEqual([['GET', 'Mod/7/Files']]);
   expect(files).toEqual([
-    { id: 2, name: 'a.7z', version: '1.2', archived: false, added: 9 },
-    { id: 1, name: 'old.zip', version: '', archived: true, added: 0 },
+    { id: 2, name: 'a.7z', archived: false, added: 9 },
+    { id: 1, name: 'old.zip', archived: true, added: 0 },
   ]);
 });
 

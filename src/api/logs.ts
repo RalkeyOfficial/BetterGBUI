@@ -69,14 +69,13 @@ export const WITH_VERSION = ['Mod', 'App'];
 export interface FileChoice {
   id: number;
   name: string;
-  version: string;
   archived: boolean;
   added: number;
 }
 export async function loadFileChoices(model: string, id: number, signal?: AbortSignal): Promise<FileChoice[]> {
   const answer = await apiGet<any>(`${model}/${id}/Files`, { signal });
   return (Array.isArray(answer) ? answer : [])
-    .map((f) => ({ id: count(f?._idRow), name: text(f?._sFile), version: text(f?._sVersion), archived: f?._bIsArchived === true, added: count(f?._tsDateAdded) }))
+    .map((f) => ({ id: count(f?._idRow), name: text(f?._sFile), archived: f?._bIsArchived === true, added: count(f?._tsDateAdded) }))
     .filter((f) => f.id);
 }
 
