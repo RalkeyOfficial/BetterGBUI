@@ -4,7 +4,7 @@ import { addUpdate, editUpdate, emptyUpdate, filesOf, formOf, loadFileChoices, t
 import { type Update, updateList } from '../../api/postLists';
 import { type Draft, keepDraft, readDraftOf } from '../../drafts';
 import { plainText } from '../../nav/html';
-import { askAgain } from '../../queries/changes';
+import { askAgain, askFirst } from '../../queries/changes';
 import { keys } from '../../queries/keys';
 import { account } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
@@ -133,7 +133,6 @@ async function keep(): Promise<void> {
   unkept.value = !(await keepDraft(me, place, draft)) && changed;
 }
 watch(form, () => ready.value && keep(), { deep: true, flush: 'sync' });
-const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** Puts the newest that is known in the form. */
 function begin(): void {
   base.value = newest();
@@ -155,11 +154,7 @@ function take({ at, sent, value }: Draft<Filled | Kept>, answered: boolean): voi
 onMounted(async () => {
   let answered = false;
   if (props.list) {
-    // Others can have changed it since the page was loaded.
-    answered = await Promise.race([askAgain([listKey]).then(() => true), later(3_000).then(() => false)]);
-    // The list on screen has the answer a moment later.
-    await later(0);
-    answered &&= !props.list.error.value;
+    answered = await askFirst(listKey);
     begin();
   }
   found.value = await readDraftOf<Filled | Kept>(me, place);
@@ -194,6 +189,7 @@ async function startOver(): Promise<void> {
 const lines = useTemplateRef('lines');
 const pad = useTemplateRef('pad');
 const fill = useTemplateRef('fill');
+const sendButton = useTemplateRef('sendButton');
 const asking = ref(false);
 watch(() => open.value.length, (left) => !left && (asking.value = false));
 
@@ -236,9 +232,12 @@ async function send(): Promise<void> {
   lines.value!.finish();
   if (pad.value) form.value.text = pad.value.finish();
   const worked = await run();
-  // Without a clear answer, the list tells whether it is there.
-  if (worked || sentAt) askAgain([listKey]);
-  if (!worked) return;
+  // Without a clear answer, the post tells whether it is there.
+  if (worked || sentAt) askAgain([worked ? listKey : keys.post(post.model, post.id)]);
+  if (!worked) {
+    await nextTick();
+    return sendButton.value?.focus();
+  }
   say(props.update ? 'The update is changed.' : 'Your update is posted.');
   emit('close');
 }
@@ -300,7 +299,7 @@ function goTo({ part }: (typeof open.value)[number]): void {
         <p v-if="failed" role="alert" class="bad">{{ failed }}</p>
         <p v-else-if="busy" class="muted" role="status">Your update is on its way…</p>
         <p v-else-if="unkept" class="muted" role="status">This browser keeps nothing for GameBanana, so this is gone when you close it.</p>
-        <button type="button" class="btn main" :disabled="busy || looking || idle" @click="ask"><template v-if="update">Save</template><template v-else><Icon name="upload" />{{ version ? `Post version ${version}` : 'Post update' }}</template></button>
+        <button ref="sendButton" type="button" class="btn main" :disabled="busy || looking || idle" @click="ask"><template v-if="update">Save</template><template v-else><Icon name="upload" />{{ version ? `Post version ${version}` : 'Post update' }}</template></button>
       </div>
     </template>
   </ModalBox>

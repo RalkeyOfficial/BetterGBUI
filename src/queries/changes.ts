@@ -20,12 +20,22 @@ export async function askAgain(all: QueryKey[]): Promise<void> {
   await Promise.all(all.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'active' }).catch(() => {})));
 }
 
+const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Before someone changes something: asks how it is now, because others can have changed it since, and waits three seconds at most. Tells whether GameBanana answered. */
+export async function askFirst(queryKey: QueryKey): Promise<boolean> {
+  const answered = await Promise.race([askAgain([queryKey]).then(() => true), later(3_000).then(() => false)]);
+  // What is on screen follows a moment later.
+  await later(0);
+  return answered && !queryClient.getQueryState(queryKey)?.error;
+}
+
 /** Asks for this as long as what is known is old, also when nothing shows it. Leaving what shows it cuts a request off, and then it is asked again. Done when it has answered or failed. */
 export async function askWhileOld(queryKey: QueryKey): Promise<void> {
   const state = () => queryClient.getQueryState(queryKey);
   while (state()?.isInvalidated && state()!.status === 'success') {
     await queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
-    await new Promise((done) => setTimeout(done));
+    await later(0);
   }
 }
 

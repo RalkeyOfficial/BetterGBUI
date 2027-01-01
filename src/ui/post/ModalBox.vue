@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue';
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import Icon from '../Icon.vue';
 
 const props = defineProps<{ title: string; /** Cannot be closed for a moment. */ locked?: boolean; /** For a form that fills the window. Its `foot` stays in view. */ wide?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = useTemplateRef('dialog');
 onMounted(() => dialog.value!.showModal());
+// Closing it gives the focus back to what opened it.
+onBeforeUnmount(() => dialog.value!.close());
 
 /** A second Escape closes a dialog whatever `cancel` says. */
 function onClose(): void {
+  if (!dialog.value) return;
   if (props.locked) dialog.value!.showModal();
   else emit('close');
 }

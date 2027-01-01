@@ -216,6 +216,60 @@ test('without an answer the next one is warned', async ({ page, server }) => {
   expect(sent(server)).toHaveLength(1);
 });
 
+test('the focus goes back to where the dialog was opened, and stays on the button after a refusal', async ({ page, server }) => {
+  const opener = view(page).getByRole('button', { name: 'Add update' });
+  server.set(LIST, only(OLDER));
+  await open(page, `/mods/updates/${FULL}`);
+  await fill(page);
+  for (const reply of [{ status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not now' } }, { status: 502 }]) {
+    server.set(ADD, reply);
+    await post(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(box(page).getByRole('alert')).toBeVisible();
+    await expect(post(page)).toBeFocused();
+  }
+  server.set(ADD, { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not now' } });
+  await version(page).fill('');
+  await post(page).click();
+  await button(page, 'Post without it').click();
+  await expect(box(page).getByRole('alert')).toHaveText('Not now');
+  await expect(post(page)).toBeFocused();
+  server.set(ADD, {});
+  await version(page).fill('1.3');
+  await post(page).click();
+  await expect(box(page)).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await quiet(server);
+  await expect(opener).toBeFocused();
+
+  await change(page, 'Big & small').click();
+  await version(page).fill('2.1');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  await expect(change(page, 'Big & small')).toBeFocused();
+  await quiet(server);
+  await expect(change(page, 'Big & small')).toBeFocused();
+  await change(page, 'Big & small').click();
+  await inForm(page);
+  await page.keyboard.press('Escape');
+  await expect(change(page, 'Big & small')).toBeFocused();
+});
+
+test('the number in the tab is right after an update without an answer', async ({ page, server }) => {
+  const tab = view(page).getByRole('navigation', { name: 'This mod' }).getByRole('link', { name: 'Updates' });
+  await open(page);
+  await fill(page);
+  await expect(tab).toContainText('7');
+  server.set(ADD, () => {
+    server.set(`Mod/${FULL}/ProfilePage`, { body: fullMod(FULL, { _nUpdatesCount: 8 }) });
+    return { status: 502 };
+  });
+  await post(page).click();
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  await expect(tab).toContainText('8');
+  await expect(version(page)).toHaveValue('1.3');
+});
+
 test('a tab that closes while it is sent leaves the warning', async ({ page, server }) => {
   server.set(ADD, { body: {}, delayMs: 2_000 });
   const first = await page.context().newPage();
