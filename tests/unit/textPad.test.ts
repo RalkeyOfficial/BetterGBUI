@@ -1,23 +1,24 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { Editor } from '@tiptap/core';
 import { afterEach, expect, test } from 'vitest';
-import { nextTick } from 'vue';
+import { h, nextTick, reactive } from 'vue';
 import TextPad from '../../src/ui/editor/TextPad.vue';
 
 const FRAME = '<p>One <b>two</b></p><iframe src="https://x.example/a"></iframe>';
 const NOTE = 'Our editor does not know everything in this text: <iframe>. So you see its source, and GameBanana gets it exactly as it is here.';
 
+let page: VueWrapper;
 let pad: VueWrapper<any>;
-afterEach(() => pad.unmount());
+let given: { label: string; start: string; modelValue: string; exact?: boolean; locked?: boolean };
+afterEach(() => page.unmount());
 
 async function open(start: string, more: { modelValue?: string; exact?: boolean; locked?: boolean } = {}) {
-  pad = mount(TextPad, {
-    attachTo: document.body,
-    props: { label: 'Blurb', start, modelValue: start, ...more, 'onUpdate:modelValue': (text: string) => pad.setProps({ modelValue: text }) },
-  });
+  given = reactive({ label: 'Blurb', start, modelValue: start, ...more });
+  page = mount(() => h(TextPad, { ...given, 'onUpdate:modelValue': (text: string) => (given.modelValue = text) }), { attachTo: document.body });
+  pad = page.findComponent(TextPad);
   await nextTick();
 }
-const model = (): string => pad.props('modelValue');
+const model = (): string => given.modelValue;
 const finish = (): string => pad.vm.finish();
 const sheet = () => pad.get('.sheet').element as HTMLElement & { editor: Editor };
 const isSource = () => pad.find('textarea').exists();
@@ -50,7 +51,6 @@ test('reading the source changes nothing, and what is typed there goes through t
   await button('Source').trigger('click');
   await pad.get('textarea').setValue('<p onclick="x()">Three</p>');
   expect(finish()).toBe('<p>Three</p>');
-  await nextTick();
   expect(model()).toBe('<p>Three</p>');
 });
 
@@ -62,10 +62,44 @@ test('goes on with what was written before, and knows what it started from', asy
   expect(model()).toBe('<p>Old</p>');
 });
 
+test.each([
+  ['<p><font size="5">hello</font></p>', '<p>hello</p>', '<p>hello</p>', false],
+  ['<p>H<sub>2</sub></p>', '<p>H2</p>', '<p>H2</p>', false],
+  ['<p>x</p><p></p><p></p>', '<p>x</p>', '<p>x</p>', false],
+  ['<p><a class="y" href="https://x.example/">x</a></p>', '<p><a href="https://x.example/">x</a></p>', '<p><a target="_blank" rel="noopener noreferrer nofollow" href="https://x.example/">x</a></p>', true],
+])('what is taken out of the source of %s stays away', async (start, typed, made, exact) => {
+  await open(start, { exact });
+  await button('Source').trigger('click');
+  await pad.get('textarea').setValue(typed);
+  expect(finish()).toBe(exact ? typed : made);
+  await button('Write').trigger('click');
+  expect([model(), finish()]).toEqual([made, made]);
+  await edit((e) => e.commands.insertContent('!'));
+  expect(model()).toContain('!');
+  await edit((e) => e.commands.deleteRange({ from: e.state.selection.from - 1, to: e.state.selection.from }));
+  expect(model()).toBe(made);
+  page.unmount();
+
+  await open(start, { exact, modelValue: typed });
+  expect([model(), finish()]).toEqual([made, made]);
+});
+
+test('a source that is put back as it was gives the text as it was', async () => {
+  const start = '<p>H<sub>2</sub></p>';
+  await open(start);
+  for (const typed of ['<p>H2</p>', start]) {
+    await button('Source').trigger('click');
+    await pad.get('textarea').setValue(typed);
+    await button('Write').trigger('click');
+    expect([model(), finish()]).toEqual([typed, typed]);
+  }
+});
+
 test('nobody types in it while it is locked', async () => {
   await open('<p>One</p>', { locked: true });
   expect(sheet().getAttribute('contenteditable')).toBe('false');
-  await pad.setProps({ locked: false });
+  given.locked = false;
+  await nextTick();
   expect(sheet().getAttribute('contenteditable')).toBe('true');
 });
 
@@ -95,6 +129,13 @@ test('the editor is used after saying what goes away, and that stays away', asyn
   expect([model(), finish()]).toEqual(['<p>One <strong>two</strong></p>', '<p>One <strong>two</strong></p>']);
 });
 
+test('what someone agreed to take out is gone, also without another change', async () => {
+  await open(FRAME, { exact: true });
+  await button('Use the editor').trigger('click');
+  await button('This takes out <iframe>. Go on?').trigger('click');
+  expect([model(), finish()]).toEqual(['<p>One <strong>two</strong></p>', '<p>One <strong>two</strong></p>']);
+});
+
 test('what the editor does not know can also be typed or taken out as source', async () => {
   await open('<p>One</p>', { exact: true });
   expect(isSource()).toBe(false);
@@ -107,6 +148,11 @@ test('what the editor does not know can also be typed or taken out as source', a
   await pad.get('textarea').setValue('<p>Two</p>');
   await button('Use the editor').trigger('click');
   expect([isSource(), model()]).toEqual([false, '<p>Two</p>']);
+});
+
+test.each(['<p>Old</p>', `${FRAME}<p>Old</p>`])('a kept text that the editor does not know opens as source, letter for letter: %s', async (start) => {
+  await open(start, { exact: true, modelValue: FRAME });
+  expect([isSource(), model(), finish()]).toEqual([true, FRAME, FRAME]);
 });
 
 test('a kept text is looked at anew', async () => {

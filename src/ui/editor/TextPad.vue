@@ -42,13 +42,21 @@ const menu = shallowRef<MentionMenu | null>(null);
 const lost = ref<string[]>([]);
 /** `start` as the editor writes it, when nothing is lost by that. */
 let first: string | null = null;
+/** Whether the text in the editor came from `start`, and not from a source or draft that someone changed. */
+let fromStart = true;
 
 /** The editor puts an empty line after some blocks, to type on. */
 const bare = (html: string) => html.replace(/(<p><\/p>)+$/, '');
 /** What is in the editor. It writes some things in its own way, which is not a change someone made. */
 function written(): string {
   const now = htmlOf(editor.value!);
-  return bare(now) === first ? props.start : now;
+  return fromStart && bare(now) === first ? props.start : now;
+}
+/** Puts the model in the editor, and takes over how that writes it. */
+function takeModel(): void {
+  fromStart = model.value === props.start;
+  setHtml(editor.value!, model.value);
+  model.value = written();
 }
 function look(): boolean {
   lost.value = props.exact ? lostIn(model.value, styles) : [];
@@ -75,9 +83,9 @@ onMounted(() => {
     onMentionKey: (event) => mentions.value?.onKey(event) ?? false,
   });
   if (!props.exact || !lostIn(props.start, styles).length) first = bare(htmlOf(made));
-  if (look()) mode.value = 'source';
   editor.value = made;
-  if (model.value !== props.start) setHtml(made, model.value);
+  if (look()) mode.value = 'source';
+  else if (model.value !== props.start) takeModel();
   made.commands.setTextSelection(made.state.doc.content.size);
   if (props.locked) made.setEditable(false);
 });
@@ -118,9 +126,7 @@ function onArrow(event: KeyboardEvent): void {
 
 /** What was typed as source goes through the editor, so it is sent as it looks. Only reading it changes nothing. */
 function readSource(): void {
-  if (model.value === written()) return;
-  setHtml(editor.value!, model.value);
-  model.value = written();
+  if (model.value !== written()) takeModel();
 }
 const chosenMode = computed({
   get: () => mode.value,
