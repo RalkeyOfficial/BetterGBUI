@@ -2,7 +2,7 @@ import { ORIGIN } from '../origin';
 import { readable, textOn } from './readable';
 
 /** Gone with everything inside. */
-const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'MATH', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'TEXTAREA', 'SELECT']);
+export const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'MATH', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'TEXTAREA', 'SELECT']);
 
 /** Makes the safe version of an element: null keeps only what is inside it. */
 type Make = (element: Element, tag: string) => Element | null;
@@ -75,7 +75,7 @@ const CLASSES = new Set([...COLORS.map((name) => `${name}Color`), 'Spoiler']);
 
 const HEX = /^#([\da-f]{3}|[\da-f]{6})$/i;
 /** GameBanana's editor writes colours as numbers, browsers give them back as `rgb()`. */
-function hex(value: string): string {
+export function hex(value: string): string {
   const parts = /^rgb\((\d{1,3}), ?(\d{1,3}), ?(\d{1,3})\)$/.exec(value.trim());
   const color = parts ? `#${parts.slice(1).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : value.trim();
   return HEX.test(color) ? color : '';

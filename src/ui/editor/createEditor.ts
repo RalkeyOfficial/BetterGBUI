@@ -1,4 +1,4 @@
-import { Editor, Extension } from '@tiptap/core';
+import { Editor, Extension, type Extensions } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Highlight } from '@tiptap/extension-highlight';
 import { Image } from '@tiptap/extension-image';
@@ -53,7 +53,7 @@ const MentionLink = Link.extend({
   },
 });
 
-const mention = (hooks: EditorHooks) =>
+const mention = (hooks: Pick<EditorHooks, 'onMention' | 'onMentionKey'>) =>
   Mention.configure({
     renderHTML: ({ options, node }) => ['a', { href: `/members/${node.attrs.id}`, ...options.HTMLAttributes }, `@${node.attrs.label}`],
     suggestion: {
@@ -71,6 +71,23 @@ const mention = (hooks: EditorHooks) =>
 
 const picturesIn = (data: DataTransfer | null | undefined): File[] => [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
 
+/** Everything the editor knows. What is not in it, it takes out of a text. */
+export const extensionsOf = (hooks: Omit<EditorHooks, 'label' | 'onState' | 'onPictures'>): Extensions => [
+  StarterKit.configure({ link: false }),
+  MentionLink.configure({ autolink: true, openOnClick: false }),
+  Image.configure({ inline: true }),
+  Youtube,
+  SpanClass,
+  Details,
+  DetailsContent,
+  DetailsSummary,
+  TableKit,
+  mention(hooks),
+  Placeholder.configure({ placeholder: HINT, showOnlyWhenEditable: false }),
+  Extension.create({ name: 'linkKey', addKeyboardShortcuts: () => ({ 'Mod-l': () => (hooks.onLink(), true), 'Mod-L': () => (hooks.onLink(), true) }) }),
+  ...(hooks.styles ? [TextStyle, Color, TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight.configure({ multicolor: true })] : []),
+];
+
 /** The editor GameBanana uses, with the same parts, so both make the same markup from the same keys. */
 export function createEditor(element: HTMLElement, html: string, hooks: EditorHooks): Editor {
   const take = (event: Event, data: DataTransfer | null | undefined) => {
@@ -86,21 +103,7 @@ export function createEditor(element: HTMLElement, html: string, hooks: EditorHo
     injectCSS: false,
     enableInputRules: false,
     enablePasteRules: false,
-    extensions: [
-      StarterKit.configure({ link: false }),
-      MentionLink.configure({ autolink: true, openOnClick: false }),
-      Image.configure({ inline: true }),
-      Youtube,
-      SpanClass,
-      Details,
-      DetailsContent,
-      DetailsSummary,
-      TableKit,
-      mention(hooks),
-      Placeholder.configure({ placeholder: HINT, showOnlyWhenEditable: false }),
-      Extension.create({ name: 'linkKey', addKeyboardShortcuts: () => ({ 'Mod-l': () => (hooks.onLink(), true), 'Mod-L': () => (hooks.onLink(), true) }) }),
-      ...(hooks.styles ? [TextStyle, Color, TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight.configure({ multicolor: true })] : []),
-    ],
+    extensions: extensionsOf(hooks),
     editorProps: {
       attributes: { class: 'prose sheet', role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label, 'aria-placeholder': HINT },
       transformPastedHTML: editHtml,

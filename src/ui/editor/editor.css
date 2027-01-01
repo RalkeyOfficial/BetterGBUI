@@ -37,12 +37,28 @@
     border-color: var(--accent);
   }
 
-  .write & textarea {
+  .pad-source {
     display: block;
+    width: 100%;
+    padding: 10px 12px;
     border: 0;
     outline: 0;
+    background: none;
+    color: var(--text);
+    resize: vertical;
     font: 13px/1.6 ui-monospace, monospace;
   }
+}
+
+.pad-note {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--notice);
+  overflow-wrap: anywhere;
 }
 
 .format-bar {
