@@ -225,3 +225,14 @@ test('the chosen list of studios is in sight on a phone', async ({ page }) => {
     return inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width;
   }).toBe(true);
 });
+
+test('ranks keep every number under its own heading while the next ones load', async ({ page, server }) => {
+  await open(page, '/studios/ranks');
+  const row = view(page).locator('.studio-ranks tbody tr').first();
+  const views = await row.locator('td').nth(3).textContent();
+  server.set('Studio/AllRanks', { status: 500, delayMs: 1000 });
+  await view(page).getByRole('button', { name: 'Average' }).click();
+  await expect(view(page).locator('.studio-ranks th')).toHaveCount(6);
+  await expect(row.locator('td')).toHaveCount(6, { timeout: 500 });
+  expect(await row.locator('td').nth(2).textContent()).toBe(views);
+});

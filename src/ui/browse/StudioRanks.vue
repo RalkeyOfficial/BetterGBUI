@@ -74,7 +74,7 @@ firstAnswer(list, () => emit('ready'), (error) => emit('failed', error));
         <tr v-for="row in items" :key="row.key">
           <td>{{ full(row.place) }}<small v-if="row.moved" :class="row.moved > 0 ? 'rank-up' : 'rank-down'" :title="`${row.moved > 0 ? 'Up' : 'Down'} ${Math.abs(row.moved)} since yesterday`">{{ row.moved > 0 ? '▲' : '▼' }}{{ Math.abs(row.moved) }}</small></td>
           <td><a :href="row.studio.url"><StudioBanner :studio="row.studio" /></a></td>
-          <td v-for="one in row.columns" :key="one.column" :class="{ here: one.column === order.by }">{{ short(one.amount) }}<small>#{{ full(one.place) }}</small></td>
+          <td v-for="column in columns" :key="column" :class="{ here: column === order.by }"><template v-for="one in row.columns" :key="one.column"><template v-if="one.column === column">{{ short(one.amount) }}<small>#{{ full(one.place) }}</small></template></template></td>
         </tr>
       </tbody>
     </table>

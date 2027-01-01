@@ -845,6 +845,11 @@
     margin-bottom: 12px;
   }
 
+  .modal-head h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .modal-head .file-info {
     margin: 0;
   }

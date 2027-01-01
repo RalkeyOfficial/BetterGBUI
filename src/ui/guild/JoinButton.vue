@@ -26,7 +26,7 @@ const leave = useAct(async () => {
 const cancel = useAct(async () => {
   await cancelJoin(model, id);
   change({ asked: false });
-  say('Your request is cancelled.');
+  say(`Your request to join ${name} is cancelled.`);
 }, changes);
 
 async function run(act: Act): Promise<void> {

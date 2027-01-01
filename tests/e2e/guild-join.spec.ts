@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { asLeader, asMember, asOwner, fullGuild, type Model } from '../fixtures/guilds.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
-import { asGuest, expect, SITE, test } from './extension';
+import { asGuest, expect, fixture, SITE, test } from './extension';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const head = (page: Page) => view(page).locator('.guild-head');
@@ -194,8 +194,84 @@ test('joining just before going on to another one changes only the first', async
   await expect(view(page).getByRole('heading', { level: 1 })).toHaveText('Studio 21');
   await page.waitForTimeout(900);
   await expect(head(page).getByRole('button', { name: 'Ask to join' })).toBeVisible();
-  await expect(members(page)).toContainText('1');
+  await expect(members(page)).toHaveText(/^1\s*Members?$/);
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(`${SITE}/studios/20`);
   await expect(head(page).getByRole('button', { name: 'Member' })).toBeVisible();
+});
+
+test('rules that were made in the meantime show after a refusal, and need a new yes', async ({ page, server }) => {
+  give(server, {});
+  server.set('Studio/20/Rules', { body: ['Be kind'] });
+  server.set('Studio/20/Join', { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'You must accept the rules.' } });
+  await open(page);
+  await head(page).getByRole('button', { name: 'Ask to join' }).click();
+  await form(page).getByRole('textbox').fill('Maps');
+  await form(page).getByRole('checkbox').check();
+  server.set('Studio/20/Rules', { body: ['Be kind', 'No cheats'] });
+  await send(page).click();
+  await expect(form(page).locator('.guild-rules li')).toHaveText(['Be kind', 'No cheats']);
+  await expect(form(page).getByRole('checkbox')).not.toBeChecked();
+  await expect(send(page)).toBeDisabled();
+  await expect(form(page).getByRole('textbox')).toHaveValue('Maps');
+});
+
+test('a click that waits for the account opens nothing at another studio', async ({ page, server }) => {
+  server.set('Member/UiConfig', { body: fixture('Member/UiConfig'), delayMs: 1200 });
+  await open(page, '/studios/open-positions/20');
+  await view(page).locator('.guild-jobs > li').first().getByRole('button', { name: 'Ask to join' }).click();
+  await page.evaluate(() => {
+    history.pushState(null, '', '/studios/21');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(view(page).getByRole('heading', { level: 1 })).toHaveText('Studio 21');
+  await page.waitForTimeout(1800);
+  await expect(form(page)).toHaveCount(0);
+});
+
+test('a long name leaves the form in sight', async ({ page, server }) => {
+  give(server, { _sName: 'W'.repeat(60) });
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page);
+    await head(page).getByRole('button', { name: 'Ask to join' }).click();
+    expect(await form(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+});
+
+test('an account that does not load is told', async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await open(page);
+  await head(page).getByRole('button', { name: 'Ask to join' }).click();
+  await expect(view(page).getByRole('status').filter({ hasText: 'GameBanana gave no answer' })).toBeVisible();
+});
+
+test('a request on its way cannot be cancelled and sent again', async ({ page, server }) => {
+  give(server, {});
+  server.set('Studio/20/Rules', { body: [] });
+  server.set('Studio/20/Join', { delayMs: 700, body: {} });
+  await open(page);
+  await head(page).getByRole('button', { name: 'Ask to join' }).click();
+  await send(page).click();
+  await expect(form(page).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(form(page).getByRole('button', { name: 'Close' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(form(page)).toBeVisible();
+  await expect(form(page)).toHaveCount(0);
+  await expect(view(page)).toContainText('Your request to join Studio 20 is sent.');
+});
+
+test('a studio that closed in the meantime takes no second try', async ({ page, server }) => {
+  give(server, {});
+  server.set('Studio/20/Rules', { body: [] });
+  server.set('Studio/20/Join', { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'They are closed.' } });
+  await open(page);
+  await head(page).getByRole('button', { name: 'Ask to join' }).click();
+  await form(page).getByRole('textbox').fill('Maps');
+  give(server, { _sJoinMode: 'close' });
+  await send(page).click();
+  await expect(form(page).getByRole('alert')).toHaveText('They are closed.');
+  await expect(send(page)).toBeDisabled();
+  await expect(form(page)).toHaveAccessibleName('Ask to join: Studio 20');
+  await expect(form(page).getByRole('textbox')).toHaveValue('Maps');
 });

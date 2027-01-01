@@ -111,9 +111,15 @@ provide(GUILD, {
   get refresh() {
     const { model, id } = shown.value!;
     // Only what is on screen is asked for at once. What loads it follows the address, so for one that was left it would load the wrong one.
-    return () => ['profile', 'members'].forEach((name) => void queryClient.invalidateQueries({ queryKey: [...keys.guild(model, id), name], refetchType: 'active' }).catch(() => {}));
+    return () => ['profile', 'members', 'rules'].forEach((name) => void queryClient.invalidateQueries({ queryKey: [...keys.guild(model, id), name], refetchType: 'active' }).catch(() => {}));
   },
-  ask: (skill) => void (asking.value = skill),
+  get ask() {
+    const guild = shown.value;
+    // The click can have waited for the account, and the visitor moved on.
+    return (skill: string) => {
+      if (guild === shown.value && canAsk(standing.value)) asking.value = skill;
+    };
+  },
   standing,
   owner,
   counts,

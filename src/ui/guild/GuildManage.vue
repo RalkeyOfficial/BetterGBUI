@@ -36,7 +36,7 @@ const theirs = original(`/${slug}/settings/${id}`);
     <p v-else-if="!data" class="muted" role="status">Loading…</p>
     <p v-else-if="!groups">{{ why }} <button type="button" class="link" @click="retry">Try again</button> or <a class="link" :href="theirs">open it on GameBanana</a></p>
     <template v-else>
-      <template v-for="group in groups" :key="group.name">
+      <template v-for="(group, i) in groups" :key="i">
         <h3 v-if="group.name">{{ group.name }}</h3>
         <ItemRows :rows="group.rows" />
       </template>
