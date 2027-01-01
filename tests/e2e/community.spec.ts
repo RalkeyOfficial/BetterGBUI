@@ -213,3 +213,15 @@ test('a list of studios that fails on the first page gives way to the original',
   await open(page, '/studios/ranks');
   await expect(page.locator('#MainContent h1')).toHaveText('Original /studios/ranks');
 });
+
+test('the chosen list of studios is in sight on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, '/studios/all-open-positions');
+  const row = view(page).getByRole('navigation', { name: 'Studios', exact: true });
+  const chosen = row.locator('[aria-current]');
+  await expect(chosen).toHaveText('Open positions');
+  await expect.poll(async () => {
+    const [outer, inner] = [(await row.boundingBox())!, (await chosen.boundingBox())!];
+    return inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width;
+  }).toBe(true);
+});

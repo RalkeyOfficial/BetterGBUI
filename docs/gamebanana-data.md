@@ -1,4 +1,4 @@
-# The data behind the browsing, post and profile pages
+# The data behind the browsing, post, profile, studio and club pages
 
 All paths are under `https://gamebanana.com/apiv13/`. Checked as a guest on 2026-12-30. Requests of the top bar and the account are in `gamebanana-navigation.md`.
 
@@ -138,3 +138,30 @@ What can be done here, besides what is under "Posts". The same warning goes for 
 | Remove a subscriber | `DELETE Subscription/{row}/Revoke` |
 | Leave a studio or club | `PATCH Member/{own id}/LeaveGuild` with `_sGuildType` (`Studio` or `Club`) and `_idGuildRow` |
 | Donate points | `POST Member/{id}/DonatePoints` with `_nAmount` and `_sMessage` |
+
+## Studios and clubs
+
+Checked on 2027-01-01. `{Guild}` is `Studio` or `Club`, and `{id}` its number.
+
+| Request | Gives |
+| --- | --- |
+| `{Guild}/{id}/ProfilePage` | The head and the overview. `_aProfileModules` has the parts the leaders chose, `_aEzUber` the simple colours, `_aOpenPositions`, `_aFeaturedSubs` what the leaders picked, and `_sJoinMode` how joining works (`auto_accept` is right away) |
+| `{Guild}/{id}/Members?_nPage=` | 15 a page, with `_bIsOwner`, `_sRank` (`leader`), `_sRole` and `_tsJoinDate` |
+| `{Guild}/{id}/Rules` | The rules of its own |
+| `{Guild}/{id}/Posts`, `/Config` | Comments and whether this visitor may comment, as on a profile |
+| `Studio/{id}/SubFeed?_nPage=` | Everything its members posted for it, always 25 a page |
+| `Studio/{id}/Rank`, `/Awards` | Its place in every section, and the prizes of each month |
+| `Util/List/Featured?_idStudioRow=` | Featured posts |
+| `Studio/AllRanks?_nPage=&_sSort=&_aFilters[Section]=` | All studios in order, 20 a page |
+| `Studio/AllAwards`, `Studio/AllOpenPositions` | The same for awards and open positions |
+| `{Guild}/{id}/SettingsPortal` | The settings, for its leaders. With `?info` it tells whether this visitor gets them. A refusal has status 400 and `_sErrorMessage` |
+
+- `_nPostCount` of `ProfilePage` also counts replies, so the number of comments comes from the list of comments.
+- The number of posts per section is only in the HTML of `/studios/{id}`, as on a profile.
+- A studio or club has an Uberstyle, simple colours, both or neither. The colours become CSS variables in the HTML of its page.
+- No account that leads a studio or club was available, so the tab Manage is made from GameBanana's script and was never seen with a real answer. The same goes for everything a real request to join answers.
+
+| Action | Request |
+| --- | --- |
+| Join or ask to join | `POST {Guild}/{id}/Join` with `_sJoinPitch`, the reason in HTML, and `_bAcceptedTheRules` when it has rules |
+| Cancel the request | `DELETE {Guild}/{id}/JoinRequest` |

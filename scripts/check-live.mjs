@@ -1,12 +1,12 @@
 // Checks that the live site still has what the extension relies on. It only reads, and prints no personal data.
 // node scripts/check-live.mjs            as a guest
-// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, `cache`, or `lists` for only the rest)
+// node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, `guilds`, `cache`, or `lists` for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
 import { liveBrowser, SITE } from './live-browser.mjs';
 import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
 const withAccount = process.argv.includes('--account');
-const only = ['posts', 'members', 'cache', 'lists'].find((part) => process.argv.includes(part));
+const only = ['posts', 'members', 'guilds', 'cache', 'lists'].find((part) => process.argv.includes(part));
 
 let failed = 0;
 function check(name, passed, detail = '') {
@@ -25,7 +25,7 @@ const waiting = new Set();
 for (const end of ['requestfinished', 'requestfailed']) context.on(end, (request) => waiting.delete(request));
 context.on('request', (request) => {
   const { origin, pathname, search } = new URL(request.url());
-  if (origin !== SITE || !(pathname.startsWith('/apiv13/') || (pathname.startsWith('/members/') && request.resourceType() === 'fetch'))) return;
+  if (origin !== SITE || !(pathname.startsWith('/apiv13/') || (/^\/(members|studios|clubs)\//.test(pathname) && request.resourceType() === 'fetch'))) return;
   asked.push(pathname + search);
   waiting.add(request);
 });
@@ -58,6 +58,7 @@ try {
     if (!only || only === 'lists') await checkGuest();
     if (!only || only === 'posts') await checkPosts();
     if (!only || only === 'members') await checkMembers();
+    if (!only || only === 'guilds') await checkGuilds();
     if (!only || only === 'cache') await checkCache();
     check('nothing tried to change anything', writes.length === 0, writes.join(', '));
   }
@@ -167,6 +168,26 @@ async function checkMembers() {
   for (const id of [2564179, 5127787, 1737924, 2224353, 1947708, 1717743, 4196606, 1235118, 1921954, 2090158]) await checkStyle(`/members/${id}`);
 }
 
+/** Studios and clubs with and without a style, one studio's tabs, and the lists about all studios. */
+async function checkGuilds() {
+  const paths = ['/studios/36825', '/studios/34005', '/studios/39335', '/clubs/2665', '/clubs/1836'];
+  await checkPages([
+    ...paths.flatMap((path) => ['.guild-head h1', '.guild-head .guild-led a', '.figures > :nth-child(2)'].map((selector) => [path, selector, 1])),
+    ['/studios/36825', '.main-parts .tile', 4],
+    ['/studios/36825', '.crowd li, .side-parts li', 5],
+    ['/studios/36825?bgbui=submissions', '.tile', 15],
+    ['/studios/submissions/mods/36825', '.tile', 5],
+    ['/studios/featured/36825', '.tile', 1],
+    ['/studios/members/36825', '.crowd li', 5],
+    ['/studios/open-positions/36825', '.guild-jobs li, .nothing', 1],
+    ['/studios/rules/36825', '.guild-more', 1],
+    ['/studios/ranks', '.studio-ranks tbody tr', 20],
+    ['/studios/logs/awards', '.award-month', 1],
+    ['/studios/all-open-positions', '.studio-openings > li', 10],
+  ]);
+  for (const path of ['/studios/36825', '/studios/39335']) await checkStyle(path);
+}
+
 /** Waits until our page has its answers and asks nothing more for a moment. */
 async function quiet(pause) {
   for (let before = -1; before !== asked.length || waiting.size; ) {
@@ -177,7 +198,7 @@ async function quiet(pause) {
 
 /** Pages do not ask more than they did before they remembered anything, and nothing twice. */
 async function checkCache() {
-  for (const [path, most] of [['/', 8], ['/games/6498', 9], ['/mods/440088', 11], ['/members/1751504', 6]]) {
+  for (const [path, most] of [['/', 8], ['/games/6498', 9], ['/mods/440088', 11], ['/members/1751504', 6], ['/studios/36825', 9]]) {
     const before = asked.length;
     await open(path);
     await quiet(2000);
@@ -185,11 +206,15 @@ async function checkCache() {
     await quiet(2000);
     const count = asked.length - before;
     check(`${path} asks at most ${most} things`, count > 0 && count <= most, `${count}`);
+    if (/^\/(members|studios)\//.test(path)) await checkTabs(path);
   }
+}
 
+/** The tabs of what is open ask nothing the second time. */
+async function checkTabs(path) {
   const tabs = page.locator('bgbui-view .tabs > a');
   const names = await tabs.count();
-  check('a member has tabs', names > 4, `${names}`);
+  check(`${path} has tabs`, names > 4, `${names}`);
   const round = async () => {
     const before = asked.length;
     for (let i = 0; i < names; i++) {
@@ -199,11 +224,11 @@ async function checkCache() {
     return asked.slice(before);
   };
   const first = await round();
-  check('the tabs of a member ask something', first.length > 0);
+  check(`the tabs of ${path} ask something`, first.length > 0);
   const again = await round();
   // A list starts at its first page again, and asks the next ones when they come near.
   const twice = again.filter((one) => !/_nPage=(?!1\b)/.test(one));
-  check('the same tabs again ask nothing', twice.length === 0, twice.join(', '));
+  check(`the same tabs of ${path} again ask nothing`, twice.length === 0, twice.join(', '));
 }
 
 async function checkStyle(path) {

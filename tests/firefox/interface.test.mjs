@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { Key } from 'selenium-webdriver';
+import { fullGuild } from '../fixtures/guilds.ts';
 import { SITE, startServer } from '../fixtures/server.ts';
 import { startFirefox } from './firefox.mjs';
 
@@ -120,4 +121,19 @@ test("a member's own style, with its font", async () => {
   const name = await ff.inShadow('bgbui-view', 'h1');
   await ff.driver.wait(async () => (await name.getCssValue('color')) === 'rgb(120, 230, 90)', 5000);
   await ff.driver.wait(() => site.count('cache1.localhost/halo.woff2') > 0, 5000, 'the font was not asked for');
+});
+
+test('the style of a studio, and the simple colours of another', async () => {
+  site.reset();
+  const config = JSON.parse(readFileSync(new URL('../fixtures/api/Member/UiConfig.json', import.meta.url), 'utf8'));
+  site.set('Member/UiConfig', (query) => ({ body: { ...config, _sUberstyleUrl: query.get('_sUrl') === '/studios/20' ? 'http://files.localhost:47200/style-20.css' : '' } }));
+  site.set('/style-20.css', { body: '#Headline h1 { color: rgb(120, 230, 90) } p { color: white }' });
+  site.set('/css/Profile.css', { body: 'h1 { color: var(--PageTitleColor, white) } body { background: var(--BodyBackground, #222) }' });
+  site.set('Studio/20/ProfilePage', { body: fullGuild('Studio', 20) });
+  site.set('Studio/21/ProfilePage', { body: fullGuild('Studio', 21, { _aEzUber: { PageTitleColor: '#ff7878', BodyBackground: '#000040' } }) });
+  for (const [id, color] of [[20, 'rgb(120, 230, 90)'], [21, 'rgb(255, 120, 120)']]) {
+    await ff.open(`/studios/${id}`);
+    const name = await ff.inShadow('bgbui-view', 'h1');
+    await ff.driver.wait(async () => (await name.getCssValue('color')) === color, 5000, `studio ${id} is not dressed`);
+  }
 });

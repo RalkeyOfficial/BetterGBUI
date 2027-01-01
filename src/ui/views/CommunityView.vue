@@ -53,9 +53,10 @@ watch(
 );
 
 const row = useTemplateRef('row');
-const center = () => row.value && centerCurrent(row.value);
+const studioRow = useTemplateRef('studioRow');
+const center = () => [row.value, studioRow.value].forEach((one) => one && centerCurrent(one));
 onMounted(center);
-watch(tab, async (now) => {
+watch([tab, studios], async (now) => {
   await nextTick();
   center();
 });
@@ -77,7 +78,7 @@ watch(tab, async (now) => {
       </MenuButton>
     </nav>
 
-    <nav v-if="tab === 'Studio'" class="choices studio-lists" aria-label="Studios">
+    <nav v-if="tab === 'Studio'" ref="studioRow" class="choices studio-lists" aria-label="Studios">
       <a v-for="one in STUDIOS" :key="one.name" :href="viewHref({ name: 'community', tab: 'Studio', ...('list' in one && { list: one.list }) })" :aria-current="studios === ('list' in one ? one.list : undefined) ? 'page' : undefined">{{ one.name }}</a>
     </nav>
 
