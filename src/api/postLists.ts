@@ -12,8 +12,6 @@ export interface Update {
   name: string;
   version: string;
   at: number;
-  /** When it was last changed, or 0. */
-  modified: number;
   changes: { kind: string; text: string }[];
   /** HTML. */
   text: string;
@@ -72,7 +70,6 @@ export function toUpdate(record: any): Update | null {
     name: nameFrom(record._sName),
     version: text(record._sVersion),
     at: count(record._tsDateAdded),
-    modified: count(record._tsDateModified),
     changes: list(record._aChangeLog)
       .map((c) => ({ kind: /\w/.test(c?.cat ?? '') ? text(c.cat) : '', text: text(c?.text) }))
       .filter((c) => c.text),

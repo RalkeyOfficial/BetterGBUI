@@ -705,30 +705,74 @@ test('an unfinished change belongs to one update', async ({ page, server }) => {
   expect(sent(server)).toEqual([]);
 });
 
-test('an unfinished change says when the update was changed since', async ({ page, server }) => {
-  const SINCE = 'It was changed on GameBanana since then, and saving this replaces that.';
-  const again = async () => {
-    await page.reload({ waitUntil: 'commit' });
-    await change(page, 'Big & small').click();
-    await expect(version(page)).toHaveValue('2.1');
-  };
+const since = (...parts: string[]) => `Also changed on GameBanana since then: ${parts.join(', ')}. Saving this replaces that.`;
+const note = (page: Page) => box(page).getByRole('status').filter({ hasText: /since then|You were writing|on its way/ });
+/** Opens it on a new page, as it is on GameBanana by then. */
+async function openLater(page: Page, server: FakeSite, more: object): Promise<void> {
+  server.set(LIST, only({ ...OLDER, ...more }));
+  await page.reload({ waitUntil: 'commit' });
+  await change(page, 'Big & small').click();
+  await expect(version(page)).toBeFocused();
+}
+
+test('a change of someone else stays when only the version was changed', async ({ page, server }) => {
   server.set(LIST, only(OLDER));
   await openOlder(page);
   await version(page).fill('2.1');
-  await again();
-  await expect(box(page)).toContainText('You were writing this 1 minute ago.');
-  await expect(box(page)).not.toContainText(SINCE);
-
-  server.set(LIST, only({ ...OLDER, _sVersion: '2.0.5', _nUnknown: 4, _tsDateModified: today + 600 }));
-  await again();
-  await expect(box(page)).toContainText(`You were writing this 1 minute ago. ${SINCE}`);
-  await button(page, 'Start over').click();
-  await button(page, 'Throw this away?').click();
-  await expect(version(page)).toHaveValue('2.0.5');
-  await version(page).fill('2.2');
+  await expect.poll(async () => (await kept(page))[0]?.value).toEqual({ now: { version: '2.1' }, was: { version: '2.0' }, pasted: '' });
+  const theirs = { _sText: '<p>By a co-author</p>', _aChangeLog: [{ text: 'Theirs', cat: 'Tweak' }], _aFileRowIds: [1], _bIsSignificant: true, _nUnknown: 4 };
+  await openLater(page, server, theirs);
+  await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
+  await expect(version(page)).toHaveValue('2.1');
+  await expect(line(page, 0)).toHaveValue('Theirs');
+  await fold(page, 'Blurb').click();
+  await expect(box(page).getByRole('textbox', { name: 'Blurb' })).toHaveText('By a co-author');
   await save(page).click();
   await expect(box(page)).toHaveCount(0);
-  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.2', _nUnknown: 4, _tsDateModified: today + 600 }]);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, ...theirs, _sVersion: '2.1' }]);
+});
+
+test('parts that someone else changed too are named until it is settled', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await openLater(page, server, { _sVersion: '2.0.5' });
+  await expect(note(page)).toHaveText(`You were writing this 1 minute ago. ${since('Version')}`);
+  await version(page).fill('2.1.1');
+  await box(page).getByText('It has something new.').click();
+  await openLater(page, server, { _sVersion: '2.0.5' });
+  await expect(version(page)).toHaveValue('2.1.1');
+  await expect(note(page)).toHaveText(`You were writing this 1 minute ago. ${since('Version')}`);
+  await version(page).fill('2.0.5');
+  await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
+  await version(page).fill('2.2');
+  await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
+  await openLater(page, server, { _sVersion: '3.0', _sName: 'Big &amp; small, by them', _bIsSignificant: true });
+  await expect(note(page)).toHaveText(`You were writing this 1 minute ago. ${since('Version')}`);
+
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(version(page)).toHaveValue('3.0');
+  await expect(note(page)).toHaveCount(0);
+  await version(page).fill('3.1');
+  await expect(note(page)).toHaveCount(0);
+  expect(sent(server)).toEqual([]);
+});
+
+test('a part that is on GameBanana by now is no longer in the draft', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await button(page, 'Paste a list').click();
+  await page.keyboard.insertText('Pasted, Tweak');
+  await openLater(page, server, { _sVersion: '2.1' });
+  await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
+  await expect(box(page).getByRole('textbox', { name: 'One change on each line' })).toHaveValue('Pasted, Tweak');
+  await version(page).fill('2.2');
+  await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.2', _aChangeLog: [...OLDER._aChangeLog, { text: 'Pasted', cat: 'Tweak' }] }]);
 });
 
 test('a change without an answer can be saved again', async ({ page, server }) => {
@@ -738,35 +782,86 @@ test('a change without an answer can be saved again', async ({ page, server }) =
   await version(page).fill('2.1');
   await quiet(server);
   const before = server.count(LIST);
-  server.set(LIST, only({ ...OLDER, _sName: 'Renamed' }));
+  server.set(LIST, only({ ...OLDER, _sName: 'Renamed', _sText: '<p>Theirs</p>' }));
   await save(page).click();
   await expect(box(page).getByRole('alert')).toHaveText('GameBanana gave no answer, so it may have worked. Check that before you try again.');
   await expect.poll(() => server.count(LIST)).toBe(before + 1);
+  await expect(fold(page, 'Title')).toHaveText('TitleRenamed');
+  await save(page).click();
+  await expect.poll(() => sent(server).length).toBe(2);
   await button(page, 'Close').click();
   await change(page, 'Renamed').click();
-  await expect(box(page).getByRole('status')).toHaveText('This was on its way 1 minute ago, without an answer.');
+  await expect(note(page)).toHaveText('This was on its way 1 minute ago, without an answer.');
   await expect(version(page)).toHaveValue('2.1');
   server.set(PATCH, {});
   await save(page).click();
   await expect(box(page)).toHaveCount(0);
-  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.1' }, { ...OLDER, _sVersion: '2.1' }]);
+  const theirs = { ...OLDER, _sName: 'Renamed', _sText: '<p>Theirs</p>', _sVersion: '2.1' };
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, _sVersion: '2.1' }, theirs, theirs]);
   expect(await kept(page)).toEqual([]);
 });
 
-test('starting over shows how an update is by then', async ({ page, server }) => {
+test('a change that arrived without an answer leaves no draft', async ({ page, server }) => {
   server.set(LIST, only(OLDER));
   server.set(PATCH, { status: 502 });
   await openOlder(page);
   await version(page).fill('2.1');
-  await button(page, 'Close').click();
-  await change(page, 'Big & small').click();
-  server.set(LIST, only({ ...OLDER, _sVersion: '3.0' }));
   await save(page).click();
-  await expect(item(page, 'Big & small')).toContainText('3.0');
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  await expect.poll(async () => (await kept(page))[0]?.sent).toBe(true);
+  await openLater(page, server, { _sVersion: '2.1' });
+  await expect(save(page)).toBeDisabled();
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test('a change that turns out to have arrived is done while the dialog is open', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await quiet(server);
+  server.set(LIST, only({ ...OLDER, _sVersion: '2.1' }));
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  await expect(save(page)).toBeDisabled();
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test('what someone else changed while the dialog is open is named too', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await fold(page, 'Blurb').click();
+  await quiet(server);
+  server.set(LIST, only({ ...OLDER, _sVersion: '3.0', _sText: '<p>Theirs</p>' }));
+  await save(page).click();
+  await expect(note(page)).toHaveText(since('Version'));
+  await expect(version(page)).toHaveValue('2.1');
+  await expect(box(page).getByRole('textbox', { name: 'Blurb' })).toHaveText('Theirs');
   await button(page, 'Start over').click();
   await button(page, 'Throw this away?').click();
   await expect(version(page)).toHaveValue('3.0');
   await expect(save(page)).toBeDisabled();
+});
+
+test('the dialog stays when the right to change it is gone', async ({ page, server }) => {
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await quiet(server);
+  const before = server.count(LIST);
+  server.set(LIST, only({ ...OLDER, _sName: 'Seen by a guest', _aAccess: {} }));
+  await save(page).click();
+  await expect(item(page, 'Seen by a guest')).toBeVisible();
+  expect(server.count(LIST)).toBe(before + 1);
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  await expect(version(page)).toHaveValue('2.1');
+  await button(page, 'Close').click();
+  await expect(box(page)).toHaveCount(0);
+  await expect(view(page).getByRole('button', { name: 'Change this update' })).toHaveCount(0);
 });
 
 for (const width of [360, 1440]) {
