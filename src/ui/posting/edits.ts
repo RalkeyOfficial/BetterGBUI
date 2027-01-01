@@ -1,31 +1,42 @@
 import type { UpdateForm } from '../../api/logs';
 
+// Changing an update compares three things: the form, what each part of it began from, and what is on GameBanana now.
+
+export type Part = keyof UpdateForm;
+type Parts = Partial<UpdateForm>;
+
 /** What someone changed in an update. The rest stays as it is on GameBanana, also when others change it meanwhile. */
 export interface Edits {
-  now: Partial<UpdateForm>;
-  /** The same parts, as they were on GameBanana when that began. */
-  was: Partial<UpdateForm>;
+  now: Parts;
+  /** What the same parts began from. */
+  was: Parts;
 }
 
 /** The parts of an update with their titles, in the order of the dialog. */
-const TITLES: Record<keyof UpdateForm, string> = { version: 'Version', changes: 'What changed', files: 'Files', significant: 'Is this a significant update?', title: 'Title', text: 'Blurb' };
-const PARTS = Object.keys(TITLES) as (keyof UpdateForm)[];
+const TITLES: Record<Part, string> = { version: 'Version', changes: 'What changed', files: 'Files', significant: 'Is this a significant update?', title: 'Title', text: 'Blurb' };
+const PARTS = Object.keys(TITLES) as Part[];
 
-/** Lines without words are not sent, and files have no order. */
-function same(part: keyof UpdateForm, a: Partial<UpdateForm>, b: Partial<UpdateForm>): boolean {
-  const [one, other] = [a, b].map((form) => JSON.stringify(part === 'changes' ? form.changes!.filter((line) => line.text.trim()) : part === 'files' ? [...form.files!].sort((x, y) => x - y) : form[part]));
+/** Files have no order. Lines without words are not sent, so they only count with `all`. */
+function same(part: Part, a: Parts, b: Parts, all = false): boolean {
+  const [one, other] = [a, b].map((form) => {
+    if (part === 'files') return JSON.stringify([...form.files!].sort((x, y) => x - y));
+    return JSON.stringify(part === 'changes' && !all ? form.changes!.filter((line) => line.text.trim()) : form[part]);
+  });
   return one === other;
 }
-const pick = (form: Partial<UpdateForm>, parts: (keyof UpdateForm)[]): Partial<UpdateForm> => Object.fromEntries(parts.map((part) => [part, form[part]]));
+const pick = (form: Parts, parts: Part[]): Parts => Object.fromEntries(parts.map((part) => [part, form[part]]));
 
-/** What differs in `form` from how it is on GameBanana. `was` comes from before, and counts for parts that still differ. */
-export function editsOf(form: UpdateForm, there: UpdateForm, was: Edits['was'] = {}): Edits {
-  const parts = PARTS.filter((part) => !same(part, form, there));
-  return { now: pick(form, parts), was: pick({ ...there, ...was }, parts) };
+export function editsOf(form: UpdateForm, from: UpdateForm, there: UpdateForm): Edits {
+  const parts = PARTS.filter((part) => !same(part, form, from) && !same(part, form, there));
+  return { now: pick(form, parts), was: pick(from, parts) };
 }
 
-/** What is new on GameBanana in the parts that nobody is changing here. */
-export const newerOf = (before: UpdateForm, there: UpdateForm, was: Edits['was']): Partial<UpdateForm> => pick(there, PARTS.filter((part) => !(part in was) && !same(part, before, there)));
+/** What a part begins from, once the form has the same as GameBanana. */
+export const settled = (form: UpdateForm, from: UpdateForm, there: UpdateForm): UpdateForm => ({ ...from, ...pick(there, PARTS.filter((part) => same(part, form, there))) });
+
+/** What is new on GameBanana, in the parts nobody touched. The part someone is in waits. */
+export const newerOf = (form: UpdateForm, from: UpdateForm, there: UpdateForm, busy?: string): Parts =>
+  pick(there, PARTS.filter((part) => part !== busy && same(part, form, from, true) && !same(part, from, there)));
 
 /** The titles of the parts that were also changed on GameBanana. */
-export const clashesOf = (was: Edits['was'], there: UpdateForm): string[] => PARTS.filter((part) => part in was && !same(part, was, there)).map((part) => TITLES[part]);
+export const clashesOf = (was: Parts, there: UpdateForm): string[] => PARTS.filter((part) => part in was && !same(part, was, there)).map((part) => TITLES[part]);

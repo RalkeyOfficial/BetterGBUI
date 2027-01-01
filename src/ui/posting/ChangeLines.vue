@@ -71,7 +71,7 @@ function addPasted(): void {
 
 <template>
   <div ref="box">
-    <ul v-if="lines.length" class="upd-lines">
+    <ul v-if="lines.length" class="upd-lines" data-part="changes">
       <li v-for="(line, i) in lines" ref="fields" :key="i">
         <select aria-label="Kind of change" :value="line.kind" @change="set(i, { kind: ($event.target as HTMLSelectElement).value })">
           <option :value="/\w/.test(line.kind) ? '' : line.kind">Change</option>

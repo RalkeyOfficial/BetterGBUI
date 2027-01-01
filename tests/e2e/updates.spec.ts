@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { file, FULL, fullMod, ME, updatesOf } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { expect, fixture, quiet, SITE, test } from './extension';
@@ -903,6 +903,215 @@ test('the dialog stays when the right to change it is gone', async ({ page, serv
   await button(page, 'Close').click();
   await expect(box(page)).toHaveCount(0);
   await expect(view(page).getByRole('button', { name: 'Change this update' })).toHaveCount(0);
+});
+
+const PLAIN = { ...OLDER, _sText: '<p>Hi all</p>' };
+/** Opens it while something newer is on its way, which `come` waits for. */
+async function openBefore(page: Page, server: FakeSite, older: object, newer: object, delayMs = 1_500): Promise<() => Promise<void>> {
+  server.set(LIST, only(older));
+  await page.goto(`/mods/updates/${FULL}`, { waitUntil: 'commit' });
+  await expect(change(page, 'Big & small')).toBeVisible();
+  await quiet(server);
+  server.set(LIST, { ...only({ ...older, ...newer, _tsDateAdded: today - 400 * 86_400 }), delayMs });
+  await change(page, 'Big & small').click();
+  await expect(version(page)).toBeFocused();
+  return () => expect(item(page, 'Big & small').locator('time')).toHaveText('1 year ago');
+}
+const blurb = (page: Page) => box(page).getByRole('textbox', { name: 'Blurb' });
+const NEWER = { _tsDateAdded: today - 400 * 86_400 };
+
+test('typing a blurb goes on when a newer one comes in', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _sText: '<p>Theirs</p>' });
+  await fold(page, 'Blurb').click();
+  await blurb(page).press('End');
+  await blurb(page).pressSequentially('ABCDEFGHIJKLMNOPQRSTUVWXYZ', { delay: 90 });
+  await come();
+  await expect(blurb(page)).toHaveText('Hi allABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  await expect(blurb(page)).toBeFocused();
+  await expect(note(page)).toHaveText(since('Blurb'));
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...PLAIN, ...NEWER, _sText: '<p>Hi allABCDEFGHIJKLMNOPQRSTUVWXYZ</p>' }]);
+});
+
+test('typing the source of a blurb goes on when a newer one comes in', async ({ page, server }) => {
+  const come = await openBefore(page, server, OLDER, { _sText: '<p>Theirs</p>' });
+  const source = box(page).getByRole('textbox', { name: 'Source' });
+  const typed = '<p>More <a href="https://example.com/a">';
+  await fold(page, 'Blurb').click();
+  await source.press('ControlOrMeta+End');
+  await source.pressSequentially(typed, { delay: 60 });
+  await come();
+  await expect(source).toHaveValue(OLDER._sText + typed);
+  await expect(source).toBeFocused();
+  await expect(note(page)).toHaveText(since('Blurb'));
+  await expect.poll(async () => (await kept(page))[0]?.value.now).toEqual({ text: OLDER._sText + typed });
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...OLDER, ...NEWER, _sText: OLDER._sText + typed }]);
+});
+
+test('a field someone is in waits with what is newer until they leave it', async ({ page, server }) => {
+  const newer = { _sText: '<p>Theirs</p>', _sVersion: '2.0.5' };
+  const come = await openBefore(page, server, PLAIN, newer);
+  await fold(page, 'Title').click();
+  await box(page).getByRole('textbox', { name: 'Title' }).fill('Mine');
+  await fold(page, 'Blurb').click();
+  await blurb(page).click();
+  await come();
+  await expect(version(page)).toHaveValue('2.0.5');
+  await expect(blurb(page)).toHaveText('Hi all');
+  await expect(blurb(page)).toBeFocused();
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(async () => Object.keys((await kept(page))[0].value.now)).toEqual(['title']);
+  // The buttons of the field belong to it.
+  await box(page).getByRole('button', { name: 'Bold' }).focus();
+  await quiet(server);
+  await expect(blurb(page)).toHaveText('Hi all');
+  await version(page).focus();
+  await expect(blurb(page)).toHaveText('Theirs');
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body)).toEqual([{ ...PLAIN, ...NEWER, ...newer, _sName: 'Mine' }]);
+});
+
+test('a blurb someone starts on after a newer one came is named', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _sText: '<p>Theirs</p>' });
+  await fold(page, 'Blurb').click();
+  await blurb(page).press('End');
+  await come();
+  await page.keyboard.type('!');
+  await expect(note(page)).toHaveText(since('Blurb'));
+  await expect(blurb(page)).toHaveText('Hi all!');
+  await page.keyboard.press('Backspace');
+  await expect(note(page)).toHaveCount(0);
+  await expect(save(page)).toBeDisabled();
+});
+
+test('a version or title someone is in does not change under the cursor', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _sVersion: '3.0' });
+  await come();
+  await expect(version(page)).toHaveValue('2.0');
+  await expect(save(page)).toBeDisabled();
+  await version(page).press('End');
+  await page.keyboard.type('.1');
+  await expect(version(page)).toHaveValue('2.0.1');
+  await expect(note(page)).toHaveText(since('Version'));
+  await version(page).fill('2.0');
+  const title = box(page).getByRole('textbox', { name: 'Title' });
+  await fold(page, 'Title').click();
+  await expect(version(page)).toHaveValue('3.0');
+  await title.click();
+  server.set(PATCH, { status: 502 });
+  await box(page).getByText('It has something new.').click();
+  await quiet(server);
+  server.set(LIST, { ...only({ ...PLAIN, ...NEWER, _sName: 'Big &amp; small 2' }), delayMs: 1_000 });
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toBeVisible();
+  await title.click();
+  await expect(item(page, 'Big & small 2')).toBeVisible();
+  await expect(title).toHaveValue('Big &amp; small');
+  await version(page).focus();
+  await expect(title).toHaveValue('Big &amp; small 2');
+});
+
+test('lines someone is working on are not replaced', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _aChangeLog: [{ text: 'Theirs', cat: 'Tweak' }] });
+  await button(page, 'Addition').click();
+  await expect(line(page, 2)).toBeFocused();
+  // Also when they look at something else.
+  await version(page).focus();
+  await come();
+  await expect(lines(page)).toHaveCount(3);
+  await expect(save(page)).toBeDisabled();
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(() => kept(page)).toEqual([]);
+  await line(page, 2).focus();
+  await page.keyboard.type('Mine');
+  await expect(line(page, 2)).toHaveValue('Mine');
+  await expect(note(page)).toHaveText(since('What changed'));
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body._aChangeLog)).toEqual([[...OLDER._aChangeLog, { text: 'Mine', cat: 'Addition' }]]);
+});
+
+const IN: [string, object, (page: Page) => Locator, (field: Locator, newer: boolean) => Promise<void>][] = [
+  ['line', { _aChangeLog: [{ text: 'Theirs', cat: 'Tweak' }] }, (page) => line(page, 0), (field, newer) => expect(field).toHaveValue(newer ? 'Theirs' : ' Fixed &amp; done ')],
+  ['file', { _aFileRowIds: [31] }, (page) => button(page, 'file_1.zip'), (field, newer) => expect(field).toHaveAttribute('aria-pressed', String(!newer))],
+  ['choice', { _bIsSignificant: true }, (page) => box(page).getByRole('radio', { name: /^No/ }), (field, newer) => expect(field).toBeChecked({ checked: !newer })],
+];
+for (const [name, newer, field, shows] of IN) {
+  test(`a ${name} someone is at does not change until they leave it`, async ({ page, server }) => {
+    const come = await openBefore(page, server, PLAIN, newer);
+    await field(page).focus();
+    await come();
+    await shows(field(page), false);
+    await expect(field(page)).toBeFocused();
+    await version(page).focus();
+    await shows(field(page), true);
+    await expect(save(page)).toBeDisabled();
+    await expect(note(page)).toHaveCount(0);
+  });
+}
+
+test('starting over shows a newer blurb as no change', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _sText: '<p>Their <b>own</b></p>' });
+  await fold(page, 'Blurb').click();
+  await blurb(page).press('End');
+  await page.keyboard.type('!');
+  await come();
+  await button(page, 'Start over').click();
+  await button(page, 'Throw this away?').click();
+  await expect(version(page)).toBeFocused();
+  await fold(page, 'Blurb').click();
+  await expect(blurb(page)).toHaveText('Their own');
+  await expect(save(page)).toBeDisabled();
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test('files someone chose stay in sight when they left the update', async ({ page, server }) => {
+  const come = await openBefore(page, server, PLAIN, { _aFileRowIds: [1], _aFiles: [OLDER._aFiles[1]] });
+  const file = (name: RegExp) => part(page, 'Files').getByRole('button', { name });
+  await file(/^file_1/).click();
+  await version(page).focus();
+  await come();
+  await expect(file(/^gone/)).toHaveAttribute('aria-pressed', 'true');
+  await expect(file(/^file_1/)).toHaveAttribute('aria-pressed', 'false');
+  await expect(note(page)).toHaveText(since('Files'));
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server).map((s) => s.body._aFileRowIds)).toEqual([[31]]);
+});
+
+test('nothing is kept once a change is saved, also when the answer differs from it', async ({ page, server }) => {
+  const there = { ...PLAIN, _sVersion: '2.1' };
+  server.set(LIST, only(PLAIN));
+  server.set(PATCH, { body: { _aUpdate: there } });
+  await openOlder(page);
+  await version(page).fill('2.1 ');
+  await quiet(server);
+  server.set(LIST, only(there));
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  await quiet(server);
+  expect(await kept(page)).toEqual([]);
+  await change(page, 'Big & small').click();
+  await expect(version(page)).toHaveValue('2.1');
+  await quiet(server);
+  await expect(note(page)).toHaveCount(0);
+  await expect(save(page)).toBeDisabled();
+});
+
+test('opening an unfinished change does not make it newer', async ({ page, server }) => {
+  server.set(LIST, only(PLAIN));
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await expect.poll(async () => (await kept(page))[0]?.value.now).toEqual({ version: '2.1' });
+  const [{ at }] = await kept(page) as [{ at: number }];
+  const come = await openBefore(page, server, PLAIN, { _sText: '<p>Theirs</p>' }, 500);
+  await come();
+  await quiet(server);
+  expect((await kept(page))[0].at).toBe(at);
 });
 
 for (const width of [360, 1440]) {
