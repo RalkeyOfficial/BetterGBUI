@@ -419,3 +419,22 @@ for (const leave of [false, true]) {
     await expect.poll(() => server.count('Member/PersonalNotifications/MarkAllAsSeen', 'PATCH')).toBe(1);
   });
 }
+
+test('the number at Reminders is how many that page lists', async ({ page, server }) => {
+  const list = 'Member/1000001/Reminders';
+  for (const [reply, text] of [
+    [{ body: { _aWithheldSubmissions: [{}, {}] } }, 'Reminders2'],
+    [{ body: { _aWithheldSubmissions: [] } }, 'Reminders'],
+    // GameBanana sometimes answers with nothing at all, and its page then says "No reminders!".
+    [{ body: '' }, 'Reminders'],
+    [{ status: 500 }, 'Reminders'],
+  ] as const) {
+    server.reset();
+    server.set(list, reply);
+    await page.goto('/apps/123');
+    await button(page, 'Notifications, new').click();
+    await expect.poll(() => server.count(list)).toBe(1);
+    await page.waitForTimeout(200);
+    await expect(link(page, 'Reminders')).toHaveText(text);
+  }
+});
