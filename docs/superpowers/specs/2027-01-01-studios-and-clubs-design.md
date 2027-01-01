@@ -60,7 +60,7 @@ Moving between tabs does not reload the page or the head, and Back and Forward w
 
 **Numbers.** Studios: members, submissions, subscribers, rank of all studios, featured. Clubs: members and comments. Members, submissions and featured open their tab, the rank opens Ranks. A rank of 0 or nothing is "Not yet".
 
-**Buttons.** Subscribe for studios, which GameBanana does not have for clubs. Then joining, as below, and a menu with Copy link and This page on GameBanana. GameBanana has no Report on these pages, so neither do we.
+**Buttons.** Subscribe for studios, which GameBanana does not have for clubs. Everyone gets it except the owner, so also other leaders, who do not have it in the mockup. Then joining, as below, and a menu with Copy link and This page on GameBanana. GameBanana has no Report on these pages, so neither do we.
 
 **Tabs.** Studios: Overview, Submissions, Featured, Members, Open positions, Rules. Clubs: Overview, Members, Rules. Leaders also get Manage.
 
@@ -86,7 +86,7 @@ After joining, the head, the number of members and the button follow at once.
 
 ### Overview
 
-- The parts the leaders chose (`_aProfileModules`), in their order. Wide: About, long texts of their own, Picked by the leaders, Submissions, Open positions, Comments. At the side: everything else.
+- The parts the leaders chose (`_aProfileModules`). Wide, always in this order: About, long texts of their own, Picked by the leaders, Submissions, Open positions, Comments. At the side everything else, in the order of the leaders, with short texts of their own last. Profiles work the same way.
 - Submissions always show on a studio, as one list of the latest eight with a button for each section and its number. All parts that end in `Releases` are covered by that.
 - Open positions and awards show whenever there are any. Identity, Stats and Subscribe are in the head.
 - Rank shows the place in each section by the number of submissions, with a link to Ranks.
@@ -106,7 +106,7 @@ After joining, the head, the number of members and the button follow at once.
 
 Nobody on this project leads a studio or club, so this was not seen for real. What is known comes from GameBanana's script: its settings page asks `{Model}/{id}/SettingsPortal?info`, and with `_bAccessIsGranted` it shows the list from `{Model}/{id}/SettingsPortal`. That list has the same form as the one of a member, with a title, description, address, "Not Set" and sometimes a number.
 
-- Manage shows that list, with GameBanana's own groups, names, descriptions, marks and numbers, and nothing we made up. Below it, under "More": Ownership requests, Tickets and Withhold.
+- Manage shows that list, with GameBanana's own groups, names, descriptions, marks and numbers, and nothing we made up. Below it, under "More": Tickets (`/{studios or clubs}/admin/tickets/{id}`), Withhold (`…/admin/withhold/{id}`), and for studios Ownership requests (`/studios/admin/ownershipreqs/{id}`), which clubs do not have.
 - Each item opens GameBanana's own form or page.
 - A visitor is a leader when `_bAccessorIsSubmitter` is set or they are in `_aLeadership`. Nothing extra is asked for anyone else.
 - When the list does not load or access is refused, Manage says so, with GameBanana's reason, a button to try again and a link to GameBanana's own page.
@@ -131,7 +131,7 @@ Works as on profiles, with "On", "Off" and "See it as they made it", and the sam
 - Of the simple colours only names of letters, digits and dashes count, and only values the browser accepts as a colour.
 - What is remembered of a style and the choice for "On" or "Off" belong to the kind and the number together. Today a choice is kept by the number of a member alone, and a studio can have the same number.
 - It counts on every tab. GameBanana only has it on Overview.
-- Uberstyles that a visitor turned off on GameBanana start off here too.
+- A visitor who turned Uberstyles off on GameBanana (`_bEnableUbers`) still gets simple colours there. So a page with only colours starts on for them, with the normal link to the original. A page with an Uberstyle starts off as a whole, also when it has colours too, and links to that setting as on profiles.
 
 ## Changes to the account
 
@@ -151,7 +151,7 @@ Joining, leaving and cancelling make these old: this page with its members, the 
 
 | What | Request |
 | --- | --- |
-| The page | `{Model}/{id}/ProfilePage`, which is all the head needs except who the owner is |
+| The page | `{Model}/{id}/ProfilePage`, which is all the head needs except who the owner is. Only members who are logged in get `_bAccessorIsSubscribed` and `_idAccessorSubscriptionRow` |
 | Whether the visitor may comment | `{Model}/{id}/Config`, `Post_Add` |
 | Members, 15 a page | `{Model}/{id}/Members?_nPage=` |
 | Rules, a list of texts | `{Model}/{id}/Rules` |
@@ -178,7 +178,7 @@ Notes of an open position, About and own texts are HTML by others and go through
 ## Risks
 
 - Manage follows from a script and not from a real page. When the list has another form, the message with the link to GameBanana's page takes its place.
-- What GameBanana answers after joining, asking and cancelling was not seen. We only count on success or failure, and load the page's data again afterwards.
+- What GameBanana answers after joining, asking and cancelling was not seen. We only count on success or failure, and ask for the page's data again right away, which marking it as old does not do by itself.
 - `pitch_approval` and `close` come from the script. None of the eleven has them.
 - Studios and clubs that are private or withheld were not seen either.
 
