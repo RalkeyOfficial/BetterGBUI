@@ -737,7 +737,7 @@ test('a change of someone else stays when only the version was changed', async (
   server.set(LIST, only(OLDER));
   await openOlder(page);
   await version(page).fill('2.1');
-  await expect.poll(async () => (await kept(page))[0]?.value).toEqual({ now: { version: '2.1' }, was: { version: '2.0' }, pasted: '' });
+  await expect.poll(async () => (await kept(page))[0]?.value).toEqual({ now: { version: '2.1' }, was: { version: '2.0' }, unclear: [], pasted: '' });
   const theirs = { _sText: '<p>By a co-author</p>', _aChangeLog: [{ text: 'Theirs', cat: 'Tweak' }], _aFileRowIds: [1], _bIsSignificant: true, _nUnknown: 4 };
   await openLater(page, server, theirs);
   await expect(note(page)).toHaveText('You were writing this 1 minute ago.');
@@ -920,6 +920,85 @@ test('a change that arrived without an answer stays in the dialog until the next
   await expect.poll(() => kept(page)).toEqual([]);
 });
 
+test('what is put back after a save without an answer is sent too', async ({ page, server }) => {
+  const title = box(page).getByRole('textbox', { name: 'Title' });
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await fold(page, 'Title').click();
+  await title.fill('Wrong');
+  await quiet(server);
+  server.set(LIST, only({ ...OLDER, _sVersion: '2.1', _sName: 'Wrong' }));
+  await save(page).click();
+  await expect(item(page, 'Wrong')).toBeVisible();
+  await title.fill('Big &amp; small');
+  server.set(PATCH, {});
+  await save(page).click();
+  await expect(box(page)).toHaveCount(0);
+  expect(sent(server)[1]!.body).toEqual({ ...OLDER, _sVersion: '2.1' });
+  expect(await kept(page)).toEqual([]);
+});
+
+test('putting all of it back after a save without an answer is kept until GameBanana answers', async ({ page, server }) => {
+  const again = async () => {
+    await button(page, 'Close').click();
+    await change(page, 'Big & small').click();
+    await inForm(page);
+    await expect(version(page)).toHaveValue('2.0');
+  };
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, { status: 502 });
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await quiet(server);
+  server.set(LIST, { status: 500 });
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toBeVisible();
+  await version(page).fill('2.0');
+  await expect(save(page)).toBeEnabled();
+  // Nobody knows yet what GameBanana has.
+  await again();
+  await expect(note(page)).toHaveText('This was on its way 1 minute ago, without an answer.');
+  await expect(save(page)).toBeEnabled();
+  server.set(LIST, only({ ...OLDER, _sVersion: '2.1' }));
+  await again();
+  await expect(save(page)).toBeEnabled();
+  server.set(LIST, only(OLDER));
+  await again();
+  await expect(save(page)).toBeDisabled();
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test('a clear refusal only says something about that try', async ({ page, server }) => {
+  const refusal = { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'Not now' } };
+  server.set(LIST, only(OLDER));
+  server.set(PATCH, refusal);
+  await openOlder(page);
+  await version(page).fill('2.1');
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toHaveText('Not now');
+  await version(page).fill('2.0');
+  await expect(save(page)).toBeDisabled();
+  await expect.poll(() => kept(page)).toEqual([]);
+
+  server.set(PATCH, { status: 502 });
+  await version(page).fill('2.1');
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toContainText('GameBanana gave no answer');
+  server.set(PATCH, refusal);
+  await fold(page, 'Title').click();
+  const title = box(page).getByRole('textbox', { name: 'Title' });
+  await title.fill('New');
+  await save(page).click();
+  await expect(box(page).getByRole('alert')).toHaveText('Not now');
+  await version(page).fill('2.0');
+  await title.fill('Big &amp; small');
+  await expect(save(page)).toBeEnabled();
+  await expect.poll(async () => Object.keys((await kept(page))[0].value.now)).toEqual(['version']);
+});
+
 test('starting over takes the newest that is known', async ({ page, server }) => {
   server.set(LIST, only(PLAIN));
   server.set(PATCH, { status: 502 });
@@ -1009,6 +1088,22 @@ test('files someone chose stay in sight when they left the update', async ({ pag
   await save(page).click();
   await expect(box(page)).toHaveCount(0);
   expect(sent(server).map((s) => s.body._aFileRowIds)).toEqual([[31]]);
+});
+
+test('a file that both took out is not offered any more', async ({ page, server }) => {
+  server.set(LIST, only(PLAIN));
+  await openOlder(page);
+  await version(page).fill('2.1');
+  const names = part(page, 'Files').getByRole('button');
+  const later = { ...PLAIN, _aFileRowIds: [1], _aFiles: [OLDER._aFiles[1]] };
+  await names.filter({ hasText: 'gone.zip' }).click();
+  await openLater(page, server, later);
+  await expect(names).toHaveText([/file_1\.zip/, /file_9\.zip/]);
+  // Also when the files are still changed.
+  await names.filter({ hasText: 'file_9.zip' }).click();
+  await openLater(page, server, later);
+  await expect(names.filter({ hasText: 'file_9.zip' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(names).toHaveText([/file_1\.zip/, /file_9\.zip/]);
 });
 
 test('nothing is kept once a change is saved, also when the answer differs from it', async ({ page, server }) => {

@@ -22,6 +22,10 @@ test('what a part was when someone began stays, until it is the same again', () 
   expect(editsOf(mine({ version: '2.1' }), THERE, was)).toEqual({ now: { version: '2.1' }, was: { version: '1.9' } });
 });
 
+test('a part that went out without an answer counts, also when it is put back', () => {
+  expect(editsOf(mine({ version: '2.1' }), THERE, { title: 'Big' }, ['title'])).toEqual({ now: { version: '2.1', title: 'Big' }, was: { version: '2.0', title: 'Big' } });
+});
+
 test('parts that others changed too are named as in the dialog', () => {
   expect(clashesOf({ version: '2.0', files: [1, 31] }, THERE)).toEqual([]);
   expect(clashesOf({ text: '', title: '', significant: true, files: [], changes: [], version: '1.9' }, THERE)).toEqual(['Version', 'What changed', 'Files', 'Is this a significant update?', 'Title', 'Blurb']);

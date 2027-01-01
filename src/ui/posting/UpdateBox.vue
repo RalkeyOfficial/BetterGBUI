@@ -20,7 +20,7 @@ import { say } from '../post/toast';
 import { refused, useAct } from '../post/useAct';
 import BumpChoice from './BumpChoice.vue';
 import ChangeLines from './ChangeLines.vue';
-import { clashesOf, type Edits, editsOf } from './edits';
+import { clashesOf, type Edits, editsOf, type Part } from './edits';
 import FoldRow from './FoldRow.vue';
 import PartBox from './PartBox.vue';
 import './posting.css';
@@ -48,6 +48,7 @@ interface Filled extends Omit<UpdateForm, 'files'> {
 }
 /** What is kept of a change. */
 interface Kept extends Edits {
+  unclear: Part[];
   pasted: string;
 }
 /** The update as it was when the form began. What others change after that only counts when it is sent. */
@@ -100,7 +101,9 @@ const otherFiles = computed(() => form.value.files !== null && (files.value.leng
 const empty = computed(() => !version.value && !told.value && !title.value && !form.value.text && !otherFiles.value && !readLines(form.value.pasted).length);
 /** What the changed parts were when that began. */
 const was = shallowRef<Edits['was']>({});
-const edits = computed((): Edits => (there.value ? editsOf({ ...form.value, files: files.value }, there.value, was.value) : { now: {}, was: {} }));
+/** Parts that went out without an answer. GameBanana can have them, so putting one back is a change too. */
+const unclear = shallowRef<Part[]>([]);
+const edits = computed((): Edits => (there.value ? editsOf({ ...form.value, files: files.value }, there.value, was.value, unclear.value) : { now: {}, was: {} }));
 /** Whether there is nothing to send. */
 const idle = computed(() => (there.value ? !Object.keys(edits.value.now).length && !readLines(form.value.pasted).length : empty.value));
 /** What is recommended and not filled in. */
@@ -124,7 +127,7 @@ async function keep(): Promise<void> {
     found.value = null;
   }
   const changed = !idle.value;
-  const value: Filled | Kept = there.value ? { ...edits.value, pasted: form.value.pasted } : form.value;
+  const value: Filled | Kept = there.value ? { ...edits.value, unclear: unclear.value, pasted: form.value.pasted } : form.value;
   // The browser cannot keep what Vue watches, so it gets a copy.
   const draft = changed || sentAt ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(value)) } : null;
   unkept.value = !(await keepDraft(me, place, draft)) && changed;
@@ -136,26 +139,31 @@ function begin(): void {
   base.value = newest();
   takenOut.value = [];
   was.value = {};
+  unclear.value = [];
   form.value = start();
 }
-function take({ at, sent, value }: Draft<Filled | Kept>): void {
+/** `answered` tells whether GameBanana just said how the update is. */
+function take({ at, sent, value }: Draft<Filled | Kept>, answered: boolean): void {
   if (sent) sentAt = at;
   if (!('was' in value)) return void (form.value = { ...form.value, ...value });
-  takenOut.value = value.was.files ?? [];
+  takenOut.value = (value.was.files ?? []).filter((id) => value.now.files!.includes(id));
   form.value = { ...form.value, ...value.now, pasted: value.pasted };
   was.value = value.was;
+  unclear.value = value.unclear.filter((part) => !answered || part in edits.value.now);
   was.value = edits.value.was;
 }
 onMounted(async () => {
+  let answered = false;
   if (props.list) {
     // Others can have changed it since the page was loaded.
-    await Promise.race([askAgain([listKey]), later(3_000)]);
+    answered = await Promise.race([askAgain([listKey]).then(() => true), later(3_000).then(() => false)]);
     // The list on screen has the answer a moment later.
     await later(0);
+    answered &&= !props.list.error.value;
     begin();
   }
   found.value = await readDraftOf<Filled | Kept>(me, place);
-  if (found.value) take(found.value);
+  if (found.value) take(found.value, answered);
   // All of it is on GameBanana by now.
   if (found.value && there.value && idle.value) keep();
   ready.value = true;
@@ -190,8 +198,9 @@ const asking = ref(false);
 watch(() => open.value.length, (left) => !left && (asking.value = false));
 
 const { busy, failed, run } = useAct(async () => {
-  const earlier = { sentAt, auto: form.value.auto };
+  const earlier = { sentAt, unclear: unclear.value, auto: form.value.auto };
   sentAt = now();
+  unclear.value = Object.keys(edits.value.now) as Part[];
   // If the list is asked again, it no longer changes which files belong to this.
   form.value.auto = auto.value;
   await keep();
@@ -210,6 +219,7 @@ const { busy, failed, run } = useAct(async () => {
     if (refused(error)) {
       // It says nothing about an earlier try without an answer.
       sentAt = earlier.sentAt;
+      unclear.value = earlier.unclear;
       form.value.auto = earlier.auto;
       await keep();
     }

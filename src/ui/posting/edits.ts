@@ -1,6 +1,6 @@
 import type { UpdateForm } from '../../api/logs';
 
-type Part = keyof UpdateForm;
+export type Part = keyof UpdateForm;
 type Parts = Partial<UpdateForm>;
 
 /** What someone changed in an update. The rest stays as it is on GameBanana, also when others change it meanwhile. */
@@ -21,9 +21,9 @@ function same(part: Part, a: Parts, b: Parts): boolean {
 }
 const pick = (form: Parts, parts: Part[]): Parts => Object.fromEntries(parts.map((part) => [part, form[part]]));
 
-/** What differs in `form` from how it is on GameBanana. `was` comes from before, and counts for parts that still differ. */
-export function editsOf(form: UpdateForm, there: UpdateForm, was: Parts = {}): Edits {
-  const parts = PARTS.filter((part) => !same(part, form, there));
+/** What differs in `form` from how it is on GameBanana. `was` comes from before, and counts for parts that still differ. The `unclear` ones always count. */
+export function editsOf(form: UpdateForm, there: UpdateForm, was: Parts = {}, unclear: Part[] = []): Edits {
+  const parts = PARTS.filter((part) => unclear.includes(part) || !same(part, form, there));
   return { now: pick(form, parts), was: pick({ ...there, ...was }, parts) };
 }
 
