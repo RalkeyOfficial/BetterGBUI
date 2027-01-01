@@ -2,11 +2,12 @@
 import { computed, ref } from 'vue';
 import { type Analytics, analyticsOf } from '../../api/analytics';
 import { sectionOf } from '../../nav/sections';
-import { gb, original } from '../../origin';
+import { gb } from '../../origin';
 import { account } from '../account';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import MenuButton from '../MenuButton.vue';
+import UpdateBox from '../posting/UpdateBox.vue';
 import { has, kindOf, usePost } from './context';
 
 const { post, rights } = usePost();
@@ -15,6 +16,7 @@ const slug = computed(() => sectionOf(post.model).slug);
 const mayUpdate = computed(() => has(rights.value, 'Update_Add'));
 /** Only people with a permit for a post can update one of someone else. */
 const mayEdit = computed(() => post.own || mayUpdate.value);
+const adding = ref(false);
 const isAdmin = computed(() => post.own || has(rights.value, 'Withhold', 'Unwithhold', 'Trash', 'Untrash'));
 
 const PAGES: { path: string; name: string; icon: IconName }[] = [
@@ -44,7 +46,7 @@ const analytics = computed<{ icon: IconName; note: string; href?: string }>(() =
 </script>
 
 <template>
-  <a v-if="mayUpdate" class="btn" :href="original(`/${slug}/updates/${post.id}`)"><Icon name="refresh-cw" />Add update</a>
+  <button v-if="mayUpdate" type="button" class="btn" @click="adding = true"><Icon name="refresh-cw" />Add update</button>
   <a v-if="mayEdit" class="btn" :href="gb(`/${slug}/edit/${post.id}`)"><Icon name="pencil" />Edit</a>
   <MenuButton v-if="isAdmin" label="Admin" fixed @open="askAnalytics">
     <template #button><Icon name="settings" />Admin<Icon name="chevron-down" class="chevron" /></template>
@@ -53,4 +55,6 @@ const analytics = computed<{ icon: IconName; note: string; href?: string }>(() =
     <hr />
     <a class="danger" :href="admin('trash')"><Icon name="trash-2" />Trash</a>
   </MenuButton>
+  <!-- Another account gets its own. -->
+  <UpdateBox v-if="adding && mayUpdate" :key="account!.id!" @close="adding = false" />
 </template>

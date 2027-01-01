@@ -37,7 +37,7 @@ test('the owner gets to everything GameBanana has for managing a post', async ({
   own(server);
   await open(page);
   await expect(head(page).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `${SITE}/mods/edit/${FULL}`);
-  await expect(head(page).getByRole('link', { name: 'Add update' })).toHaveAttribute('href', original(`/mods/updates/${FULL}`));
+  await expect(head(page).getByRole('button', { name: 'Add update' })).toBeVisible();
   await head(page).getByRole('button', { name: 'Admin' }).click();
   const items = head(page).getByRole('group').getByRole('link');
   await expect(items).toHaveText(['Ownership requests', 'Points log', 'Permits', 'Withhold', 'Tickets', 'History', /Analytics/, 'Trash']);
@@ -125,7 +125,8 @@ test('others get none of it', async ({ page, server }) => {
   await open(page);
   await expect(notice(page, 'This mod is withheld')).toContainText('It is restricted until the author has fixed what is wrong.');
   await expect(head(page).getByRole('button', { name: /^Like/ })).toBeVisible();
-  await expect(head(page).getByRole('link', { name: /^(Edit|Add update)$/ })).toHaveCount(0);
+  await expect(head(page).getByRole('link', { name: 'Edit' })).toHaveCount(0);
+  await expect(head(page).getByRole('button', { name: 'Add update' })).toHaveCount(0);
   await expect(head(page).getByRole('button', { name: 'Admin' })).toHaveCount(0);
   await expect(notice(page, 'This mod is withheld').getByRole('link', { name: 'Go to withhold page' })).toHaveCount(0);
   await expect(notice(page, 'This mod is withheld')).not.toContainText('review');
@@ -136,7 +137,7 @@ test('someone with a permit can edit and update, but not manage', async ({ page,
   server.set(`Mod/${FULL}/Config`, { body: { _aAccess: { Update_Add: true, Todo_Add: true } } });
   await open(page);
   await expect(head(page).getByRole('link', { name: 'Edit' })).toBeVisible();
-  await expect(head(page).getByRole('link', { name: 'Add update' })).toBeVisible();
+  await expect(head(page).getByRole('button', { name: 'Add update' })).toBeVisible();
   await expect(head(page).getByRole('button', { name: 'Admin' })).toHaveCount(0);
 });
 
@@ -171,7 +172,7 @@ test('the first update and todo can be added', async ({ page, server }) => {
   await open(page);
   await tabs(page).getByRole('link', { name: 'Updates' }).click();
   await expect(view(page).getByText('There are no updates yet.')).toBeVisible();
-  await expect(view(page).getByRole('link', { name: 'Add or change updates' })).toHaveAttribute('href', original(`/mods/updates/${FULL}`));
+  await expect(head(page).getByRole('button', { name: 'Add update' })).toBeVisible();
   await tabs(page).getByRole('link', { name: 'Todos' }).click();
   await expect(view(page).getByText('Subscribers get a notification when you complete one.')).toBeVisible();
   await expect(view(page).getByRole('link', { name: 'Add or change todos' })).toHaveAttribute('href', original(`/mods/todos/${FULL}`));
@@ -243,7 +244,7 @@ for (const width of [390, 760, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     own(server, hold({ _bIsInReview: true }));
     await open(page);
-    await expect(head(page).getByRole('link', { name: 'Add update' })).toBeVisible();
+    await expect(head(page).getByRole('button', { name: 'Add update' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }

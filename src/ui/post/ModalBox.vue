@@ -2,15 +2,22 @@
 import { onMounted, useTemplateRef } from 'vue';
 import Icon from '../Icon.vue';
 
-defineProps<{ title: string; /** Cannot be closed for a moment. */ locked?: boolean }>();
-defineEmits<{ close: [] }>();
+const props = defineProps<{ title: string; /** Cannot be closed for a moment. */ locked?: boolean; /** For a form that fills the window. Its `foot` stays in view. */ wide?: boolean }>();
+const emit = defineEmits<{ close: [] }>();
 const dialog = useTemplateRef('dialog');
 onMounted(() => dialog.value!.showModal());
+
+/** A second Escape closes a dialog whatever `cancel` says. */
+function onClose(): void {
+  if (props.locked) dialog.value!.showModal();
+  else emit('close');
+}
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal" :aria-label="title" @cancel="locked && $event.preventDefault()" @close="$emit('close')">
+  <dialog ref="dialog" class="modal" :class="{ 'upd-wide': wide }" :aria-label="title" @cancel="locked && $event.preventDefault()" @close="onClose">
     <div class="modal-head"><h2>{{ title }}</h2><button type="button" class="file-info" aria-label="Close" :disabled="locked" @click="dialog!.close()"><Icon name="x" /></button></div>
-    <slot />
+    <div class="upd-body"><slot /></div>
+    <div v-if="$slots.foot" class="upd-foot"><slot name="foot" /></div>
   </dialog>
 </template>

@@ -92,6 +92,29 @@ test('a comment on a mod, written with shortcuts', async () => {
   assert.equal(JSON.parse(sent[0].body)._sText, '<p>Nice <strong>work<span class="Spoiler">!</span></strong></p>');
 });
 
+test('an update that is not finished, still there after leaving the page', async () => {
+  site.reset();
+  site.set('Mod/700/Config', { body: { _aAccess: { Update_Add: true } } });
+  const open = async () => {
+    await ff.open('/mods/updates/700');
+    await ff.driver.wait(
+      () => ff.driver.executeScript(() => {
+        const all = [...(document.querySelector('bgbui-view')?.shadowRoot?.querySelectorAll('.post-head button') ?? [])];
+        const add = all.find((one) => one.textContent.trim() === 'Add update');
+        add?.click();
+        return !!add;
+      }),
+      5000,
+      'there is no button to add an update',
+    );
+    return ff.inShadow('bgbui-view', 'dialog input[aria-label="Version"]');
+  };
+  await (await open()).sendKeys('1.3');
+  const field = await open();
+  await ff.driver.wait(async () => (await field.getAttribute('value')) === '1.3', 5000, 'nothing was kept');
+  await ff.inShadow('bgbui-view', 'dialog .upd-note');
+});
+
 test('the row of pictures of a mod, dragged with the mouse', async () => {
   site.reset();
   // Narrow enough for the row to be wider than its place.

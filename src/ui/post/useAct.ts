@@ -17,7 +17,7 @@ export interface Act {
 }
 
 /** Without a clear no, GameBanana may have done it all the same. */
-const refused = (error: unknown): boolean => error instanceof ApiError && (error.reason !== '' || (error.kind === 'http' && error.status! < 500));
+export const refused = (error: unknown): boolean => error instanceof ApiError && (error.reason !== '' || (error.kind === 'http' && error.status! < 500));
 
 function whyNot(error: unknown): string {
   if (!(error instanceof ApiError)) return 'Something went wrong. Try again in a moment.';
