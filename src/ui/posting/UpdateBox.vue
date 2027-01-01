@@ -8,7 +8,7 @@ import { askAgain } from '../../queries/changes';
 import { keys } from '../../queries/keys';
 import { account } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
-import { useFirstPage } from '../browse/useList';
+import { type List, useFirstPage } from '../browse/useList';
 import { useLoad } from '../browse/useLoad';
 import TextPad from '../editor/TextPad.vue';
 import { longAgo, now } from '../format';
@@ -20,7 +20,7 @@ import { say } from '../post/toast';
 import { refused, useAct } from '../post/useAct';
 import BumpChoice from './BumpChoice.vue';
 import ChangeLines from './ChangeLines.vue';
-import { clashesOf, type Edits, editsOf, newerOf, settled } from './edits';
+import { clashesOf, type Edits, editsOf } from './edits';
 import FoldRow from './FoldRow.vue';
 import PartBox from './PartBox.vue';
 import './posting.css';
@@ -29,8 +29,8 @@ import { nextVersions, readLines } from './suggest';
 const props = defineProps<{
   /** The one to change. Without it, a new one is added. */
   update?: Update;
-  /** Puts the changed one in the list. */
-  replace?: (update: Update) => void;
+  /** The list it is in. */
+  list?: List<Update>;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { post, change } = usePost();
@@ -50,10 +50,10 @@ interface Filled extends Omit<UpdateForm, 'files'> {
 interface Kept extends Edits {
   pasted: string;
 }
-/** The update as it is on GameBanana. Nothing for a new one. */
-const there = shallowRef(props.update && formOf(props.update));
-/** What each part of the form began from. */
-const from = shallowRef(there.value);
+/** The update as it was when the form began. What others change after that only counts when it is sent. */
+const base = shallowRef(props.update);
+const there = computed(() => base.value && formOf(base.value));
+const newest = () => props.list?.items.value.find(({ key }) => key === props.update!.key) ?? base.value;
 const start = (): Filled => ({ ...emptyUpdate(), files: null, ...there.value, auto: null, pasted: '' });
 const form = ref(start());
 
@@ -72,22 +72,18 @@ const { data: choices, failed: fileless, retry } = useLoad((signal) => loadFileC
 /** Those that came after the latest update most likely belong to this one. */
 const added = computed(() => (latest.value ? (choices.value ?? []).filter((file) => file.added > latest.value!.at).map((file) => file.id) : []));
 const auto = computed(() => form.value.auto ?? added.value);
-/** Also those that someone else took out meanwhile. */
-const ofUpdate = computed(() => [...new Set([...(from.value?.files ?? []), ...(there.value?.files ?? [])])]);
-const names = new Map<number, string>();
-function learnNames(): void {
-  if (props.update) for (const { id, name } of filesOf(props.update)) names.set(id, name);
-}
-learnNames();
+/** What someone else took out of the update while it was in a draft. */
+const takenOut = shallowRef<number[]>([]);
+const ofUpdate = computed(() => (base.value ? filesOf(base.value, takenOut.value) : []));
 const files = computed(() => {
   const chosen = form.value.files ?? auto.value;
   // A file can be gone since it was chosen. Those that were in the update stay in it.
-  return choices.value ? chosen.filter((id) => ofUpdate.value.includes(id) || choices.value!.some((file) => file.id === id)) : chosen;
+  return choices.value ? chosen.filter((id) => ofUpdate.value.some((file) => file.id === id) || choices.value!.some((file) => file.id === id)) : chosen;
 });
 const shownFiles = computed(() => {
   const here = (choices.value ?? []).map((file) => ({ id: file.id, name: file.name, note: file.archived ? 'archived' : '' }));
-  const gone = ofUpdate.value.filter((id) => !here.some((file) => file.id === id));
-  return [...here, ...gone.map((id) => ({ id, name: names.get(id) ?? `File ${id}`, note: 'no longer on the post' }))];
+  const gone = ofUpdate.value.filter((file) => !here.some(({ id }) => id === file.id));
+  return [...here, ...gone.map((file) => ({ ...file, note: 'no longer on the post' }))];
 });
 /** Until this is known, posting could leave out files that belong to it. */
 const looking = computed(() => !props.update && withFiles && ((!choices.value && !fileless.value) || (!updates.value && !unlisted.value)));
@@ -102,8 +98,9 @@ const title = computed(() => form.value.title.trim());
 const told = computed(() => form.value.changes.some((line) => line.text.trim()));
 const otherFiles = computed(() => form.value.files !== null && (files.value.length !== auto.value.length || files.value.some((id) => !auto.value.includes(id))));
 const empty = computed(() => !version.value && !told.value && !title.value && !form.value.text && !otherFiles.value && !readLines(form.value.pasted).length);
-const filled = computed((): UpdateForm => ({ ...form.value, files: files.value }));
-const edits = computed((): Edits => (there.value ? editsOf(filled.value, from.value!, there.value) : { now: {}, was: {} }));
+/** What the changed parts were when that began. */
+const was = shallowRef<Edits['was']>({});
+const edits = computed((): Edits => (there.value ? editsOf({ ...form.value, files: files.value }, there.value, was.value) : { now: {}, was: {} }));
 /** Whether there is nothing to send. */
 const idle = computed(() => (there.value ? !Object.keys(edits.value.now).length && !readLines(form.value.pasted).length : empty.value));
 /** What is recommended and not filled in. */
@@ -117,16 +114,10 @@ const ready = ref(false);
 const found = shallowRef<Draft<Filled | Kept> | null>(null);
 /** When this went to GameBanana without an answer, or 0. */
 let sentAt = 0;
-/** What is kept now, and since when. */
-let written = '';
-let writtenAt = 0;
-/** It is on GameBanana, so nothing is kept any more. */
-let done = false;
 const unkept = ref(false);
 
 async function keep(): Promise<void> {
-  if (done) return;
-  if (there.value) from.value = settled(filled.value, from.value!, there.value);
+  was.value = edits.value.was;
   if (there.value && idle.value) {
     // GameBanana has it as it is here, so nothing is on its way.
     sentAt = 0;
@@ -134,50 +125,35 @@ async function keep(): Promise<void> {
   }
   const changed = !idle.value;
   const value: Filled | Kept = there.value ? { ...edits.value, pasted: form.value.pasted } : form.value;
-  const text = JSON.stringify(value);
-  if (text !== written) writtenAt = now();
-  written = text;
   // The browser cannot keep what Vue watches, so it gets a copy.
-  const draft = changed || sentAt ? { at: sentAt || writtenAt, sent: sentAt > 0, value: JSON.parse(text) } : null;
+  const draft = changed || sentAt ? { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(value)) } : null;
   unkept.value = !(await keepDraft(me, place, draft)) && changed;
 }
 watch(form, () => ready.value && keep(), { deep: true, flush: 'sync' });
-
-const body = useTemplateRef('body');
-/** The text that the field for it was drawn with. It is only read then, so another one draws it anew. */
-const drawn = ref(form.value.text);
-/** Takes over what is newer on GameBanana, but never where someone is typing. */
-function follow(): void {
-  if (!there.value) return;
-  const busy = (body.value?.getRootNode() as ShadowRoot | undefined)?.activeElement?.closest<HTMLElement>('[data-part]')?.dataset.part;
-  const newer = newerOf(filled.value, from.value!, there.value, busy);
-  if (!Object.keys(newer).length) return;
-  from.value = { ...from.value!, ...newer };
-  form.value = { ...form.value, ...newer };
-  drawn.value = newer.text ?? drawn.value;
+const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Puts the newest that is known in the form. */
+function begin(): void {
+  base.value = newest();
+  takenOut.value = [];
+  was.value = {};
+  form.value = start();
 }
-watch(() => props.update, (update) => {
-  // What GameBanana made of it is for the list, and not for a dialog that closes.
-  if (done || !update) return;
-  learnNames();
-  there.value = formOf(update);
-  follow();
-  // What was changed here can be there by now.
-  if (ready.value) keep();
-}, { flush: 'sync' });
-/** What came in while someone was in a part. The focus is only at its next place a moment later. */
-const onLeave = () => setTimeout(follow);
-
 function take({ at, sent, value }: Draft<Filled | Kept>): void {
   if (sent) sentAt = at;
-  written = JSON.stringify(value);
-  writtenAt = at;
   if (!('was' in value)) return void (form.value = { ...form.value, ...value });
-  from.value = { ...from.value!, ...value.was };
+  takenOut.value = value.was.files ?? [];
   form.value = { ...form.value, ...value.now, pasted: value.pasted };
-  from.value = settled(filled.value, from.value, there.value!);
+  was.value = value.was;
+  was.value = edits.value.was;
 }
 onMounted(async () => {
+  if (props.list) {
+    // Others can have changed it since the page was loaded.
+    await Promise.race([askAgain([listKey]), later(3_000)]);
+    // The list on screen has the answer a moment later.
+    await later(0);
+    begin();
+  }
   found.value = await readDraftOf<Filled | Kept>(me, place);
   if (found.value) take(found.value);
   // All of it is on GameBanana by now.
@@ -201,8 +177,7 @@ async function startOver(): Promise<void> {
   failed.value = '';
   asking.value = false;
   found.value = null;
-  form.value = start();
-  drawn.value = form.value.text;
+  begin();
   round.value++;
   await nextTick();
   versionPart.value!.focus();
@@ -222,7 +197,7 @@ const { busy, failed, run } = useAct(async () => {
   await keep();
   let changed: Update | null = null;
   try {
-    if (props.update) changed = await editUpdate(props.update, { ...there.value!, ...edits.value.now });
+    if (props.update) changed = await editUpdate(newest()!, { ...formOf(newest()!), ...edits.value.now });
     else
       await addUpdate(post.model, post.id, {
         ...form.value,
@@ -240,9 +215,9 @@ const { busy, failed, run } = useAct(async () => {
     }
     throw error;
   }
-  done = true;
+  sentAt = 0;
   await keepDraft(me, place, null);
-  if (changed) props.replace?.(changed);
+  if (changed) props.list?.change(changed);
   else change({ updates: post.updates + 1 });
 }, () => [keys.post(post.model, post.id)]);
 
@@ -272,14 +247,15 @@ function goTo({ part }: (typeof open.value)[number]): void {
 
 <template>
   <ModalBox :title="update ? 'Change this update' : 'Add update'" wide :locked="busy" @close="$emit('close')">
-    <div v-if="ready" ref="body" :key="round" :inert="busy" @focusout="onLeave">
+    <p v-if="update && !ready" class="muted" role="status">Looking for newer changes…</p>
+    <div v-if="ready" :key="round" :inert="busy">
       <div v-if="note" class="upd-note">
         <p role="status">{{ note }}</p>
         <ConfirmButton class="btn" sure="Throw this away?" @yes="startOver">Start over</ConfirmButton>
       </div>
       <PartBox ref="versionPart" title="Version" about="Only on this update. The version of the post itself is under Edit." :mark="update ? undefined : version ? 'done' : 'wanted'">
         <div class="upd-chips">
-          <input v-model="form.version" type="text" aria-label="Version" data-part="version" maxlength="15" :placeholder="example" />
+          <input v-model="form.version" type="text" aria-label="Version" maxlength="15" :placeholder="example" />
           <button v-for="one in versions" :key="one.version" type="button" :aria-pressed="one.version === version" @click="form.version = one.version">{{ one.version }}, {{ one.about }}</button>
         </div>
       </PartBox>
@@ -289,16 +265,16 @@ function goTo({ part }: (typeof open.value)[number]): void {
       <PartBox v-if="withFiles && (!choices || shownFiles.length)" title="Files" about="The files that belong to this update.">
         <PartFailed v-if="fileless" what="The files of this post" @retry="retry" />
         <p v-else-if="!choices" class="muted" role="status">Looking for the files…</p>
-        <div v-else class="upd-chips" data-part="files">
+        <div v-else class="upd-chips">
           <button v-for="file in shownFiles" :key="file.id" type="button" :aria-pressed="files.includes(file.id)" @click="toggle(file.id)"><Icon v-if="files.includes(file.id)" name="check" /><span>{{ file.name }} <small v-if="file.note">{{ file.note }}</small></span></button>
         </div>
       </PartBox>
-      <PartBox title="Is this a significant update?" about="Only say yes when there is something to see."><BumpChoice data-part="significant" v-model="form.significant" /></PartBox>
+      <PartBox title="Is this a significant update?" about="Only say yes when there is something to see."><BumpChoice v-model="form.significant" /></PartBox>
       <h3 class="upd-optional">Optional</h3>
       <div class="upd-folds">
-        <FoldRow title="Title" :about="`Without one it is called &quot;Version ${version || example}&quot;.`" :value="title"><input v-model="form.title" type="text" aria-label="Title" data-part="title" /></FoldRow>
+        <FoldRow title="Title" :about="`Without one it is called &quot;Version ${version || example}&quot;.`" :value="title"><input v-model="form.title" type="text" aria-label="Title" /></FoldRow>
         <FoldRow title="Blurb" about="A text below the changes, for a story about the update or what does not fit in a list." :value="plainText(form.text) || (form.text && 'Filled in')">
-          <TextPad :key="drawn" ref="pad" v-model="form.text" label="Blurb" :start="drawn" exact data-part="text" />
+          <TextPad ref="pad" v-model="form.text" label="Blurb" :start="there?.text ?? ''" exact />
         </FoldRow>
       </div>
     </div>

@@ -34,11 +34,11 @@ export function formOf(update: Update): UpdateForm {
   };
 }
 
-/** The files of an update, also those that are no longer on the post. */
-export function filesOf(update: Update): { id: number; name: string }[] {
+/** The files of an update, also those that are no longer on the post, and `more`. */
+export function filesOf(update: Update, more: number[] = []): { id: number; name: string }[] {
   const { _aFiles } = update.raw as any;
   const known: any[] = Array.isArray(_aFiles) ? _aFiles : [];
-  return formOf(update).files.map((id) => ({ id, name: text(known.find((f) => f?._idRow === id)?._sFile) || `File ${id}` }));
+  return [...new Set([...formOf(update).files, ...more])].map((id) => ({ id, name: text(known.find((f) => f?._idRow === id)?._sFile) || `File ${id}` }));
 }
 
 /** What is empty is only sent when it was there before. GameBanana shows an update with an empty title without a name. */

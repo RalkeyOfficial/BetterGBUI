@@ -56,6 +56,7 @@ test('the files of an update have a name, also when GameBanana does not say it',
   expect(filesOf(update({ _aFiles: [{ _idRow: 2, _sFile: 'b.zip' }, { _idRow: 1, _sFile: 'a &amp; b.zip' }] }))).toEqual([{ id: 1, name: 'a & b.zip' }, { id: 2, name: 'b.zip' }]);
   expect(filesOf(update({ _aFiles: null }))).toEqual([{ id: 1, name: 'File 1' }, { id: 2, name: 'File 2' }]);
   expect(filesOf(update({ _aFileRowIds: undefined }))).toEqual([]);
+  expect(filesOf(update({ _aFiles: [{ _idRow: 1, _sFile: 'a.zip' }], _aFileRowIds: [1] }), [1, 3])).toEqual([{ id: 1, name: 'a.zip' }, { id: 3, name: 'File 3' }]);
 });
 
 test('a changed update goes back whole, with only what was changed', async () => {

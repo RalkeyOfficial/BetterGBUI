@@ -15,9 +15,9 @@ export async function madeOld(all: QueryKey[]): Promise<void> {
   }
 }
 
-/** Asks at once for what is on screen, and marks the rest old. */
-export function askAgain(all: QueryKey[]): void {
-  for (const queryKey of all) void queryClient.invalidateQueries({ queryKey, refetchType: 'active' }).catch(() => {});
+/** Asks at once for what is on screen, and marks the rest old. Done when all of it has answered or failed. */
+export async function askAgain(all: QueryKey[]): Promise<void> {
+  await Promise.all(all.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'active' }).catch(() => {})));
 }
 
 /** For when someone else turns out to be visiting. Nothing of the previous one is left for the next page. */
