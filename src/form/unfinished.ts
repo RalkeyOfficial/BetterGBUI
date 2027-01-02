@@ -32,18 +32,21 @@ function filled<T>(value: unknown, empty: T): T {
   return { ...value, ...Object.fromEntries(Object.entries(empty).map(([key, one]) => [key, filled(value[key], one)])) } as T;
 }
 
+// In Firefox, what comes from the store is of the page, and nothing of the extension can be added to a list in it.
+const copied = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 /** Another version of the extension can have kept it, with more or less in it. Null when it is no post. */
 function read(value: unknown): Unfinished | null {
   if (!isObject(value) || typeof value.model !== 'string' || !isObject(value.game) || !isObject(value.values)) return null;
   const { model, step, skipped, missing } = value;
   const game = filled(value.game, { id: 0, name: '', icon: '' });
-  return game.id ? { model, game, step: filled(step, 0), values: filled(value.values, emptyValues()), skipped: textsIn(skipped), missing: textsIn(missing) } : null;
+  return game.id ? copied({ model, game, step: filled(step, 0), values: filled(value.values, emptyValues()), skipped: textsIn(skipped), missing: textsIn(missing) }) : null;
 }
 
 /** With the time it went to GameBanana without an answer, or 0. False when the browser keeps nothing. */
 export const keepUnfinished = (account: number, draft: string, post: Unfinished, sentAt = 0): Promise<boolean> =>
   // The browser cannot keep what Vue watches, so it gets a copy.
-  keepDraft(account, placeOf(draft), { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(post)) });
+  keepDraft(account, placeOf(draft), { at: sentAt || now(), sent: sentAt > 0, value: copied(post) });
 
 type Listed = { id: string; at: number; sent: boolean; post: Unfinished };
 /** The newest first. Rejects when the browser does not give them. */

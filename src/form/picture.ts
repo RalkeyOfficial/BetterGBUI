@@ -12,7 +12,8 @@ const KNOWN = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp'];
 const NO_LIMIT: NonNullable<UploadLimits['size']> = { min: [1, 1], max: [Infinity, Infinity] };
 const QUALITIES = [0.92, 0.84, 0.76, 0.68, 0.6];
 
-const endingOf = (name: string) => ENDING.exec(name)?.[1]!.toLowerCase() ?? '';
+/** In small letters and without the dot. */
+export const endingOf = (name: string) => ENDING.exec(name)?.[1]!.toLowerCase() ?? '';
 const withEnding = (name: string, ending: string) => `${name.replace(ENDING, '')}.${ending}`;
 const px = ([width, height]: [number, number]) => `${width} x ${height}`;
 
@@ -22,6 +23,8 @@ function formatOf({ name, type }: Named): string {
   if (format || type) return format ?? '';
   return KNOWN.includes(endingOf(name)) ? endingOf(name) : '';
 }
+/** Whether it says it is one. Whether it can be opened only `prepare` knows. */
+export const isPicture = (file: Named): boolean => formatOf(file) !== '';
 const isJpg = (format: string) => format === 'jpg' || format === 'jpeg';
 const nameOf = (format: string) => (isJpg(format) ? 'JPG' : format === 'webp' ? 'WebP' : format.toUpperCase());
 

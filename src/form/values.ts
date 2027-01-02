@@ -15,7 +15,8 @@ export type NeedKind = 'mod' | 'file' | 'setting' | 'other';
 export type NeedState = 'Installed' | 'Uninstalled' | 'Present' | 'Absent' | 'Enabled' | 'Disabled' | 'On' | 'Off' | 'True' | 'False';
 export interface Need { id: string; kind: NeedKind; name: string; url: string; level: '' | 'Required' | 'Recommended'; state: '' | NeedState }
 
-export interface Picture { id: string; name: string; caption: string }
+/** With the name of the user's own file. The note says what was done to it, such as converting it. */
+export interface Picture { id: string; name: string; caption: string; note?: string }
 export interface PostFile { id: string; name: string; size: number; about: string; version: string }
 
 export type Right = 'yes' | 'no' | 'ask' | 'only_if_same';

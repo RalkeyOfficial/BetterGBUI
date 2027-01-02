@@ -2,8 +2,10 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { type Form, startForm } from '../../src/ui/form/useForm';
+import { readCopy } from '../../src/form/copy';
+import { formPage } from './forms';
 
-const store = vi.hoisted(() => ({ isFull: false, kept: [] as { title: string }[] }));
+const store = vi.hoisted(() => ({ isFull: false, kept: [] as { title: string }[], most: Infinity, files: [] as string[] }));
 vi.mock('../../src/form/unfinished', () => ({
   keepUnfinished: async (_account: number, _draft: string, post: { values: { title: string } }) => {
     const { title } = post.values;
@@ -12,6 +14,8 @@ vi.mock('../../src/form/unfinished', () => ({
     return !store.isFull;
   },
   dropUnfinished: async () => true,
+  keepFile: async (_account: number, _draft: string, _id: string, { name, size }: File) => size <= store.most && store.files.push(name) > 0,
+  dropFile: async () => true,
 }));
 vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: () => new Promise(() => {}) }));
 vi.mock('../../src/ui/account', async () => ({ account: (await import('vue')).shallowRef({ id: 1 }), reloadAccount: async () => {} }));
@@ -25,6 +29,8 @@ let form: Form;
 beforeEach(() => {
   store.isFull = false;
   store.kept = [];
+  store.most = Infinity;
+  store.files = [];
   const begin = { model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game: { id: 3, name: 'Celeste', icon: '' }, isOwn: true, found: null };
   page = mount({ setup: () => ((form = startForm(begin)), () => null) });
 });
@@ -134,4 +140,34 @@ test('a picture goes to the text that is on screen when it arrives, or else at t
   void form.pictures.add('body', [file('d')]);
   expect(state.refused).toEqual([]);
   await arrive('4');
+});
+
+test('leaving is a problem while a file is uploaded, and when it cannot be kept', async () => {
+  const sending = () => new Promise<Response>(() => {});
+  vi.stubGlobal('fetch', sending);
+  store.most = 100;
+  form.attached.choose('file', [new File(['x'], 'mod.zip')]);
+  await flushPromises();
+  // Without the form nothing goes on, and everything is kept.
+  expect(form.whyStay()).toBe('');
+  form.copy.value = readCopy(formPage());
+  expect(form.whyStay()).toBe('Your files are still being uploaded, and that starts again when you come back.');
+  form.attached.choose('file', [new File(['x'.repeat(101)], 'large.zip')]);
+  await flushPromises();
+  expect(form.whyStay()).toBe('There is no room in this browser to keep large.zip, so you have to choose it again when you come back.');
+  form.attached.choose('file', [new File(['x'.repeat(101)], 'huge.zip')]);
+  await flushPromises();
+  expect(form.whyStay()).toBe('There is no room in this browser to keep large.zip, huge.zip, so you have to choose them again when you come back.');
+  await form.forget();
+  expect(form.whyStay()).toBe('');
+  vi.unstubAllGlobals();
+});
+
+test('a file that cannot be posted keeps its part open, and is no reason for advice', async () => {
+  form.attached.choose('file', [new File(['x'], 'mod.zip'), new File(['x'], 'notes.txt')]);
+  await flushPromises();
+  expect([form.open.value.includes('files'), form.advice.value.map(({ part }) => part).includes('files')]).toEqual([false, true]);
+  form.copy.value = readCopy(formPage());
+  expect([form.open.value[0], form.whyOf('files'), form.advice.value.map(({ part }) => part).includes('files')]).toEqual(['files', 'notes.txt cannot be uploaded. Choose something else or take it out.', false]);
+  await expect(form.uploaded()).rejects.toThrow('notes.txt cannot be uploaded.');
 });

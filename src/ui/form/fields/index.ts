@@ -1,9 +1,12 @@
 import type { Component } from 'vue';
 import type { PartKey } from '../parts';
 import ChoiceField from './ChoiceField.vue';
+import FilesField from './FilesField.vue';
 import LineField from './LineField.vue';
+import LinesField from './LinesField.vue';
 import LockedField from './LockedField.vue';
 import PickField from './PickField.vue';
+import PicturesField from './PicturesField.vue';
 import TextField from './TextField.vue';
 
 interface Field {
@@ -14,8 +17,12 @@ interface Field {
 }
 /** What fills in each part. It finds everything else with `useForm`. A part that is not in this list says that it is not here yet. */
 export const FIELDS: Partial<Record<PartKey, Field>> = {
+  files: { is: FilesField, several: true },
   version: { is: LineField, props: { of: 'version', label: 'Version', hint: '1.0', max: 15, offer: ['1.0', '1.0, this is the first version'] } },
+  alt: { is: LinesField, several: true, props: { of: 'alt', link: 'Link to the download', name: 'Name, such as GitHub' } },
   install: { is: TextField, props: { of: 'install', label: 'Installation Instructions' } },
+  pics: { is: PicturesField, several: true },
+  media: { is: LinesField, several: true, props: { of: 'media', link: 'Link' } },
   title: { is: LineField, props: { of: 'title', label: 'Mod Title', hint: 'For example: Ellen in her work clothes', max: 50, big: true } },
   subtitle: { is: LineField, props: { of: 'subtitle', label: 'Subtitle', hint: 'For example: Smaller numbers, so you can see the fight', max: 200 } },
   body: { is: TextField, props: { of: 'body', label: 'Body' } },

@@ -38,6 +38,7 @@ import ellipsis from 'lucide-static/icons/ellipsis.svg?raw';
 import externalLink from 'lucide-static/icons/external-link.svg?raw';
 import eye from 'lucide-static/icons/eye.svg?raw';
 import eyeOff from 'lucide-static/icons/eye-off.svg?raw';
+import fileIcon from 'lucide-static/icons/file.svg?raw';
 import fileCode from 'lucide-static/icons/file-code.svg?raw';
 import fileText from 'lucide-static/icons/file-text.svg?raw';
 import flag from 'lucide-static/icons/flag.svg?raw';
@@ -68,6 +69,7 @@ import lock from 'lucide-static/icons/lock.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import mail from 'lucide-static/icons/mail.svg?raw';
 import maximize from 'lucide-static/icons/maximize.svg?raw';
+import maximize2 from 'lucide-static/icons/maximize-2.svg?raw';
 import megaphone from 'lucide-static/icons/megaphone.svg?raw';
 import messageSquare from 'lucide-static/icons/message-square.svg?raw';
 import messagesSquare from 'lucide-static/icons/messages-square.svg?raw';
@@ -164,6 +166,7 @@ export const icons = {
   'external-link': externalLink,
   eye,
   'eye-off': eyeOff,
+  file: fileIcon,
   'file-code': fileCode,
   'file-text': fileText,
   flag,
@@ -193,6 +196,7 @@ export const icons = {
   'log-out': logOut,
   mail,
   maximize,
+  'maximize-2': maximize2,
   megaphone,
   'message-square': messageSquare,
   'messages-square': messagesSquare,

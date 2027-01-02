@@ -63,6 +63,7 @@
   }
 }
 
+.add-act,
 .add-remove {
   display: grid;
   flex: none;
@@ -459,6 +460,445 @@
   }
 }
 
+/* Files and pictures */
+.add-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 92px;
+  padding: 16px 20px;
+  border: 1.5px dashed #5a5a5a;
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover,
+  &.over {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .icon,
+  .icon svg {
+    width: 26px;
+    height: 26px;
+    color: var(--accent);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.add-refused {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.add-tip > span:not(.icon) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.add-act:disabled {
+  opacity: 0.35;
+  cursor: default;
+
+  &:hover {
+    background: none;
+    color: var(--muted);
+  }
+}
+
+.add-act .icon,
+.add-act .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.add-flip {
+  transform: rotate(180deg);
+}
+
+.add-dragged {
+  border-color: var(--accent) !important;
+  opacity: 0.35;
+}
+
+.add-progress {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  background: #111;
+
+  i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.12s linear;
+  }
+
+  /* How far a picture is nobody knows, only that it goes on. */
+  &.going i {
+    width: 35%;
+    animation: add-going 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes add-going {
+  to {
+    translate: 186%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-progress.going i {
+    animation: none;
+  }
+}
+
+.add-wrong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 2px 0 8px;
+
+  p {
+    flex: 1 1 100%;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .btn {
+    position: relative;
+    height: 34px;
+    padding: 0 11px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .btn:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.add-pics-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 14px 0 10px;
+  color: var(--muted);
+}
+
+/* A finger cannot drag them. */
+.add-by-hand {
+  display: none;
+}
+
+@media (hover: none) {
+  .add-by-hand {
+    display: inline;
+  }
+
+  .add-by-mouse {
+    display: none;
+  }
+}
+
+.add-pics,
+.add-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--raised);
+    cursor: grab;
+  }
+}
+
+.add-pics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 16px;
+}
+
+.browse .add-pic {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+
+  &:hover {
+    border-color: #5a5a5a;
+  }
+
+  input[type='text'] {
+    height: 34px;
+    background: var(--bg);
+    font-size: 14px;
+  }
+}
+
+.add-pic-view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #111;
+
+  img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  > .icon,
+  > .icon svg {
+    width: 34px;
+    height: 34px;
+    color: #6a6a6a;
+  }
+
+  .add-progress {
+    position: absolute;
+    inset: auto 0 0;
+  }
+}
+
+.add-nr,
+.add-first {
+  position: absolute;
+  top: 6px;
+  border-radius: 4px;
+}
+
+.add-nr {
+  left: 6px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--bg);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.add-first {
+  right: 6px;
+  padding: 3px 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.add-pic-name {
+  display: -webkit-box;
+  margin: 0 2px 6px;
+  overflow: hidden;
+  font-size: 14px;
+  -webkit-box-orient: vertical;
+  /* The end often has the number that tells them apart. */
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.add-pic-note {
+  margin: -4px 2px 6px;
+  color: var(--blue);
+  font-size: 13px;
+}
+
+.add-pic .add-wrong p {
+  padding: 0 2px;
+}
+
+.add-pic-does {
+  display: flex;
+  margin-top: 4px;
+
+  .add-out {
+    margin-left: auto;
+  }
+}
+
+.add-files {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+
+  > li {
+    padding: 10px 12px;
+  }
+
+  .add-progress,
+  .add-wrong {
+    margin-top: 8px;
+  }
+}
+
+.add-file-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  > .icon,
+  > .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+}
+
+.add-main {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.add-file-does {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.browse .add-file-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 8px;
+  margin-top: 8px;
+
+  input {
+    height: 36px;
+    background: var(--bg);
+  }
+}
+
+.add-guessed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+
+  .icon {
+    color: var(--green);
+  }
+}
+
+.add-large {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #111;
+  color: var(--text);
+  cursor: zoom-out;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+
+  img {
+    display: block;
+    max-width: 94vw;
+    max-height: 86vh;
+  }
+
+  > div {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 8px 6px 14px;
+  }
+
+  p {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Links below each other */
+.add-lines {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 34px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &.add-pairs li {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 34px;
+  }
+
+  [aria-invalid] {
+    border-color: var(--danger);
+  }
+}
+
+.add-strangers {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.browse .add-more {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.add-went {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 988px;
+  max-height: 30vh;
+  margin: 0 auto;
+  padding: 10px 24px 0;
+  overflow: auto;
+
+  ul {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Answers below each other, each with what it does */
 .add-choices {
   display: grid;
@@ -609,6 +1049,38 @@
 
   .add-steps li {
     flex: none;
+  }
+
+  .add-pics {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+
+  .add-pic-does .add-act {
+    min-width: 31px;
+    padding: 0;
+  }
+
+  .add-file-top {
+    flex-wrap: wrap;
+
+    b {
+      flex: 1;
+      min-width: 60%;
+      white-space: normal;
+    }
+  }
+
+  .browse .add-file-in {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
+
+  .add-pairs li {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 34px;
+  }
+
+  .add-went {
+    padding-inline: 16px;
   }
 
   .add-bar {

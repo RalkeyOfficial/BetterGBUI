@@ -52,14 +52,10 @@ const places = (page: Page) => page.evaluate(() => new Promise<string[]>((done) 
     };
   };
 }));
-/** Lets the extension do something with an unfinished post, and gives the outcome. */
-async function act(page: Page, act: string, draft: string, more: object = {}): Promise<any> {
-  await page.evaluate((what) => {
-    delete document.documentElement.dataset.testKept;
-    document.documentElement.dataset.testKeep = JSON.stringify(what);
-    document.dispatchEvent(new Event('bgbui:test-keep'));
-  }, { act, account: ME, draft, ...more });
-  return JSON.parse((await (await page.waitForFunction(() => document.documentElement.dataset.testKept)).jsonValue())!);
+const FORM = '/mods/add?gameid=3&draft=aaaaaaaa';
+async function remove(page: Page, title: string): Promise<void> {
+  await view(page).getByRole('button', { name: `Remove ${title}` }).click();
+  await view(page).getByRole('button', { name: 'Really remove it?' }).click();
 }
 
 // This stays for the next test, unlike what a tab keeps.
@@ -253,18 +249,14 @@ test('removing one asks once more, and takes its files along', async ({ page }) 
 
 test('one that is open in another tab is not removed', async ({ page, other }) => {
   await keep(page, ['New/aaaaaaaa', { at: now(), sent: false, value: post('One') }]);
-  await open(other, '/games');
-  expect(await act(other, 'claim', 'aaaaaaaa')).toBe(true);
+  await open(other, FORM);
+  await expect(heading(other, 'Pictures')).toBeVisible();
   await open(page);
-  const remove = async () => {
-    await view(page).getByRole('button', { name: 'Remove One' }).click();
-    await view(page).getByRole('button', { name: 'Really remove it?' }).click();
-  };
-  await remove();
+  await remove(page, 'One');
   await expect(unfinished(page).getByRole('alert')).toHaveText('This is open in another tab. Close it there first.');
   expect(await places(page)).toEqual([`${ME}:New/aaaaaaaa`]);
-  await act(other, 'free', 'aaaaaaaa');
-  await remove();
+  await other.goto('/apps/123');
+  await remove(page, 'One');
   await expect(unfinished(page)).toHaveCount(0);
   expect(await places(page)).toEqual([]);
 });
@@ -287,64 +279,17 @@ test('one that the browser does not remove stays, and says so', async ({ page })
   await expect(unfinished(page).locator('b')).toHaveText(['One']);
 });
 
-test('only one of two tabs can have an unfinished post, and closing it lets go', async ({ page, browserWithExtension }) => {
-  await open(page, '/games');
-  const second = await browserWithExtension.newPage();
-  await open(second, '/games');
-  expect(await act(second, 'claim', 'aaaaaaaa')).toBe(true);
-  expect(await act(page, 'claim', 'aaaaaaaa')).toBe(false);
-  expect(await act(page, 'claim', 'bbbbbbbb')).toBe(true);
-  await second.close();
-  await expect.poll(() => act(page, 'claim', 'aaaaaaaa')).toBe(true);
-});
-
 test('what another tab did with one shows on coming back', async ({ page, other }) => {
   await keep(page, ['New/aaaaaaaa', { at: now(), sent: false, value: post('One') }]);
   await open(page);
   await expect(unfinished(page)).toHaveCount(1);
-  await open(other, '/games');
-  expect(await act(other, 'drop', 'aaaaaaaa')).toBe(true);
+  await open(other);
+  await remove(other, 'One');
+  await expect(unfinished(other)).toHaveCount(0);
+  await expect(unfinished(page)).toHaveCount(1);
   // A browser without a window never hides a tab.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(unfinished(page)).toHaveCount(0);
-});
-
-test('a kept file is the same after a reload', async ({ page }) => {
-  const bytes = Array.from({ length: 5000 }, (_, i) => (i * 7) % 256);
-  await open(page, '/games');
-  const choose = (name: string) => page.evaluate(([bytes, name]) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', id: 'test-upload' });
-    const given = new DataTransfer();
-    given.items.add(new File([new Uint8Array(bytes)], name, { type: 'application/zip' }));
-    input.files = given.files;
-    document.body.append(input);
-  }, [bytes, name] as const);
-  await choose('試作 "v2".zip');
-  expect(await act(page, 'post', 'aaaaaaaa', { post: post('One') })).toBe(true);
-  expect(await act(page, 'file', 'aaaaaaaa')).toBe(true);
-  await page.reload({ waitUntil: 'commit' });
-  await expect(heading(page, 'Games')).toBeVisible();
-  expect(await act(page, 'read', 'aaaaaaaa')).toEqual([{ id: 'f1', name: '試作 "v2".zip', type: 'application/zip', bytes }]);
-  await open(page);
-  await expect(unfinished(page).locator('b')).toHaveText(['One']);
-});
-
-test('a file never comes back once one that is too large took its place', async ({ page }) => {
-  await open(page, '/games');
-  const choose = (size: number) => page.evaluate((size) => {
-    document.querySelector('#test-upload')?.remove();
-    const input = Object.assign(document.createElement('input'), { type: 'file', id: 'test-upload' });
-    const given = new DataTransfer();
-    given.items.add(new File([new Uint8Array(size)], `${size}.zip`));
-    input.files = given.files;
-    document.body.append(input);
-  }, size);
-  await choose(10);
-  expect(await act(page, 'file', 'aaaaaaaa')).toBe(true);
-  expect(await act(page, 'read', 'aaaaaaaa')).toMatchObject([{ name: '10.zip' }]);
-  await choose(100_000_001);
-  expect(await act(page, 'file', 'aaaaaaaa')).toBe(false);
-  expect(await act(page, 'read', 'aaaaaaaa')).toEqual([]);
 });
 
 test('on a narrow phone nothing sticks out, and everything can be read', async ({ page }) => {

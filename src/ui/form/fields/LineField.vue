@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useId, useTemplateRef } from 'vue';
+import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
 import { useHelp } from './useHelp';
 import { usePlain } from './usePlain';
@@ -19,7 +20,7 @@ const props = defineProps<{
 }>();
 const GAMEBANANAS = { title: 'Name', subtitle: 'Description', version: 'Version' };
 
-const { values } = useForm();
+const { values, attached } = useForm();
 const { field, value } = usePlain(() => props.id ?? GAMEBANANAS[props.of!]);
 const text = computed({ get: () => (props.of ? values.value[props.of] : value.value), set: (to) => (props.of ? (values.value[props.of] = to) : (value.value = to)) });
 const most = computed(() => field.value?.max || props.max || 0);
@@ -41,6 +42,7 @@ async function fillIn(): Promise<void> {
   <div :class="{ 'upd-chips': isShort }">
     <input ref="input" v-model="text" type="text" :class="{ 'add-big': big }" :aria-label="label" v-bind="help" :aria-describedby="described" :placeholder="hint" :maxlength="most || undefined" />
     <button v-if="offer && !text" type="button" @click="fillIn">{{ offer[1] }}</button>
+    <span v-if="of === 'version' && text && text === attached.guessed.value" class="add-guessed"><Icon name="check" />Taken from the name of your file</span>
     <p v-if="most && !isShort" :id="count" class="add-count">{{ text.length }} of {{ most }}</p>
   </div>
 </template>

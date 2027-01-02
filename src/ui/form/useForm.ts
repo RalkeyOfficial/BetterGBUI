@@ -3,15 +3,16 @@ import type { FormCopy } from '../../form/copy';
 import { FormGone, FormRefused, openForm } from '../../form/frame';
 import { dropUnfinished, keepUnfinished, type Unfinished } from '../../form/unfinished';
 import { emptyValues, type PostValues } from '../../form/values';
-import { strange } from '../../form/write';
+import { strange, type Uploaded } from '../../form/write';
 import { parseView, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import { account, reloadAccount } from '../account';
 import { goTo, guardLeaving, setAddress, useAddress } from '../views/router';
-import { answerOf, missing, PARTS, type PartKey, stopped, wanted } from './parts';
+import { answerOf, missing, PARTS, type PartKey, STEPS, stopped, wanted } from './parts';
 import { CHECK, hashOf, isEmpty, placeAt, stepOf } from './steps';
+import { useFiles } from './useFiles';
 import { usePictures } from './usePictures';
 import { useUploads } from './useUploads';
 
@@ -28,11 +29,10 @@ export interface FormState {
   skipped: Ref<string[]>;
   /** What GameBanana said about a part, by its own id for it. It goes away when that part changes. */
   said: Ref<Record<string, string>>;
-  uploads: ReturnType<typeof useUploads>;
+  /** The pictures and files of the post itself. */
+  attached: ReturnType<typeof useFiles>;
   /** Those inside the long texts. */
   pictures: ReturnType<typeof usePictures>;
-  /** Those in the values, by their id there. */
-  files: Map<string, File>;
   /** Opens a part, wherever it is. */
   go(part: PartKey): void;
 }
@@ -57,6 +57,8 @@ export interface Form extends FormState {
   advice: ComputedRef<{ part: PartKey; why: string }[]>;
   /** Why a part in `open` is there. */
   whyOf(part: PartKey): string;
+  /** What a part in `open` still needs in a few words, such as "a title". */
+  needOf(part: PartKey): string;
   /** Steps that were on screen, and those someone wanted to go on from. */
   seen: Set<number>;
   tried: Set<number>;
@@ -70,6 +72,8 @@ export interface Form extends FormState {
   kept: Ref<boolean | null>;
   /** Ends when everything up to now is kept, with whether that worked. */
   settled(): Promise<boolean>;
+  /** What GameBanana gave for the pictures and files. Waits for what is still on its way, and rejects with a sentence when something cannot be posted. */
+  uploaded(): Promise<Uploaded>;
   /** Why leaving the page now is a problem, in a sentence, or empty. */
   whyStay(): string;
   /** Asks the visitor when it is a problem. */
@@ -122,7 +126,6 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const skipped = ref(found?.post.skipped ?? []);
   const lost = ref(found?.post.missing ?? []);
   const sentAt = ref(found?.sentAt ?? 0);
-  const files = new Map(found?.files);
 
   const at = ref(Math.min(Math.max(found?.post.step ?? 0, 0), CHECK));
   const seen = reactive(new Set(found ? Array.from({ length: at.value + 1 }, (_, i) => i) : []));
@@ -167,6 +170,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   watch(at, change, { flush: 'sync' });
   function forget(): Promise<boolean> {
     isOver = true;
+    attached.stop();
     window.removeEventListener('beforeunload', stopClosing);
     return dropUnfinished(me, draft);
   }
@@ -261,12 +265,16 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   }, { deep: true });
 
   const pictures = usePictures(values);
-  const uploads = useUploads(() => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null));
+  const limits = () => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null);
+  const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, uploads: useUploads(limits) });
   /** What it looks at has to be reactive, because the browser is only told when the answer changes. */
   function whyStay(): string {
     if (isOver) return '';
     if (kept.value === false && !isEmpty(values.value)) return 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.';
     if (pictures.isBusy()) return 'A picture for your text is still being uploaded, so it is gone when you leave.';
+    const unkept = [...attached.unkept('file'), ...attached.unkept('picture')];
+    if (unkept.length) return `There is no room in this browser to keep ${unkept.join(', ')}, so you have to choose ${unkept.length === 1 ? 'it' : 'them'} again when you come back.`;
+    if (attached.isBusy.value) return 'Your files are still being uploaded, and that starts again when you come back.';
     return '';
   }
   function mayLeave(): boolean {
@@ -292,11 +300,16 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, stay, true);
   });
 
-  const open = computed(() => missing(values.value, copy.value));
-  const advice = computed(() => wanted(values.value, [], copy.value));
-  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || `Needed to post: ${PARTS[part].need ?? PARTS[part].title}.`;
+  const stuckIn = (part: PartKey) => (part === 'files' ? attached.stuck('file') : part === 'pics' ? attached.stuck('picture') : '');
+  const open = computed(() => {
+    const empty = missing(values.value, copy.value);
+    return STEPS.flatMap(({ parts }) => parts).filter((part) => empty.includes(part) || stuckIn(part));
+  });
+  const advice = computed(() => wanted(values.value, [], copy.value).filter(({ part }) => !open.value.includes(part)));
+  const needOf = (part: PartKey) => (stuckIn(part) ? '' : PARTS[part].need) || PARTS[part].title;
+  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${needOf(part)}.`;
 
-  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, files, copy, opening, reopen, step, said, uploads, pictures, go, open, advice, whyOf, seen, tried, unfolded, target, asking, kept, settled, whyStay, mayLeave, forget };
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, copy, opening, reopen, step, said, attached, pictures, go, open, advice, whyOf, needOf, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, forget };
   provide(FORM, form);
   return form;
 }

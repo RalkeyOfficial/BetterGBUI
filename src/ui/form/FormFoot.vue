@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { amount } from '../format';
 import Icon from '../Icon.vue';
 import { PARTS, STEPS } from './parts';
-import { CHECK } from './steps';
+import { CHECK, stepOf } from './steps';
 import { useForm } from './useForm';
 
 /** The bar at the bottom: what is still needed, and the way through the steps. */
-const { step, skipped, open, advice, whyOf, tried, asking, kept, go } = useForm();
+const { step, skipped, open, advice, whyOf, needOf, tried, asking, kept, go, attached } = useForm();
 
 const MOST = 3;
 /** What is open in this step: first what GameBanana needs, then what makes it better. */
@@ -19,6 +20,15 @@ const here = computed(() => {
 });
 const soft = computed(() => here.value.filter(({ must }) => !must).map(({ part }) => part));
 watch(() => here.value.length, (left) => !left && (asking.value = false));
+
+const WENT = { picture: { part: 'pics', one: 'picture' }, file: { part: 'files', one: 'file' } } as const;
+/** What was just dropped or pasted. Only someone who cannot see it has to hear that it came in the step on screen. */
+const went = computed(() => attached.went.value.map(({ kind, count, refused }) => {
+  const { part, one } = WENT[kind];
+  return { part, title: STEPS[stepOf(part)]!.title, isHere: stepOf(part) === step.value, added: count ? amount(count, one) : '', refused };
+}));
+const elsewhere = computed(() => went.value.filter(({ isHere }) => !isHere));
+watch(step, () => (attached.went.value = []));
 
 const fill = useTemplateRef('fill');
 const nextButton = useTemplateRef('nextButton');
@@ -41,6 +51,15 @@ function close(): void {
 
 <template>
   <footer class="add-foot">
+    <div role="status">
+      <p v-for="{ part, added } in went.filter(({ isHere, added }) => isHere && added)" :key="part" class="sr">{{ added }} added</p>
+      <div v-if="elsewhere.length" class="add-went">
+        <ul>
+          <li v-for="{ part, title, added, refused } in elsewhere" :key="part"><template v-if="added">{{ added }} went to <button type="button" class="link" @click="go(part)">{{ title }}</button>. </template><span class="bad">{{ refused.join(' ') }}</span></li>
+        </ul>
+        <button type="button" class="add-act" aria-label="Close this message" title="Close" @click="attached.went.value = []"><Icon name="x" /></button>
+      </div>
+    </div>
     <div v-if="asking && here.length" class="upd-ask" role="alert" @keydown.escape="close">
       <h3>Before you go on</h3>
       <ul>
@@ -49,7 +68,7 @@ function close(): void {
       <div><button ref="fill" type="button" class="btn main" @click="go(here[0]!.part)">Fill it in</button><button type="button" class="btn" @click="leaveOut">{{ soft.length === here.length ? 'Leave it out' : 'Go on, I will do it later' }}</button></div>
     </div>
     <div class="add-bar">
-      <p v-if="open.length" class="add-needed"><span class="muted">Still needed: </span><template v-for="(part, i) in open.slice(0, MOST)" :key="part">{{ i ? ', ' : '' }}<button type="button" class="link" @click="go(part)">{{ PARTS[part].need ?? PARTS[part].title }}</button></template><span v-if="open.length > MOST" class="muted"> and {{ open.length - MOST }} more</span></p>
+      <p v-if="open.length" class="add-needed"><span class="muted">Still needed: </span><template v-for="(part, i) in open.slice(0, MOST)" :key="part">{{ i ? ', ' : '' }}<button type="button" class="link" @click="go(part)">{{ needOf(part) }}</button></template><span v-if="open.length > MOST" class="muted"> and {{ open.length - MOST }} more</span></p>
       <p v-else class="add-needed"><Icon name="circle-check" />Everything that is needed is there</p>
       <small v-if="kept !== null" role="status" :class="kept ? 'add-kept muted' : 'add-unkept'">{{ kept ? 'Kept on this computer' : 'This browser keeps nothing for GameBanana, so this is gone when you close it.' }}</small>
       <button v-if="step > 0" type="button" class="btn" @click="step--"><Icon name="chevron-left" />Back</button>

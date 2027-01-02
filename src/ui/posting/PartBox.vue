@@ -9,11 +9,11 @@ defineExpose({ focus });
 const id = useId();
 const box = useTemplateRef('box');
 const body = useTemplateRef('body');
-/** Goes to its first field, or to the first button when it has no field yet, or else to its title. */
+/** Goes to its first field, or to the first button when it has no field yet, or to where files are chosen, or else to its title. */
 function focus(): void {
   box.value!.scrollIntoView({ block: 'center' });
   const first = (selector: string) => body.value!.querySelector<HTMLElement>(selector);
-  (first('input:not([type="file"]), textarea, [contenteditable="true"]') ?? first('select') ?? first('button') ?? box.value!.querySelector('h3')!).focus({ preventScroll: true });
+  (first('input:not([type="file"]), textarea, [contenteditable="true"]') ?? first('select') ?? first('button') ?? first('input') ?? box.value!.querySelector('h3')!).focus({ preventScroll: true });
 }
 </script>
 

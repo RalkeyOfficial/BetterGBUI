@@ -209,7 +209,12 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, SITE);
     const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk);
+    try {
+      for await (const chunk of req) chunks.push(chunk);
+    } catch {
+      // The page was left halfway an upload.
+      return;
+    }
     const bytes = Buffer.concat(chunks);
     const body = bytes.toString();
     const isData = url.pathname.startsWith('/apiv13/');

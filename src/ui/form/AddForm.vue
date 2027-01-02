@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
+import { sendPost } from '../../form/send';
 import { refusal, unknown } from '../../form/write';
 import { gb } from '../../origin';
+import { whoNow } from '../../session';
 import { account, reloadAccount } from '../account';
 import Icon from '../Icon.vue';
 import '../posting/posting.css';
@@ -11,6 +13,7 @@ import PartRow from './PartRow.vue';
 import { isThere, PARTS, STEPS } from './parts';
 import { ACCESS, CHECK, isMain } from './steps';
 import UnknownRow from './UnknownRow.vue';
+import { useDrops } from './useDrops';
 import { type Begin, startForm } from './useForm';
 
 /** The steps of one post. Another post gets another one of these. */
@@ -19,6 +22,7 @@ const emit = defineEmits<{ /** Something was filled in. */ begun: []; /** For so
 
 const form = startForm(props.begin);
 const { model, account: me, game, values, copy, step, opening, reopen, open, advice, whyOf, seen, kept, target, go, mayLeave } = form;
+useDrops(form.attached);
 watch(() => props.begin.game, (now) => Object.assign(game, now));
 watch(() => kept.value !== null, (has) => has && emit('begun'));
 
@@ -63,6 +67,16 @@ async function showStep(): Promise<void> {
 }
 watch(step, showStep);
 onMounted(showStep);
+
+// Only in the test build, until the button Post is there. Posts what is on screen, and leaves the outcome on the page.
+if (import.meta.env.MODE === 'test') {
+  const post = async () => {
+    const sent = await sendPost({ slug: 'mods', game: game.id, account: me, who: whoNow, values: values.value, done: form.uploaded }, new AbortController().signal);
+    document.documentElement.dataset.testSent = JSON.stringify(sent);
+  };
+  document.addEventListener('bgbui:test-post', post);
+  onUnmounted(() => document.removeEventListener('bgbui:test-post', post));
+}
 </script>
 
 <template>
