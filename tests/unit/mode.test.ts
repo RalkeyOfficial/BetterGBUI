@@ -237,5 +237,7 @@ test('each view has an original', () => {
   expect(originalHref(url('/?bgbui=community'), member)).toBe(`${SITE}/`);
   expect(originalHref(url('/?bgbui=game/7/about'), member)).toBe(`${SITE}/games/7`);
   expect(originalHref(url('/add?gameid=7'), member)).toBe(`${SITE}/add?gameid=7`);
-  expect(originalHref(url('/mods/add?gameid=7&draft=k3f9x2ab'), member)).toBe(`${SITE}/mods/add?gameid=7&draft=k3f9x2ab`);
+  expect(originalHref(url('/mods/add?gameid=7&draft=k3f9x2ab'), member)).toBe(`${SITE}/mods/add?gameid=7&draft=k3f9x2ab&bgbui=original`);
+  // What GameBanana refuses comes back at this address, and has to stay its own page.
+  expect(decideMode(url('/mods/add?gameid=7&bgbui=original'), sessionStorage)).toEqual({ kind: 'framed' });
 });

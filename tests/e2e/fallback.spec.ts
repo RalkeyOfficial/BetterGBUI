@@ -140,3 +140,19 @@ test('a full storage does not make a failing page load over and over', async ({ 
   expect(server.count('/mods')).toBe(2);
   expect(server.count('/')).toBe(0);
 });
+
+test("a form of GameBanana itself that is refused stays, after ours could not start", async ({ page, server }) => {
+  server.set('Member/UiConfig', { status: 500 });
+  await page.goto('/mods/add?gameid=3', { waitUntil: 'commit' });
+  const name = page.locator('#Name input, #Name textarea').first();
+  await expect(name).toBeVisible();
+  await expect(notice(page)).toBeVisible();
+  server.set('Member/UiConfig', { body: fixture('Member/UiConfig') });
+  await name.fill('Only a title');
+  await page.locator('form.MainForm button[type="submit"]').click();
+  await expect(page.getByText('Woops - something went wrong')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(name).toBeVisible();
+  await expect(view(page)).toHaveCount(0);
+  expect(server.posted).toHaveLength(0);
+});

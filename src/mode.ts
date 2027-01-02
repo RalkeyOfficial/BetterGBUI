@@ -228,6 +228,12 @@ export function parseView(url: URL): View | null {
 /** GameBanana's own page for an address, which for our views is the closest one it has. No visitor means we do not know who it is. */
 export function originalHref(url: URL, visitor: { id: number | null } | null): string {
   const view = parseView(url);
+  if (view?.name === 'add') {
+    // A form that GameBanana refuses comes back at the same address, and ours would take its place there.
+    const own = new URL(url);
+    own.searchParams.set('bgbui', 'original');
+    return own.href;
+  }
   if (!view || url.pathname !== '/' || view.name === 'home') return url.href;
   if (view.name === 'game') return gb(`/games/${view.id}`);
   if (view.name === 'all' || view.name === 'community' || !visitor) return gb('/');
