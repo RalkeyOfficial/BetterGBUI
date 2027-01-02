@@ -40,6 +40,7 @@ test('another picture that moves is only refused when it has to be converted', (
   const moving = (type: string, size: [number, number]) => planFor({ name: 'a', type: `image/${type}`, size: 1000 }, size, LIMITS, true);
   expect(moving('png', [1920, 1080])).toEqual({ do: 'keep' });
   expect(moving('png', [3000, 1000])).toEqual({ do: 'refuse', why: 'This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 6.1 MB.' });
+  expect(moving('apng', [800, 600])).toMatchObject({ why: expect.stringMatching(/^GameBanana does not take an APNG, /) });
   expect(moving('webp', [800, 600])).toEqual({ do: 'refuse', why: 'GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 6.1 MB.' });
 });
 

@@ -48,7 +48,7 @@ export function planFor(file: Named, size: [number, number], limits: UploadLimit
     const most = [limits.size && `${px(limits.size.max)} px`, weight(limits.bytes)].filter(Boolean).join(' and ');
     return refuse(isTaken
       ? `This ${nameOf(format)} is too large, and would stop moving when made smaller. At most ${most}.`
-      : `GameBanana does not take a ${nameOf(format)}, and this one would stop moving when converted. Use a GIF of at most ${most}.`);
+      : `GameBanana does not take ${/^[AEIO]/.test(nameOf(format)) ? 'an' : 'a'} ${nameOf(format)}, and this one would stop moving when converted. Use a GIF of at most ${most}.`);
   }
 
   const fitting: [number, number] = [Math.round(size[0] * scale), Math.round(size[1] * scale)];

@@ -45,17 +45,16 @@ function checkFilled(file: File): void {
 }
 const noReceipt = () => new Error('GameBanana gave no receipt for it. Try again.');
 
-/** `shown` is the name GameBanana gave the picture. */
-export async function sendPicture(file: File, token: string, signal: AbortSignal): Promise<{ ticket: string; shown: string }> {
+export async function sendPicture(file: File, token: string, signal: AbortSignal): Promise<{ ticket: string }> {
   checkFilled(file);
   const answer = await send('responders/jfu', ['d', token], file, file.name, signal);
   const ticket = textOf(answer?._sTicketId);
   if (!ticket) throw noReceipt();
-  return { ticket, shown: textOf(answer._sFile) };
+  return { ticket };
 }
 
 /** `on` hears how much of it is there, from 0 to 1. */
-export async function sendFile(file: File, token: string, signal: AbortSignal, on: (part: number) => void): Promise<{ row: string; receipt: string; added: number }> {
+export async function sendFile(file: File, token: string, signal: AbortSignal, on: (part: number) => void): Promise<{ row: string; receipt: string }> {
   checkFilled(file);
   // Half a letter cannot be written in an address.
   const disposition = `attachment; filename="${encodeURI(file.name.replace(/\p{Surrogate}/gu, '_'))}"`;
@@ -71,11 +70,19 @@ export async function sendFile(file: File, token: string, signal: AbortSignal, o
   if (!row || !receipt) throw noReceipt();
   // A piece that was sent twice can have arrived twice, so then the size has to be there.
   if ((answer._nFilesize || wasSentAgain) && Number(answer._nFilesize) !== file.size) throw new Error('GameBanana did not get all of it. Try again.');
-  return { row, receipt, added: Number(answer._tsDateAdded) || 0 };
+  return { row, receipt };
 }
 
+/** The most letters of a version for GameBanana. */
+const LONGEST = 15;
+/** "-beta3", "rc1" or "b2". Other words behind a number belong to the name. */
+const STAGE = /(?:[-_. ]?(?:alpha|beta|rc|pre|dev)(?:[-.]?\d{1,3})?|[a-c]\d{0,3})(?![a-z\d])/.source;
+/** "1.5x" and "1.5 x" are a size. */
+const NO_SIZE = /(?![.\d]*\s?[x×](?![a-z]))/.source;
+const VERSION = new RegExp(`(?:(?:^|[^0-9a-z])v?(\\d+(?:\\.\\d+)+)${NO_SIZE}|[^a-z]v(\\d+)(?=${STAGE}|(?![0-9a-z.])))(${STAGE})?`, 'i');
 /** The version in the name of a file. GameBanana takes the dots out of names, so it is read from the user's own file. */
 export function versionIn(name: string): string {
-  const found = /(?:^|[^0-9a-z])v?(\d+(?:\.\d+)+)|[^a-z]v(\d+)(?![0-9a-z.])/i.exec(name.replace(/\.[a-z0-9]+$/i, ''));
-  return found?.[1] ?? found?.[2] ?? '';
+  const [, dotted, whole, stage = ''] = VERSION.exec(name.replace(/\.[a-z0-9]+$/i, '')) ?? [];
+  const version = dotted ?? whole ?? '';
+  return version.length + stage.length > LONGEST ? version : version + stage;
 }

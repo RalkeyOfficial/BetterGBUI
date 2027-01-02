@@ -45,14 +45,14 @@ afterEach(() => {
 test('a picture goes with its token, and gives its ticket', async () => {
   answers = [inFiles(PICTURE)];
   const picture = file(3000, 'my "best" 試作.png');
-  expect(await sendPicture(picture, 'token-d', signal())).toEqual({ ticket: 'ticket-1', shown: '6571a.png' });
+  expect(await sendPicture(picture, 'token-d', signal())).toEqual({ ticket: 'ticket-1' });
   expect(sent).toEqual([{ path: '/responders/jfu', fields: ['d', 'files[]'], token: 'token-d', name: 'my "best" 試作.png', bytes: await bytesOf(picture), range: null, disposition: null, asked: 'XMLHttpRequest' }]);
 });
 
 test('a file up to the size of a piece goes in one', async () => {
   answers = [inFiles(FILE)];
   const parts: number[] = [];
-  expect(await sendFile(file(1_048_576), 'token-s', signal(), (part) => parts.push(part))).toEqual({ row: '1700001', receipt: 'receipt-1', added: 1767300000 });
+  expect(await sendFile(file(1_048_576), 'token-s', signal(), (part) => parts.push(part))).toEqual({ row: '1700001', receipt: 'receipt-1' });
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ path: '/responders/jfuare', fields: ['sdpid', 'files[]'], token: 'token-s', range: null, disposition: null });
   expect(parts).toEqual([1]);
@@ -164,6 +164,13 @@ test('an empty file and one that cannot be read are never sent', async () => {
 });
 
 test('the version is read from the name of a file', () => {
-  const versions = { 'compact-numbers-1.2.zip': '1.2', 'mod_v2.0.1.7z': '2.0.1', 'skin_v3.rar': '3', 'ellen-4k.zip': '', 'skin-2024.zip': '', mod: '' };
+  const versions = { 'compact-numbers-1.2.zip': '1.2', 'mod_v2.0.1.7z': '2.0.1', 'skin_v3.rar': '3', 'ellen-4k.zip': '', 'skin-2024.zip': '', mod: '',
+    'mod-v1.2.0-beta3.zip': '1.2.0-beta3', 'mod 1.2 beta.zip': '1.2 beta', 'mod-1.2.0-rc.1-hd.zip': '1.2.0-rc.1', 'mod_2.0rc1.7z': '2.0rc1', 'mod-1.0b2.zip': '1.0b2', 'mod_1.3a_small.zip': '1.3a', 'skin_v3-beta.rar': '3-beta', 'mod-1.2.zip': '1.2',
+    // Too long for the field of GameBanana, so without it.
+    'mod-10.20.30.40-beta12.zip': '10.20.30.40',
+    // Other words belong to the name.
+    'mod-1.2-black.zip': '1.2', 'mod-1.2-a-new-coat.zip': '1.2', 'mod-1.2-alphabet.zip': '1.2',
+    // Sizes.
+    'ellen-1.5x.zip': '', 'ellen 1.25 x wider.zip': '', 'ellen_1.5×.zip': '', 'ellen-1.5x-v2.1.zip': '2.1', 'mod 1.5 xmas.zip': '1.5' };
   expect(Object.fromEntries(Object.keys(versions).map((name) => [name, versionIn(name)]))).toEqual(versions);
 });
