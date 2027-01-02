@@ -105,6 +105,7 @@ function $(p_sSelector) {
   return {
     data: function () {},
     fileupload: function () {},
+    css: function () {},
     append: function (p_sHtml) { document.querySelector(p_sSelector).insertAdjacentHTML("beforeend", p_sHtml); },
     click: function (p_fDo) { document.querySelectorAll(p_sSelector).forEach(function (_o) { _o.addEventListener("click", p_fDo); }); }
   };
@@ -114,6 +115,12 @@ function aValuesIn(p_oElement) {
     .filter(function (_o) { return _o.name && (_o.type !== "checkbox" || _o.checked); })
     .map(function (_o) { return { name: _o.name, value: _o.value }; });
 }`;
+
+/** GameBanana's own file that looks for ad blockers, which some of those block. */
+export const DETECTOR = 'window.blockAdBlock = { onDetected: function () { return this; }, onNotDetected: function () { return this; } };';
+const CHECK = `
+  function adBlockDetected() { $("#AdBlockAppealModule").css("display", "flex"); }
+  if (typeof blockAdBlock === 'undefined') { adBlockDetected(); } else { blockAdBlock.onDetected(adBlockDetected).onNotDetected(function () {}); }`;
 
 const ACTIONS = '<option readonly>&lt; select &gt;</option><option value="1">Required</option><option value="2">Recommended</option>';
 const STATES = `<option readonly>&lt; select &gt;</option>${['Installed', 'Uninstalled', 'Present', 'Absent', 'Enabled', 'Disabled', 'On', 'Off', 'True', 'False'].map((state, i) => `<option value="${i + 1}">${state}</option>`).join('')}`;
@@ -182,7 +189,7 @@ export const modForm = (game = 0, token = 'made-up-token'): string =>
     <input type="hidden" name="_%made-up" value="made-up-secret">
     ${parts(game).join('')}
     <fieldset class="Submit"><input type="hidden" name="FormName" value="${token}"><button type="submit">Submit</button></fieldset></form>`,
-    `<script src="${WEBFILES}/js/Generic.js?1"></script><script defer src="${WEBFILES}/StrangeBerry/Static/js/global.js?1"></script><script>${SCRIPT}</script>`);
+    `<script src="${WEBFILES}/js/Generic.js?1"></script><script src="${WEBFILES}/js/Bab.js?1"></script><script defer src="${WEBFILES}/StrangeBerry/Static/js/global.js?1"></script><script>${SCRIPT}</script><script>${CHECK}</script>`);
 
 /** What GameBanana says instead of a form. */
 export const refusal = (title: string, said: string): string => shell(title, said);

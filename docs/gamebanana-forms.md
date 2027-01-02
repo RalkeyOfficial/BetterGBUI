@@ -11,7 +11,7 @@ GameBanana has no data feed for making or changing a post. Its form is a normal 
 - `legend .Title` has the name of a part, and `.InputHelp` what GameBanana says about it, with the limits for uploads in `.InputRequirements`.
 - A choice is a list to click, `.AdvancedElement_Switch li[data-value]`, which fills a hidden field.
 - Outside the parts stand two hidden fields: one of which the name starts with `_%` at the start, and `FormName` at the end. They are the token, which works once.
-- Scripts inside the page add the author groups, the first empty row of requirements, media and other sources, the files and pictures of an existing post, and its tags. They need GameBanana's own files in `/js/` and jQuery. The rest of its scripts are for the page around it, statistics and advertisements.
+- Scripts inside the page add the author groups, the first empty row of requirements, media and other sources, the files and pictures of an existing post, and its tags. They need GameBanana's own files in `/js/` and jQuery, but not `Bab.js`, which looks for ad blockers. The rest of its scripts are for the page around it, statistics and advertisements.
 - A guest gets a page with `g_bIsGuest = true` in a script. What someone may not post says why in place of the form, such as not having enough points, and links to the unlock when there is one.
 
 ## Uploads

@@ -26,11 +26,13 @@ test('only the scripts that the form needs are kept', () => {
   const kept = [
     '<script>var g_bIsGuest = false;</script>',
     '<script src="https://webfiles.gamebanana.com/js/Generic.js?1"></script>',
-    '<script src="/js/Bab.js"></script>',
+    '<script src="/js/Webpage/Generic/Add.js"></script>',
     '<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>',
   ];
   const gone = [
     '<script defer src="https://webfiles.gamebanana.com/StrangeBerry/Static/js/global.js?1"></script>',
+    '<script src="https://webfiles.gamebanana.com/js/Bab.js?1"></script>',
+    "<script>if (typeof blockAdBlock === 'undefined') adBlockDetected();</script>",
     '<script async src="//cdn.example.com/js/ads.js"></script>',
     '<script src="https://gamebanana.com.example.com/js/Generic.js"></script>',
     '<script src="https://ajax.googleapis.com.example.com/jquery.min.js"></script>',

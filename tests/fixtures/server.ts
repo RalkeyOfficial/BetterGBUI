@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { GENERIC, modForm, refusal } from './forms.ts';
+import { DETECTOR, GENERIC, modForm, refusal } from './forms.ts';
 import { answerGuild, guildMenu } from './guilds.ts';
 import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
@@ -122,6 +122,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   /** The files of members are passed on to another server, and only that one lets pages read them. */
   async function file(res: ServerResponse, server: string, path: string, query: string) {
     if (path === '/js/Generic.js') return send(res, 200, 'text/javascript', GENERIC);
+    if (path === '/js/Bab.js' && !replies.has(path)) return send(res, 200, 'text/javascript', DETECTOR);
     if (server === 'files.localhost') return void res.writeHead(302, { location: `http://cache1.localhost:${PORT}${path}${query}` }).end();
     const reply = replies.get(path);
     if (typeof reply !== 'object') return void res.writeHead(404).end();

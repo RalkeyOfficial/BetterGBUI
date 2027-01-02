@@ -10,7 +10,10 @@ const DONE = 'bgbui:form-done';
 const WATCH = `window.addEventListener('error', (event) => {
   if (event.target === window || event.target.tagName === 'SCRIPT') frameElement.dataset.failed = '';
 }, true)`;
-const STATISTICS = /googletagmanager|gtag\(|dataLayer|quantserve|adshield/;
+/** What a script inside the page has when it is for statistics, advertisements or finding ad blockers. */
+const NOT_FOR_FORM = /googletagmanager|gtag\(|dataLayer|quantserve|adshield|blockAdBlock/;
+/** GameBanana's own file that finds ad blockers, which some of them block. */
+const DETECTOR = '/js/Bab.js';
 
 /** GameBanana shows something else instead of the form. */
 export class FormRefused extends Error {
@@ -36,10 +39,10 @@ const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html
 
 function isNeeded(script: HTMLScriptElement): boolean {
   const src = script.getAttribute('src');
-  if (src === null) return !STATISTICS.test(script.textContent ?? '');
+  if (src === null) return !NOT_FOR_FORM.test(script.textContent ?? '');
   if (!URL.canParse(src, ORIGIN)) return false;
   const url = new URL(src, ORIGIN);
-  return (isGameBanana(url.href) && url.pathname.startsWith('/js/')) || (url.protocol === 'https:' && url.hostname === 'ajax.googleapis.com');
+  return (isGameBanana(url.href) && url.pathname.startsWith('/js/') && url.pathname !== DETECTOR) || (url.protocol === 'https:' && url.hostname === 'ajax.googleapis.com');
 }
 
 /** The page with only what its form needs, which says when its scripts are done and whether one failed. */

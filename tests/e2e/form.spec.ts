@@ -54,3 +54,11 @@ test('a text keeps the empty line it starts with', async ({ page, server }) => {
   const copy: FormCopy = await openForm(page, 'mods');
   expect(copy.parts.find((one) => one.id === 'Article')!.sends).toEqual([[nameOf('Article'), '\nAfter an empty line']]);
 });
+
+test('the form opens for someone whose ad blocker blocks the file that looks for it', async ({ page, server }) => {
+  server.set('/js/Bab.js', { status: 404 });
+  const copy: FormCopy = await openForm(page, 'mods');
+  expect(copy.parts).toHaveLength(39);
+  expect(copy.sends.flatMap((one) => one.entries)).toHaveLength(62);
+  expect(server.count('webfiles.localhost/js/Bab.js')).toBe(0);
+});
