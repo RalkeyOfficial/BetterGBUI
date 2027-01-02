@@ -97,7 +97,7 @@ How many each kind has: Mod 39, Tool 36, Sound 35, Script 23, Spray 34, Model 39
 | `TableOfContentsToggle` | All but Bug, Game, Question, Status update | No | `true` or `false`, which it starts as |
 | `AnalyticsToggle` | All but Bug, Game, Status update | No | Needs the unlock Analytics |
 | `IssuesToggle` | Mod, Tool, Sound, Spray, Model, WiP | No | `true`, which it starts as, or `false` |
-| `CommentsMode` | Mod, Tool, Sound, Spray, WiP, Tutorial, Wiki, Question, Thread | No | `open`, which it starts as, `buddies`, `authors`, `locked` or `hidden` |
+| `CommentsMode` | Mod, Tool, Sound, Spray, WiP, Tutorial, Wiki, Question, Thread | No | `open`, which it starts as, `buddies`, `creator`, which it calls Authors, `locked` or `hidden` |
 | `PortfolioToggle` | Mod, Model, WiP, Tutorial | No | Needs the unlock Portfolio |
 | `DownloadLogMode` | Mod, Tool, Sound, Spray, Model, WiP | No | Needs the unlock Download Logs |
 | `PaidContent` | Mod, Tool, Sound, Spray, Model, WiP | No | `free`, which it starts as, `freemium` or `paid` |

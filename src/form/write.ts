@@ -17,13 +17,14 @@ export class NoPlace extends Error {
     super(Object.values(parts).join(' '));
   }
 }
-const GONE = 'GameBanana has no place for this on its form right now.';
-const CHOOSE_AGAIN = 'Choose again, because this one is no longer there.';
+export const GONE = 'GameBanana has no place for this on its form right now.';
+export const CHOOSE_AGAIN = 'Choose again, because this one is no longer there.';
 
 type Entries = [string, string][];
 /** What to send, a reason why that is not possible, or nothing to leave the part as it is. */
 type Result = Entries | string | null;
-interface Input { values: PostValues; texts: { license: string }; done: Uploaded }
+type Given<T> = Pick<Map<string, T>, 'get'>;
+interface Input { values: PostValues; texts: { license: string }; done: { pictures: Given<{ ticket: string }>; files: Given<{ row: string; receipt: string }> } }
 /** A part with a place of its own in our values. Its fields go by what comes after the name of the part. */
 interface Known {
   /** The fields that have to be there. */
@@ -71,16 +72,22 @@ const html = (of: (values: PostValues) => string): Known => ({ fields: [''], wri
 const line = (of: (values: PostValues) => string) => html((values) => of(values).trim());
 const list = (of: (values: PostValues) => string[]): Known => ({ fields: ['[]'], write: (part, { values }) => rows(part, inOrder(part, '[]', filledIn(of(values))).map((one) => ({ '[]': one }))) });
 
-function writeCredits(part: FormPart, { values }: Input): Result {
-  const groups = values.credits
+/** The headings with someone in them, and their people. */
+export const creditsIn = ({ credits }: PostValues) =>
+  credits
     .map(({ name, people }) => ({ name: name.trim(), people: people.map((one) => ({ ...one, name: one.name.trim(), role: one.role.trim(), url: one.url.trim() })).filter((one) => one.name || one.role || one.url || one.member) }))
     .filter((one) => one.people.length);
-  const reasons = [
+/** Why credits that are filled in halfway cannot be sent, or empty. */
+export function halfCredits(values: PostValues): string {
+  const groups = creditsIn(values);
+  return [
     ...(groups.every((one) => one.name) ? [] : ['Give every heading a name.']),
     ...(groups.every((one) => one.people.every((person) => person.name)) ? [] : ['Give everyone in the credits a name.']),
-  ];
-  if (reasons.length) return reasons.join(' ');
-  return rows(part, groups.flatMap(({ name, people }, i) => [
+  ].join(' ');
+}
+
+function writeCredits(part: FormPart, { values }: Input): Result {
+  return halfCredits(values) || rows(part, creditsIn(values).flatMap(({ name, people }, i) => [
     { [`[${i + 1}][group_name]`]: name },
     ...people.map((one) => {
       const fields = [one.member ? String(one.member) : '', one.name, one.member ? '' : one.url, one.role];
@@ -89,25 +96,38 @@ function writeCredits(part: FormPart, { values }: Input): Result {
   ]));
 }
 
+/** The choices of a new row are filled in by themselves, so only what was typed counts. */
+export const needsIn = ({ requirements }: PostValues) => requirements.map((one) => ({ ...one, name: one.name.trim(), url: one.url.trim() })).filter((one) => one.name || one.url);
+/** The same for the requirements. */
+export const halfNeeds = (values: PostValues): string => (values.needs !== 'no' && needsIn(values).some((one) => !one.name) ? 'Give every requirement a name.' : '');
+
 function writeNeeds(part: FormPart, { values }: Input): Result {
   if (values.needs === 'no') return null;
   /** GameBanana counts its choices from 1. */
   const choice = (choices: string[], chosen: string) => (chosen ? String(choices.indexOf(chosen) + 1) : NOT_CHOSEN);
-  // The choices of a new row are filled in by themselves, so only what was typed counts.
-  const needs = values.requirements.map((one) => ({ ...one, name: one.name.trim(), url: one.url.trim() })).filter((one) => one.name || one.url);
-  if (needs.some((one) => !one.name)) return 'Give every requirement a name.';
-  return rows(part, needs.map((one) => {
+  return halfNeeds(values) || rows(part, needsIn(values).map((one) => {
     const fields = [one.name, one.url, choice(LEVELS, one.level), choice(STATES, one.kind === 'other' ? '' : one.state)];
     return Object.fromEntries(NEED.map((ending, at) => [ending, fields[at]!]));
   }));
 }
 
-const hasText = (html: string) => plainText(html) !== '' || new DOMParser().parseFromString(html, 'text/html').querySelector('img, iframe, video, audio, embed, object') !== null;
+/** What is something to see without any text. */
+export const MEDIA = 'img, iframe, video, audio, embed, object';
+const hasText = (html: string) => plainText(html) !== '' || new DOMParser().parseFromString(html, 'text/html').querySelector(MEDIA) !== null;
+/** The last text of one's own, because this is asked at every key that is typed. */
+let lastOwn = { html: '', isFilled: false };
+function hasOwn({ license: { own } }: PostValues): boolean {
+  if (own !== lastOwn.html) lastOwn = { html: own, isFilled: hasText(own) };
+  return lastOwn.isFilled;
+}
+/** The same for the license. */
+export const halfLicense = (values: PostValues): string => (values.license.id === 'own' && !hasOwn(values) ? 'Write or paste the text of your license.' : '');
 
 /** The text of the license, or nothing when there is none. */
-function textOf({ values: { license }, texts }: Input): string {
+function textOf({ values, texts }: Input): string {
+  const { license } = values;
   if (!license.id) return '';
-  if (license.id === 'own') return hasText(license.own) ? license.own : '';
+  if (license.id === 'own') return hasOwn(values) ? license.own : '';
   // GameBanana would fill in another license.
   if (!texts.license) throw new Error(`The text of the license ${license.id} is missing.`);
   return texts.license;
@@ -116,7 +136,7 @@ function textOf({ values: { license }, texts }: Input): string {
 function writeLicense(part: FormPart, input: Input): Result {
   const text = textOf(input);
   if (text) return withValues(part, { '': text });
-  return input.values.license.id ? 'Write or paste the text of your license.' : null;
+  return halfLicense(input.values) || null;
 }
 
 function writeChecklist(part: FormPart, input: Input): Result {
@@ -129,7 +149,7 @@ function writeChecklist(part: FormPart, input: Input): Result {
 }
 
 /** What GameBanana gave for an upload. Leaving one out would post something else than what is on screen. */
-function given<T>(uploads: Map<string, T>, { id, name }: { id: string; name: string }): T {
+function given<T>(uploads: Given<T>, { id, name }: { id: string; name: string }): T {
   const found = uploads.get(id);
   if (!found) throw new Error(`${name} was not uploaded.`);
   return found;
@@ -216,25 +236,33 @@ const canBeSent = (part: FormPart) => ([name, value]: [string, string]) => {
   return !field || !isChoice(field) || field.options.some(([one]) => one === value) || part.sends.some((one) => one[0] === name && one[1] === value);
 };
 
+/** What to send for one part, by GameBanana's id. */
+function fill(copy: FormCopy, input: Input, id: string): Result {
+  const part = partOf(copy, id) ?? missing(id);
+  const known = KNOWN[id];
+  const result = known ? known.write(part, input) : writePlain(part, input.values.plain[id]!);
+  if (result === null || typeof result === 'string') return result;
+  if (!hasFields(part, known?.fields ?? [])) return GONE;
+  return result.every(canBeSent(part)) ? result : CHOOSE_AGAIN;
+}
+
+const ANY_UPLOAD = { pictures: { get: () => ({ ticket: '' }) }, files: { get: () => ({ row: '', receipt: '' }) } };
+/** Why `write` would refuse this part, by GameBanana's id, or empty. Does not look at uploads. */
+export function refusal(copy: FormCopy, values: PostValues, id: string): string {
+  if (!(id in KNOWN) && !(id in values.plain)) return '';
+  const result = fill(copy, { values, texts: { license: 'Any text' }, done: ANY_UPLOAD }, id);
+  return typeof result === 'string' ? result : '';
+}
+
 /** Everything to send, in the order of the form. Throws `NoPlace` when something that was filled in cannot be in it. */
 export function write(copy: FormCopy, values: PostValues, texts: { license: string }, done: Uploaded): [string, string][] {
   const input = { values, texts, done };
   const changed = new Map<string, Entries>();
   const reasons: Record<string, string> = {};
-  const put = (part: FormPart, result: Result, fields: string[] = []) => {
-    if (result === null) return;
-    if (typeof result === 'string') reasons[part.id] = result;
-    else if (!hasFields(part, fields)) reasons[part.id] = GONE;
-    else if (!result.every(canBeSent(part))) reasons[part.id] = CHOOSE_AGAIN;
-    else changed.set(part.id, result);
-  };
-  for (const [id, known] of Object.entries(KNOWN)) {
-    const part = partOf(copy, id) ?? missing(id);
-    put(part, known.write(part, input), known.fields);
-  }
-  for (const [id, value] of Object.entries(values.plain)) {
-    const part = partOf(copy, id) ?? missing(id);
-    if (!(id in KNOWN)) put(part, writePlain(part, value));
+  for (const id of new Set([...Object.keys(KNOWN), ...Object.keys(values.plain)])) {
+    const result = fill(copy, input, id);
+    if (typeof result === 'string') reasons[id] = result;
+    else if (result) changed.set(id, result);
   }
   if (Object.keys(reasons).length) throw new NoPlace(reasons);
   return copy.sends.flatMap(({ part, entries }) => changed.get(part ?? '') ?? entries);

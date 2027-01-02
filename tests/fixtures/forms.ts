@@ -94,7 +94,7 @@ const parts = (game: number) => [
   part('TableOfContentsToggle', 'Table Of Contents', 'Made from the headings in the text.', one('TableOfContentsToggle', 'false', ON_OFF)),
   locked('AnalyticsToggle', 'Analytics', 'Counts visits.', 'Analytics'),
   part('IssuesToggle', 'Issues', 'Whether people can report issues.', one('IssuesToggle', 'true', ON_OFF)),
-  part('CommentsMode', 'Comments Mode', 'Who can comment.<br>Hidden hides them all.', one('CommentsMode', 'open', [['open', 'Open'], ['buddies', 'Buddies'], ['authors', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']])),
+  part('CommentsMode', 'Comments Mode', 'Who can comment.<br>Hidden hides them all.', one('CommentsMode', 'open', [['open', 'Open'], ['buddies', 'Buddies'], ['creator', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']])),
   locked('PortfolioToggle', 'Portfolio Inclusion', 'Shows it in your portfolio.', 'Portfolio'),
   locked('DownloadLogMode', 'Download Log', 'Shows who downloaded it.', 'Download Logs'),
   part('PaidContent', 'Paid Content', 'Whether some of it costs money.', one('PaidContent', 'free', [['free', 'Free'], ['freemium', 'Freemium'], ['paid', 'Paid']])),

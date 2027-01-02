@@ -3,7 +3,8 @@ import { type FormCopy, readCopy } from '../../src/form/copy';
 import { emptyValues, type Heading, type Need, type Person, type PostFile, type PostValues } from '../../src/form/values';
 import { NoPlace, write } from '../../src/form/write';
 import { STEP_NAMES } from '../../src/ui/form/kinds';
-import { isThere, missing, type PartKey, PARTS, STARTS, STEPS, wanted } from '../../src/ui/form/parts';
+import { isThere, missing, type PartKey, PARTS, STARTS, STEPS, stopped, wanted, withoutGone } from '../../src/ui/form/parts';
+import { FULL_FORM } from '../fixtures/filled.ts';
 import { nameOf, PARTS as FORM_PARTS } from '../fixtures/forms.ts';
 import { formPage } from './forms';
 
@@ -122,6 +123,7 @@ test.each<[string, Partial<PostValues>]>([
 test.each<[string, Partial<PostValues>, PartKey, string]>([
   ['a version in the title', { title: 'Ellen v1.2' }, 'title', 'Leave the version out of the title. It has its own place, and there it changes with every update.'],
   ['capitals', { title: 'ELLEN SKIN' }, 'title', 'A title in capitals is hard to read in a list.'],
+  ['capitals with something after them', { title: 'FF7 REMAKE 素材' }, 'title', 'A title in capitals is hard to read in a list.'],
   ['"Update" in the title', { title: 'Ellen [Updated]' }, 'title', 'Leave words such as "Update" out. GameBanana already shows when it was updated.'],
   ['a short body', { body: `<h2>What it does</h2><p>${'a'.repeat(99)}</p>` }, 'body', 'This is short. Say what it does, what is in it, and what people should know first.'],
   ['no subtitle', { subtitle: ' ' }, 'subtitle', 'One line that says what it is, for people who only see the top of your post.'],
@@ -147,6 +149,8 @@ test.each<[string, Partial<PostValues>, PartKey, string]>([
 
 test.each<[string, Partial<PostValues>]>([
   ['a number, a short name in capitals and the word "new" in a title', { title: 'XXMI 2' }],
+  ['a short name in capitals in another script', { title: 'エレンの水着 ZZZ版' }],
+  ['how much larger it is', { title: 'Ellen 1.5x bigger and 12.25X wider' }],
   ['the word "new" in a sentence', { title: 'A new coat for Ellen' }],
   ['a body of 100 characters', { body: `<h2>What it does</h2><p>${'a'.repeat(100)}</p>` }],
   ['a rating', { unrated: false, ratings: ['cp'] }],
@@ -284,7 +288,7 @@ test('before the form is there, each part still says something sensible', () => 
   const now = (values: Partial<PostValues>, ...parts: PartKey[]) => parts.map((part) => PARTS[part].shown(filled(values), null));
   expect(now({}, 'comments', 'issues', 'donations', 'ripe', 'toc', 'paid')).toEqual(['Open', 'Enabled', 'Disabled', 'Enabled', 'Disabled', 'Free']);
   expect(now({}, 'studio', 'jam', 'contest', 'wip', 'project', 'helpers', 'ratings', 'oneclick')).toEqual(['No studio', 'Not for a Jam', 'Not for a contest', 'No WiP', 'No project', 'None', 'None', 'Not chosen']);
-  expect(now({ plain: { CommentsMode: 'authors', DonateToggle: 'true', Jam: '22', Wip: '0' }, ratings: ['cp'], helpers: ['11', '12'] }, 'comments', 'donations', 'jam', 'wip', 'ratings', 'helpers')).toEqual(['Authors', 'Enabled', 'Chosen', 'No WiP', '1 rating', '2 studios']);
+  expect(now({ plain: { CommentsMode: 'creator', DonateToggle: 'true', Jam: '22', Wip: '0' }, ratings: ['cp'], helpers: ['11', '12'] }, 'comments', 'donations', 'jam', 'wip', 'ratings', 'helpers')).toEqual(['Authors', 'Enabled', 'Chosen', 'No WiP', '1 rating', '2 studios']);
 });
 
 test('typing in one part does not read the long texts again', () => {
@@ -304,4 +308,90 @@ test('brackets that are never closed do not hold it up', () => {
   const start = performance.now();
   wanted(but({ install: '['.repeat(60_000) }), [], copy);
   expect(performance.now() - start).toBeLessThan(500);
+});
+
+/** What `write` says about each part, with everything uploaded. */
+function refusedBy(from: FormCopy, values: PostValues): Record<string, string> {
+  const all = { get: () => ({ ticket: 't', row: '1', receipt: 'r' }) } as unknown as Map<string, { ticket: string; row: string; receipt: string }>;
+  try { write(from, values, { license: '<p>GPL</p>' }, { pictures: all, files: all }); } catch (error) { if (error instanceof NoPlace) return error.parts; throw error; }
+  return {};
+}
+const keyOf = (id: string) => (Object.keys(PARTS) as PartKey[]).find((key) => PARTS[key].ids.includes(id))!;
+/** With an answer in every part. */
+const SETTINGS = ['Studio', 'Contest', 'Jam', 'Wip', 'Project', 'DonateToggle', 'DonateRipeToggle', 'TableOfContentsToggle', 'IssuesToggle', 'CommentsMode', 'PaidContent'];
+const EVERYTHING: PostValues = { ...FULL_FORM, plain: Object.fromEntries(SETTINGS.map((id) => [id, copy.parts.find((one) => one.id === id)!.fields[0]!.value])) };
+const LOCKED = ['PortfolioImage', 'AnalyticsToggle', 'PortfolioToggle', 'DownloadLogMode'];
+const PLACES = FORM_PARTS.filter((id) => !LOCKED.includes(id) && id !== 'Status');
+
+test('before the form is there, a choice is called what the form calls it', () => {
+  const settings: PartKey[] = ['comments', 'paid', 'issues', 'donations', 'ripe', 'toc'];
+  for (const part of settings) {
+    const id = PARTS[part].ids[0]!;
+    for (const [value, label] of copy.parts.find((one) => one.id === id)!.fields[0]!.options) expect([part, PARTS[part].shown(filled({ plain: { [id]: value } }), null)]).toEqual([part, label]);
+  }
+});
+
+test('with an answer in every part, nothing is refused', () => {
+  expect(refusedBy(copy, EVERYTHING)).toEqual({});
+  expect(missing(EVERYTHING, copy)).toEqual([]);
+  expect(Object.keys(PARTS).map((part) => stopped(part as PartKey, EVERYTHING, copy)).join('')).toBe('');
+});
+
+test.each(PLACES)('%s was filled in and is gone or locked: that is said, and it can be taken out', (id) => {
+  const part = keyOf(id);
+  const locked = { ...copy, parts: copy.parts.map((one) => (one.id === id ? { ...one, locked: true, name: '', fields: [], sends: [] } : one)) };
+  for (const from of [without(id), locked]) {
+    expect(Object.keys(refusedBy(from, EVERYTHING))).toEqual([id]);
+    expect(isThere(part, EVERYTHING, from)).toBe(true);
+    expect(missing(EVERYTHING, from)).toEqual([part]);
+    expect(stopped(part, EVERYTHING, from)).toBe('GameBanana has no place for this on its form right now.');
+    expect(partsOf(wanted(EVERYTHING, [], from))).not.toContain(part);
+    const after = withoutGone(part, EVERYTHING, from);
+    expect(refusedBy(from, after)).toEqual({});
+    expect(stopped(part, after, from)).toBe('');
+  }
+});
+
+const GONE: [string, Partial<PostValues>, PartKey, string, Partial<PostValues>][] = [
+  ['a jam', { plain: { Jam: '20', CommentsMode: 'locked' } }, 'jam', 'Choose again, because this one is no longer there.', { plain: { CommentsMode: 'locked' } }],
+  ['a setting', { plain: { CommentsMode: 'authors' } }, 'comments', 'Choose again, because this one is no longer there.', { plain: {} }],
+  ['a studio that helped', { helpers: ['12', '99'] }, 'helpers', 'One of these is no longer there.', { helpers: ['12'] }],
+  ['two ratings', { unrated: false, ratings: ['zz', 'cp', 'yy'] }, 'ratings', '2 of these are no longer there.', { unrated: false, ratings: ['cp'] }],
+  ['"Only these" without a list', { oneclick: { mode: 'enable_specific', managers: ['mm7'] } }, 'oneclick', 'GameBanana has no place for this on its form right now.', { oneclick: { mode: '', managers: [] } }],
+];
+test.each(GONE)('%s that is not on offer any more is missing, and can be taken out', (_, values, part, why, after) => {
+  const all = but(values);
+  const before = structuredClone(all);
+  expect(Object.keys(refusedBy(copy, all))).toEqual(PARTS[part].ids);
+  expect(isThere(part, all, copy)).toBe(true);
+  expect(missing(all, copy)).toEqual([part]);
+  expect(stopped(part, all, copy)).toBe(why);
+  expect(withoutGone(part, all, copy)).toEqual(but(after));
+  expect(all).toEqual(before);
+  // Only the form knows.
+  expect([missing(all, null), stopped(part, all, null)]).toEqual([[], '']);
+  expect(withoutGone(part, all, null)).toBe(all);
+});
+
+test('a manager that is gone only counts with "Only these"', () => {
+  const radio = '<li><input type="radio" id="OCMMSupportMode_disable_all"';
+  const from = copyOf((html) => html.replace(radio, `<li><input type="radio" name="${nameOf('OCMMSupport')}[mode]" value="enable_specific"><input type="checkbox" name="${nameOf('OCMMSupport')}[managers][]" value="mm7"></li>$&`));
+  const values = (mode: PostValues['oneclick']['mode']) => but({ oneclick: { mode, managers: ['mm7', 'mm1'] } });
+  expect(missing(values('enable_all'), from)).toEqual([]);
+  expect(missing(values('enable_specific'), from)).toEqual(['oneclick']);
+  expect(stopped('oneclick', values('enable_specific'), from)).toBe('One of these is no longer there.');
+  expect(withoutGone('oneclick', values('enable_specific'), from).oneclick).toEqual({ mode: 'enable_specific', managers: ['mm7'] });
+});
+
+test('what was filled in halfway is said before and after the form is there, and is never taken out', () => {
+  for (const [, values, part, why] of HALF) {
+    const all = but(values);
+    expect([stopped(part, all, null), stopped(part, all, copy)]).toEqual([why, why]);
+    expect(withoutGone(part, all, copy)).toBe(all);
+  }
+});
+
+test('a text of one\'s own stays when the license has no place', () => {
+  const own = withoutGone('license', but(license('own', '<p>Ask me.</p>')), without('License')).license;
+  expect(own).toMatchObject({ id: '', own: '<p>Ask me.</p>' });
 });

@@ -1,6 +1,7 @@
 import type { FormCopy } from '../../form/copy';
 import { licenseOf } from '../../form/licenses';
-import type { AiLevel, Area, PostValues } from '../../form/values';
+import { type AiLevel, type Area, emptyValues, type PostValues } from '../../form/values';
+import { CHOOSE_AGAIN, creditsIn, GONE, halfCredits, halfLicense, halfNeeds, MEDIA, needsIn, refusal } from '../../form/write';
 import { plainText } from '../../nav/html';
 
 // What the parts of a new post are called and for, what is missing, and what would make the post better.
@@ -23,7 +24,7 @@ export interface PartInfo {
   need?: string;
   /** Whether someone filled it in or chose something. */
   filled(values: PostValues): boolean;
-  /** Why it cannot be sent like this, as in `write`, or empty. Only for what is filled in halfway. */
+  /** What is filled in halfway, so that it cannot be sent, or empty. `stopped` has all reasons. */
   stops?(values: PostValues): string;
   /** What would make it better, or empty. */
   advice?(values: PostValues): string;
@@ -59,7 +60,7 @@ function read(html: string): Read {
   const page = new DOMParser().parseFromString(html, 'text/html');
   const ours = [...page.querySelectorAll('h2')].map((one) => one.textContent.trim()).filter((one) => OUR_HEADINGS.includes(one));
   const letters = Math.max(0, text.length - ours.reduce((sum, one) => sum + one.length + 1, 0));
-  return { text, letters, isFilled: letters > 0 || page.querySelector('img, iframe, video, audio, embed, object') !== null };
+  return { text, letters, isFilled: letters > 0 || page.querySelector(MEDIA) !== null };
 }
 /** Remembers the last text, because all of this is asked again at every key that is typed. */
 function reader(): (html: string) => Read {
@@ -81,14 +82,15 @@ const cut = (text: string) => (text.length > MOST ? `${text.slice(0, MOST).repla
 const showText = ({ text, isFilled }: Read) => cut(text) || (isFilled ? 'A picture or video' : '');
 const many = (count: number, name: string) => (count ? `${count} ${name}${count === 1 ? '' : 's'}` : '');
 const namesIn = (list: string[]) => list.map((one) => one.trim()).filter(Boolean);
-/** What someone chose, but is not on offer any more. `write` refuses it. */
-const GONE = 'Choose again';
-
 const partOf = (copy: FormCopy | null, id: string) => copy?.parts.find((one) => one.id === id);
-/** What GameBanana calls these choices, or null when one of them is not in its form. */
-function labelsOf(copy: FormCopy | null, id: string, ending: string, chosen: string[]): string[] | null {
+/** What the form offers here, with what GameBanana calls it. */
+function optionsOf(copy: FormCopy | null, id: string, ending: string): Map<string, string> {
   const part = partOf(copy, id);
-  const options = new Map(part?.fields.find((one) => one.name === part.name + ending)?.options);
+  return new Map(part?.fields.find((one) => one.name === part.name + ending)?.options);
+}
+/** What these choices are called, or null when one of them is not in the form. */
+function labelsOf(copy: FormCopy | null, id: string, ending: string, chosen: string[]): string[] | null {
+  const options = optionsOf(copy, id, ending);
   const labels = chosen.map((one) => options.get(one));
   return labels.every((one) => one !== undefined) ? labels : null;
 }
@@ -103,7 +105,7 @@ const choice = (id: string, before: [value: string, label: string][]): Plain => 
   shown(values, copy) {
     const now = copy ? valueOf(id, values, copy) : (values.plain[id] ?? before[0]![0]);
     const label = copy ? partOf(copy, id)?.fields[0]?.options.find(([value]) => value === now)?.[1] : (before.find(([value]) => value === now)?.[1] ?? 'Chosen');
-    return label ?? (now && GONE);
+    return label ?? (now && 'Choose again');
   },
 });
 const isOn: [string, string] = ['true', 'Enabled'];
@@ -114,27 +116,14 @@ const NONE = '0';
 const LOCKS: Record<string, string> = { PortfolioImage: 'Portfolio', PortfolioToggle: 'Portfolio', AnalyticsToggle: 'Analytics', DownloadLogMode: 'Download Log' };
 const lockedIn = (copy: FormCopy) => copy.parts.filter((one) => one.locked);
 
-/** Headings with someone in them, and their people, as `write` sends them. */
-const groupsIn = ({ credits }: PostValues) =>
-  credits
-    .map(({ name, people }) => ({ name: name.trim(), people: people.map((one) => ({ ...one, name: one.name.trim(), role: one.role.trim() })).filter((one) => one.name || one.role || one.url.trim() || one.member) }))
-    .filter((one) => one.people.length);
-function stopsCredits(values: PostValues): string {
-  const groups = groupsIn(values);
-  return [
-    ...(groups.every((one) => one.name) ? [] : ['Give every heading a name.']),
-    ...(groups.every((one) => one.people.every((person) => person.name)) ? [] : ['Give everyone in the credits a name.']),
-  ].join(' ');
-}
 function adviseCredits(values: PostValues): string {
-  const groups = groupsIn(values);
+  const groups = creditsIn(values);
   const hasOthers = groups.some((one) => ['Original Authors', 'Included Work'].includes(one.name));
   if (values.who && !hasOthers && values.others !== 'no') return values.others === 'yes' ? 'Add what others made, with their name.' : 'Say whether anything in it is made by someone else.';
   const bare = groups.flatMap((one) => one.people).filter((one) => !one.role && !one.me).map((one) => one.name);
   return bare.length ? `Say what ${bare.slice(0, 2).join(' and ')}${bare.length > 2 ? ` and ${bare.length - 2} more` : ''} made.` : '';
 }
 
-const needsIn = ({ requirements }: PostValues) => requirements.map((one) => ({ ...one, name: one.name.trim(), url: one.url.trim() })).filter((one) => one.name || one.url);
 function adviseNeeds(values: PostValues): string {
   if (!values.needs) return 'Say whether people need something else first. Otherwise they only find out when it does not work.';
   if (values.needs === 'no') return '';
@@ -144,9 +133,12 @@ function adviseNeeds(values: PostValues): string {
   return bare.length ? `Add a link for ${bare.map((one) => one.name).join(' and ')}, so people can find it.` : '';
 }
 
+/** In capitals, and with more letters from A to Z than anything else. */
+const isLoud = (title: string) => title.length > 7 && title === title.toUpperCase() && (title.match(/[A-Z]/g)?.length ?? 0) * 2 > title.replace(/\s/g, '').length;
 function adviseTitle({ title }: PostValues): string {
-  if (/\bv?\d+\.\d+/i.test(title)) return 'Leave the version out of the title. It has its own place, and there it changes with every update.';
-  if (title.length > 7 && title === title.toUpperCase() && /[A-Z]/.test(title)) return 'A title in capitals is hard to read in a list.';
+  // "1.5x" is a size.
+  if (/\bv?\d+\.\d+(?!\d*x)/i.test(title)) return 'Leave the version out of the title. It has its own place, and there it changes with every update.';
+  if (isLoud(title)) return 'A title in capitals is hard to read in a list.';
   return /[[({]?\b(update|updated|new|wip)\b[\])}]/i.test(title) ? 'Leave words such as "Update" out. GameBanana already shows when it was updated.' : '';
 }
 
@@ -192,7 +184,7 @@ export const PARTS: Record<PartKey, PartInfo> = {
   reqs: {
     ids: ['Requirements'], title: 'Requirements', about: 'Does it need anything besides the game? It shows below your files.',
     filled: (values) => values.needs === 'no' || needsIn(values).length > 0,
-    stops: (values) => (values.needs !== 'no' && needsIn(values).some((one) => !one.name) ? 'Give every requirement a name.' : ''),
+    stops: halfNeeds,
     advice: adviseNeeds,
     shown: ({ needs, requirements }) => (needs === 'no' ? 'Only the game' : cut(namesIn(requirements.map((one) => one.name)).join(', '))),
   },
@@ -259,10 +251,10 @@ export const PARTS: Record<PartKey, PartInfo> = {
   },
   authors: {
     ids: ['SubmissionAuthors', 'WhoIsTheCreator'], title: 'Authors', about: 'The credits on your post, for people and for things you used. They show in this order, below these headings.', need: 'who made it',
-    filled: (values) => values.who !== '' && groupsIn(values).length > 0,
-    stops: stopsCredits,
+    filled: (values) => values.who !== '' && creditsIn(values).length > 0,
+    stops: halfCredits,
     advice: adviseCredits,
-    shown: (values) => cut(namesIn(groupsIn(values).flatMap((one) => one.people.map((person) => person.name))).join(', ')),
+    shown: (values) => cut(namesIn(creditsIn(values).flatMap((one) => one.people.map((person) => person.name))).join(', ')),
   },
   port: {
     ids: ['Ported'], title: 'Is this a port?', about: 'A port has parts that come out of another game.', need: 'whether it is a port',
@@ -283,12 +275,12 @@ export const PARTS: Record<PartKey, PartInfo> = {
   license: {
     ids: ['License', 'LicenseChecklist'], title: 'License', about: 'What others may do with your work. Choose one and the text and the checklist are filled in for you.',
     filled: ({ license: { id } }) => id !== '',
-    stops: ({ license: { id, own } }) => (id === 'own' && !inLicense(own).text && !inLicense(own).isFilled ? 'Write or paste the text of your license.' : ''),
+    stops: halfLicense,
     advice: ({ license: { id } }) => (id ? '' : 'Without your own choice it gets CC BY-NC-ND 4.0: others may share it with your name on it, but not change it or sell it.'),
     shown: ({ license: { id, own } }) => (id === 'own' ? cut(inLicense(own).text) || 'Your own text' : (licenseOf(id)?.name ?? 'CC BY-NC-ND 4.0')),
   },
   paid: { title: 'Paid Content', about: 'Whether people have to pay for all or part of it.', ...choice('PaidContent', [['free', 'Free'], ['freemium', 'Freemium'], ['paid', 'Paid']]) },
-  comments: { title: 'Comments Mode', about: 'Who can write below your post.', ...choice('CommentsMode', [['open', 'Open'], ['buddies', 'Buddies'], ['authors', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']]) },
+  comments: { title: 'Comments Mode', about: 'Who can write below your post.', ...choice('CommentsMode', [['open', 'Open'], ['buddies', 'Buddies'], ['creator', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']]) },
   asks: {
     ids: ['CommentInstructions'], title: 'Comment Instructions', about: 'A note above the comment box, for example what you want feedback on.',
     filled: ({ asks }) => inAsks(asks).isFilled,
@@ -323,14 +315,69 @@ const ORDER = STEPS.flatMap((one) => one.parts);
 const LISTS: PartKey[] = ['studio', 'jam', 'contest', 'wip', 'project'];
 const CHOICES: PartKey[] = [...LISTS, 'paid', 'comments', 'issues', 'donations', 'ripe', 'toc'];
 
+/** The lists of which several can be chosen. */
+const SEVERAL: Partial<Record<PartKey, { ending: string; chosen(values: PostValues): string[]; keep(values: PostValues, left: string[]): Partial<PostValues> }>> = {
+  ratings: { ending: '[]', chosen: ({ ratings }) => ratings, keep: (_, ratings) => ({ ratings }) },
+  helpers: { ending: '[]', chosen: ({ helpers }) => helpers, keep: (_, helpers) => ({ helpers }) },
+  oneclick: { ending: '[managers][]', chosen: ({ oneclick }) => oneclick.managers, keep: ({ oneclick }, managers) => ({ oneclick: { ...oneclick, managers } }) },
+};
+/** Those that are still on offer, and how many are not. Null for other parts. */
+function leftOf(part: PartKey, values: PostValues, copy: FormCopy): { left: string[]; gone: number } | null {
+  const several = SEVERAL[part];
+  if (!several) return null;
+  const options = optionsOf(copy, PARTS[part].ids[0]!, several.ending);
+  const chosen = several.chosen(values);
+  const left = chosen.filter((one) => !one.trim() || options.has(one.trim()));
+  return { left, gone: chosen.length - left.length };
+}
+
+/** Why this part cannot be sent as it is now, in a sentence, or empty. The same as what `write` refuses. */
+export function stopped(part: PartKey, values: PostValues, copy: FormCopy | null): string {
+  const half = PARTS[part].stops?.(values);
+  if (half || !copy) return half ?? '';
+  const why = PARTS[part].ids.map((id) => refusal(copy, values, id)).find(Boolean) ?? '';
+  const gone = why === CHOOSE_AGAIN && leftOf(part, values, copy)?.gone;
+  return gone ? `${gone === 1 ? 'One of these is' : `${gone} of these are`} no longer there.` : why;
+}
+
+/** The values behind each of GameBanana's parts that is not in `plain`. */
+const BEHIND: Record<string, (keyof PostValues)[]> = {
+  Name: ['title'], Category: ['category'], Article: ['body'], Description: ['subtitle'], Version: ['version'],
+  CommentInstructions: ['asks'], DevNotes: ['notes'], InstallationInstructions: ['install'],
+  ContentRatings: ['ratings'], Ported: ['port'], WhoIsTheCreator: ['who'], SubmissionAuthors: ['credits'], ContributingStudios: ['helpers'],
+  Screenshots: ['pictures'], Files: ['files'], EmbeddedMedia: ['media'], AlternateFileSources: ['alt'], Tags: ['tags'],
+  Requirements: ['needs', 'requirements'], AiUsage: ['ai'], OCMMSupport: ['oneclick'],
+};
+function emptied(id: string, { license }: PostValues): Partial<PostValues> {
+  // Without a license its text is not sent, so a text of one's own can stay.
+  if (id === 'License' || id === 'LicenseChecklist') return { license: { ...license, id: '' } };
+  const empty = emptyValues();
+  return Object.fromEntries((BEHIND[id] ?? []).map((key) => [key, empty[key]]));
+}
+/** The values without what GameBanana has no place for any more in this part. The same object when there is nothing to take out, such as for what is filled in halfway. */
+export function withoutGone(part: PartKey, values: PostValues, copy: FormCopy | null): PostValues {
+  if (!copy) return values;
+  let now = values;
+  for (const id of PARTS[part].ids) {
+    const why = refusal(copy, now, id);
+    if (!why) continue;
+    const several = why === CHOOSE_AGAIN && leftOf(part, now, copy);
+    if (id in now.plain) now = { ...now, plain: Object.fromEntries(Object.entries(now.plain).filter(([one]) => one !== id)) };
+    else if (several && several.gone > 0) now = { ...now, ...SEVERAL[part]!.keep(now, several.left) };
+    else if (why === GONE) now = { ...now, ...emptied(id, now) };
+  }
+  return now;
+}
+
 /** Whether to show this part. Until the form is there, a list to choose from and what is locked are not. */
 export function isThere(part: PartKey, values: PostValues, copy: FormCopy | null): boolean {
   if (part === 'locked') return copy !== null && lockedIn(copy).length > 0;
   const isList = LISTS.includes(part);
   if (!copy) return !isList;
   const own = copy.parts.filter((one) => PARTS[part].ids.includes(one.id) && !one.locked);
+  // What was filled in stays in sight, whether it can be sent or not.
+  if (stopped(part, values, copy)) return true;
   if (!isList) return own.length > 0;
-  // What was chosen is sent, so it stays in sight.
   if (own.length && (values.plain[own[0]!.id] ?? NONE) !== NONE) return true;
   if (part === 'studio' && values.who === 'them') return false;
   return own.some((one) => one.fields[0]?.options.some(([value]) => value !== NONE));
@@ -342,9 +389,9 @@ function isRequired(part: PartKey, copy: FormCopy | null): boolean {
 }
 const hasAnswer = (part: PartKey, values: PostValues, copy: FormCopy | null) => PARTS[part].filled(values) || (CHOICES.includes(part) && valueOf(PARTS[part].ids[0]!, values, copy) !== '');
 
-/** What keeps it from being posted, in the order of the steps: what is required and empty, and what `stops`. */
+/** What keeps it from being posted, in the order of the steps: what is required and empty, and what is `stopped`. */
 export const missing = (values: PostValues, copy: FormCopy | null): PartKey[] =>
-  ORDER.filter((part) => isThere(part, values, copy) && ((isRequired(part, copy) && !hasAnswer(part, values, copy)) || PARTS[part].stops?.(values)));
+  ORDER.filter((part) => isThere(part, values, copy) && ((isRequired(part, copy) && !hasAnswer(part, values, copy)) || stopped(part, values, copy)));
 
 /** What would make it better, in the order of the steps. Without what was left out, and what is missing anyway. */
 export function wanted(values: PostValues, skipped: string[], copy: FormCopy | null): { part: PartKey; why: string }[] {
