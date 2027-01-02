@@ -130,6 +130,13 @@ test('what cannot be read is left out of the tags', async () => {
   expect(await tagsFor(30)).toEqual([]);
 });
 
+test('tags of which none can be read are not taken for an empty library', async () => {
+  stubFetch({ '/responders/sar': page({ All: { Style: [1, 2] } }) });
+  await expect(tagsFor(30)).rejects.toThrow();
+  stubFetch({ '/responders/sar': page({ All: { Style: ['Custom'] } }) });
+  expect(await tagsFor(30)).toEqual([['Style', ['Style: Custom']]]);
+});
+
 const profile = (id: number, ...needs: unknown[]) => json({ _idRow: id, _sName: `Post ${id}`, _aRequirements: needs });
 const LATEST = 'Member/5/Submissions/Sublog';
 
@@ -143,13 +150,25 @@ test('requirements of the five latest posts that can have them, each once', asyn
     'Sound/7/ProfilePage': profile(7, ['Player', '']),
   });
   expect(await earlierNeeds(5)).toEqual([
-    { name: 'Loader', url: 'https://loader.example' },
-    { name: 'Hedge', url: 'https://gamebanana.com/tools/1' },
-    { name: 'Player', url: '' },
+    { name: 'Loader', url: 'https://loader.example', level: '', state: '' },
+    { name: 'Hedge', url: 'https://gamebanana.com/tools/1', level: '', state: 'Installed' },
+    { name: 'Player', url: '', level: '', state: '' },
   ]);
   const asked = addresses(fetch);
   expect(asked).toHaveLength(6);
   expect([asked[0]!.searchParams.get('_sSort'), asked[0]!.searchParams.get('_sDirection')]).toEqual(['date', 'DESC']);
+});
+
+test('an earlier requirement keeps what had to be done with it', async () => {
+  stubFetch({
+    [LATEST]: () => answer([post('Mod', 2, 'A')]),
+    'Mod/2/ProfilePage': profile(2, ['Big Numbers', '', 'Uninstalled'], ['Bloom', '', 'Recommended', '', 'Off'], ['Odd', '', 'Sideways']),
+  });
+  expect(await earlierNeeds(5)).toEqual([
+    { name: 'Big Numbers', url: '', level: '', state: 'Uninstalled' },
+    { name: 'Bloom', url: '', level: 'Recommended', state: 'Off' },
+    { name: 'Odd', url: '', level: '', state: '' },
+  ]);
 });
 
 test('earlier requirements are remembered until the member posts something', async () => {

@@ -2,7 +2,7 @@ import { plainText } from '../nav/html';
 import { addressOf } from './address';
 import type { FormCopy, FormField, FormPart } from './copy';
 import { licenseOf } from './licenses';
-import type { NeedState, Person, PostValues } from './values';
+import type { Need, NeedState, Person, PostValues } from './values';
 
 // Puts what someone filled in in the copy of GameBanana's form. A part without a value stays exactly as the form has it.
 
@@ -34,8 +34,9 @@ interface Known {
 }
 
 const NOT_CHOSEN = '< select >';
-const LEVELS = ['Required', 'Recommended'];
-const STATES: NeedState[] = ['Installed', 'Uninstalled', 'Present', 'Absent', 'Enabled', 'Disabled', 'On', 'Off', 'True', 'False'];
+/** GameBanana's two lists for a requirement, in its order. */
+export const LEVELS: Need['level'][] = ['Required', 'Recommended'];
+export const STATES: NeedState[] = ['Installed', 'Uninstalled', 'Present', 'Absent', 'Enabled', 'Disabled', 'On', 'Off', 'True', 'False'];
 const PERSON = ['[author_userids][]', '[author_names][]', '[author_offsite_urls][]', '[author_roles][]'];
 const NEED = ['[_aDescriptions][]', '[_aUrls][]', '[_aActions][]', '[_aActionRecommendations][]'];
 const RIGHTS = [1, 2, 3, 4, 5, 6, 7].map((i) => `[_aOptions][${i}]`);
@@ -112,7 +113,7 @@ function writeNeeds(part: FormPart, { values }: Input): Result {
   /** GameBanana counts its choices from 1. */
   const choice = (choices: string[], chosen: string) => (chosen ? String(choices.indexOf(chosen) + 1) : NOT_CHOSEN);
   return halfNeeds(values) || rows(part, needsIn(values).map((one) => {
-    const fields = [one.name, one.url, choice(LEVELS, one.level), choice(STATES, one.kind === 'other' ? '' : one.state)];
+    const fields = [one.name, linkOf(one.url), choice(LEVELS, one.level), choice(STATES, one.kind === 'other' ? '' : one.state)];
     return Object.fromEntries(NEED.map((ending, at) => [ending, fields[at]!]));
   }));
 }

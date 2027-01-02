@@ -1122,3 +1122,467 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Requirements, category, ratings and tags */
+.add-seg {
+  display: inline-flex;
+  gap: 4px;
+
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 4px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  label:hover {
+    background: var(--over);
+    color: var(--text);
+  }
+
+  label:has(:checked) {
+    background: var(--tint);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  label:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.add-suggest {
+  position: relative;
+  display: block;
+
+  ul {
+    position: absolute;
+    inset: calc(100% + 4px) 0 auto;
+    z-index: 3;
+    max-height: 290px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  li {
+    padding: 7px 10px;
+    border-radius: 4px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  li:hover,
+  li[aria-selected='true'] {
+    background: var(--over);
+  }
+
+  li small {
+    color: var(--muted);
+  }
+
+  > small {
+    margin-top: 4px;
+  }
+}
+
+.add-needs {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+
+  > li {
+    min-width: 0;
+    padding: 12px 12px 12px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--card);
+    cursor: grab;
+  }
+}
+
+.browse :is(.add-needs, .add-lines) input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.add-need-top {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+
+  > .icon,
+  > .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  > .icon {
+    margin-top: 11px;
+    color: var(--muted);
+  }
+
+  > :is(input, .add-suggest) {
+    /* Of the same width, whether it is a field or has one inside. */
+    flex: 1 1 100px;
+    min-width: 0;
+  }
+}
+
+.add-need-does {
+  display: flex;
+  margin: 3px 0;
+}
+
+.add-need-is {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 10px 0 0 28px;
+
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.add-need-words {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.browse .add-need-words select {
+  width: auto;
+  height: 34px;
+}
+
+.add-more-of {
+  margin: 16px 0 6px;
+}
+
+.add-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+
+  button {
+    display: grid;
+    align-content: start;
+    padding: 10px 12px;
+    border: 1.5px dashed #4a4a4a;
+    border-radius: var(--radius);
+    text-align: left;
+  }
+
+  button:hover {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+
+  b {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .icon,
+  .icon svg {
+    width: 15px;
+    height: 15px;
+    color: var(--accent);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.add-earlier,
+.add-managers {
+  margin-top: 12px;
+}
+
+.add-none-yet {
+  margin-top: 8px;
+}
+
+.add-cat-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 10px;
+
+  .add-path {
+    flex: 1;
+  }
+
+  .add-find {
+    flex: none;
+    width: 280px;
+    /* Also when nothing is chosen yet, so that it never moves. */
+    margin-left: auto;
+  }
+
+  .add-find > .icon {
+    top: 10px;
+  }
+}
+
+.browse .add-cat-top .add-find input {
+  height: 40px;
+}
+
+.add-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: -8px;
+
+  button {
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 4px;
+    color: var(--muted);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  button:hover {
+    background: var(--raised);
+    color: var(--text);
+  }
+
+  [aria-current] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .icon,
+  .icon svg {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+}
+
+.add-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+
+  [aria-current] {
+    color: var(--text);
+  }
+
+  .btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+
+.add-cat-say {
+  margin-bottom: 10px;
+}
+
+.add-tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 8px;
+  max-height: 318px;
+  /* Room for the focus border, which the box would cut off. */
+  margin: 0 -4px;
+  padding: 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+
+  + p {
+    margin-top: 10px;
+  }
+}
+
+.add-tile {
+  display: flex;
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+
+  &.is-chosen {
+    border-color: var(--accent);
+    background: var(--notice);
+  }
+
+  button {
+    border-radius: var(--radius);
+  }
+
+  button:hover {
+    background: var(--hover);
+  }
+
+  button:first-child {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    padding: 7px 10px;
+    line-height: 1.3;
+    text-align: left;
+  }
+
+  img,
+  i {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+
+  i {
+    border-radius: 4px;
+    background: var(--raised);
+  }
+
+  span {
+    min-width: 0;
+  }
+
+  small {
+    margin-top: 2px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .add-inside {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    min-width: 40px;
+    padding: 0 10px;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .add-inside:hover {
+    color: var(--text);
+  }
+
+  .icon,
+  .icon svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.add-own-tag {
+  display: flex;
+  gap: 8px;
+  max-width: 340px;
+  margin-top: 10px;
+
+  .btn {
+    flex: none;
+  }
+
+  + p {
+    margin-top: 6px;
+  }
+}
+
+.add-group-of {
+  margin: 14px 0 6px;
+}
+
+@media (max-width: 759px) {
+  .add-need-top {
+    flex-wrap: wrap;
+    align-items: center;
+
+    > .icon {
+      margin-top: 0;
+    }
+
+    > :is(input, .add-suggest) {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
+
+  .add-need-does {
+    margin: 0 0 0 auto;
+  }
+
+  .add-need-is {
+    margin-left: 0;
+  }
+
+  .add-need-words {
+    margin-left: 0;
+  }
+
+  .add-picks,
+  .add-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Where each one is needs the room. */
+  .add-tiles.is-found {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-tile button:first-child {
+    gap: 8px;
+    padding: 7px 0 7px 8px;
+  }
+
+  .add-tile :is(img, i) {
+    width: 26px;
+    height: 26px;
+  }
+
+  .add-tile .add-inside {
+    min-width: 34px;
+    padding: 0 6px;
+  }
+
+  .add-cat-top .add-path {
+    flex: 1 0 100%;
+  }
+
+  .add-cat-top .add-find {
+    width: 100%;
+    max-width: none;
+  }
+}

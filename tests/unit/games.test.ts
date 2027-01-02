@@ -107,7 +107,7 @@ test('the way to a category five levels deep, and to one that has others inside'
 test('every category, however deep, with its way', async () => {
   const { asked } = stubTree(DEEP);
   const found: Category[][] = [];
-  await allCategories('Mod', [root(1, 'Skins', 2), root(8, 'Maps')], (paths) => found.push(...paths));
+  expect(await allCategories('Mod', [root(1, 'Skins', 2), root(8, 'Maps')], (paths) => found.push(...paths))).toBe(true);
   expect(found.map((path) => namesOf(path)!.join(' / '))).toEqual([
     'Skins', 'Maps', 'Skins / Characters', 'Skins / Empty', 'Skins / Characters / Ann', 'Skins / Characters / Ann / Suits', 'Skins / Characters / Ann / Suits / Red', 'Skins / Characters / Ann / Suits / Blue',
   ]);
@@ -134,7 +134,8 @@ test('categories are asked four at a time, and one that fails leaves the others'
   });
   const roots = [1, 2, 3, 4, 5, 6].map((id) => root(id, `Root ${id}`, 1));
   const found: Category[][] = [];
-  await allCategories('Mod', roots, (paths) => found.push(...paths));
+  // Number 4 could not be loaded.
+  expect(await allCategories('Mod', roots, (paths) => found.push(...paths))).toBe(false);
   expect(found.slice(6).map((path) => path.at(-1)!.id)).toEqual([10, 20, 30, 50, 60]);
   expect(most).toBe(4);
   queryClient.clear();
@@ -150,7 +151,7 @@ test('leaving the page stops the search through categories', async () => {
     const turn = new AbortController();
     const { asked } = stubTree(DEEP, (parent) => parent === 2 && turn.abort());
     const found: Category[][] = [];
-    expect((await search(turn.signal, (paths) => found.push(...paths))) ?? null).toBeNull();
+    expect(await search(turn.signal, (paths) => found.push(...paths))).toBeFalsy();
     expect(asked()).toEqual([1, 2]);
     expect(found.every((path) => path.length < 3)).toBe(true);
   }

@@ -18,7 +18,7 @@ const props = defineProps<{
   whenGone: () => void;
 }>();
 const form = useForm();
-const { values, copy, said, open, advice, whyOf, tried, unfolded, target, game } = form;
+const { values, copy, said, open, advice, whyOf, tried, unfolded, target, game, shown } = form;
 
 const info = PARTS[props.part];
 const field = FIELDS[props.part];
@@ -67,7 +67,7 @@ watch(target, meet, { flush: 'post' });
 </script>
 
 <template>
-  <component :is="isOpen ? PartBox : FoldRow" ref="box" v-bind="isOpen ? { title: info.title, mark } : { title: info.title, value: info.shown(values, copy), quiet: !isFilled, hint: part === 'media' ? 'Recommended' : '', open: unfold, 'onUpdate:open': (to: boolean) => (unfold = to) }">
+  <component :is="isOpen ? PartBox : FoldRow" ref="box" v-bind="isOpen ? { title: info.title, mark } : { title: info.title, value: shown(part), quiet: !isFilled, hint: part === 'media' ? 'Recommended' : '', open: unfold, 'onUpdate:open': (to: boolean) => (unfold = to) }">
     <template #about>{{ info.about }}<template v-if="more">{{ ' ' }}<a class="link" target="_blank" :href="gb(more[1])">{{ more[0] }}</a></template></template>
     <p v-for="(message, i) in messages" :id="`${id}-said-${i}`" :key="message" role="alert" class="bad add-said">{{ message }}</p>
     <div v-if="why" role="alert" class="bad add-said">

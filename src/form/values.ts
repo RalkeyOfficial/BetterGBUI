@@ -15,6 +15,9 @@ export type NeedKind = 'mod' | 'file' | 'setting' | 'other';
 export type NeedState = 'Installed' | 'Uninstalled' | 'Present' | 'Absent' | 'Enabled' | 'Disabled' | 'On' | 'Off' | 'True' | 'False';
 export interface Need { id: string; kind: NeedKind; name: string; url: string; level: '' | 'Required' | 'Recommended'; state: '' | NeedState }
 
+/** One of the categories on the way to the chosen one. */
+export interface Place { id: number; name: string; /** How many categories it has inside. */ inside: number }
+
 /** With the name of the user's own file. The note says what was done to it, such as converting it. */
 export interface Picture { id: string; name: string; caption: string; note?: string }
 export interface PostFile { id: string; name: string; size: number; about: string; version: string }
@@ -26,6 +29,8 @@ export type AiLevel = 'na' | 'no' | 'mi' | 'mo' | 'ma';
 export interface PostValues {
   title: string;
   category: number;
+  /** The categories it is in, from the top, and then itself. Ours, because the form only knows the number. */
+  way: Place[];
   subtitle: string;
   version: string;
   /** HTML, as are the three below it. */
@@ -57,6 +62,8 @@ export interface PostValues {
   media: string[];
   alt: { url: string; name: string }[];
   tags: string[];
+  /** Those of the tags that came from the library of a category, which is ours. */
+  library: string[];
   needs: '' | 'yes' | 'no';
   requirements: Need[];
   ai: Partial<Record<Area, AiLevel>>;
@@ -66,12 +73,12 @@ export interface PostValues {
 }
 
 export const emptyValues = (): PostValues => ({
-  title: '', category: 0, subtitle: '', version: '',
+  title: '', category: 0, way: [], subtitle: '', version: '',
   body: '', asks: '', notes: '', install: '',
   ratings: [], unrated: false,
   port: '', who: '', others: '', credits: [], helpers: [],
   license: { id: '', name: '', own: '', rights: ['', '', '', '', '', '', ''] },
-  pictures: [], files: [], media: [], alt: [], tags: [],
+  pictures: [], files: [], media: [], alt: [], tags: [], library: [],
   needs: '', requirements: [],
   ai: {},
   oneclick: { mode: '', managers: [] },

@@ -52,6 +52,13 @@ const RATINGS: Options = [
 const AREAS = ['art', 'code', 'audio', 'concept', 'profile'];
 const LEVELS = ['na', 'no', 'mi', 'mo', 'ma'];
 const LICENSE = nameOf('LicenseChecklist');
+const MODES: Options = [['enable_all', 'Enable all (including future mod managers)'], ['disable_all', 'Disable all']];
+/** A game that has mod managers, such as Genshin Impact. Their form offers to choose some of them. */
+const MANAGED = 11;
+const MANAGERS: Options = [['mm1', 'Blue Manager'], ['mm2', "Ann's &lt;Folder&gt;"], ['mm3', 'JASM+']];
+const mode = ([value, label]: Options[number]) => `<input type="radio" id="OCMMSupportMode_${value}" name="${nameOf('OCMMSupport')}[mode]" value="${value}" class="OCMMSupportMode"/><label for="OCMMSupportMode_${value}">${label}</label>`;
+const managers = `<li>${mode(['enable_specific', 'Only selected mod managers'])}<ul class="CheckboxList OCMMSupportManagerList IsHidden">${MANAGERS.map(([value, label]) => `
+  <li><input type="checkbox" id="OCMMSupportManager_${value}" name="${nameOf('OCMMSupport')}[managers][]" value="${value}" /><label for="OCMMSupportManager_${value}"><img class="OCMMSupportManagerIcon" src="${SITE}/pictures/${value}.png" alt=""/> ${label} <a href="${SITE}/tools/${value.slice(2)}" target="_blank"><spriteicon class="EditorIcon LinkIcon"></spriteicon></a></label></li>`).join('')}</ul></li>`;
 
 const parts = (game: number) => [
   needed('Name', 'Mod Title', 'A short name that says what it is.', line('Name', 50)),
@@ -98,7 +105,7 @@ const parts = (game: number) => [
   locked('PortfolioToggle', 'Portfolio Inclusion', 'Shows it in your portfolio.', 'Portfolio'),
   locked('DownloadLogMode', 'Download Log', 'Shows who downloaded it.', 'Download Logs'),
   part('PaidContent', 'Paid Content', 'Whether some of it costs money.', one('PaidContent', 'free', [['free', 'Free'], ['freemium', 'Freemium'], ['paid', 'Paid']])),
-  part('OCMMSupport', '1-Click Support', 'Which programs can install it.', `<ul>${[['enable_all', 'Enable all (including future mod managers)'], ['disable_all', 'Disable all']].map(([value, label]) => `<li><input type="radio" id="OCMMSupportMode_${value}" name="${nameOf('OCMMSupport')}[mode]" value="${value}"><label for="OCMMSupportMode_${value}">${label}</label></li>`).join('')}</ul>`),
+  part('OCMMSupport', '1-Click Support', 'Which programs can install it.', `<div class="OCMMSupport"><ul class="RadioList OCMMSupportModes">${MODES.map((one) => `<li>${mode(one)}</li>`).join('')}${game === MANAGED ? managers : ''}</ul></div>`),
 ];
 
 /** GameBanana's own file with helpers, which the scripts inside the page need. */

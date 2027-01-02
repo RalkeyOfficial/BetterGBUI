@@ -12,6 +12,7 @@ import { account, reloadAccount } from '../account';
 import { goTo, guardLeaving, setAddress, useAddress } from '../views/router';
 import { answerOf, missing, PARTS, type PartKey, STEPS, stopped, wanted } from './parts';
 import { CHECK, hashOf, isEmpty, placeAt, stepOf } from './steps';
+import { nameOfWay, useCategory } from './useCategory';
 import { useFiles } from './useFiles';
 import { usePictures } from './usePictures';
 import { useUploads } from './useUploads';
@@ -33,6 +34,10 @@ export interface FormState {
   attached: ReturnType<typeof useFiles>;
   /** Those inside the long texts. */
   pictures: ReturnType<typeof usePictures>;
+  /** The chosen category with those it is in, and how to choose another. */
+  category: ReturnType<typeof useCategory>;
+  /** What is filled in for a part, in one line. */
+  shown(part: PartKey): string;
   /** Opens a part, wherever it is. */
   go(part: PartKey): void;
 }
@@ -264,6 +269,9 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     if (!all.every(isSame)) said.value = Object.fromEntries(all.filter(isSame));
   }, { deep: true });
 
+  const category = useCategory(model, values);
+  const shown = (part: PartKey) => (part === 'category' && nameOfWay(category.path.value)) || PARTS[part].shown(values.value, copy.value);
+
   const pictures = usePictures(values);
   const limits = () => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null);
   const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, isLoading: () => opening.value.is === 'loading', uploads: useUploads(limits) });
@@ -309,7 +317,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const needOf = (part: PartKey) => (stuckIn(part) ? '' : PARTS[part].need) || PARTS[part].title;
   const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${needOf(part)}.`;
 
-  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, copy, opening, reopen, step, said, attached, pictures, go, open, advice, whyOf, needOf, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, forget };
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, copy, opening, reopen, step, said, attached, pictures, category, shown, go, open, advice, whyOf, needOf, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, forget };
   provide(FORM, form);
   return form;
 }

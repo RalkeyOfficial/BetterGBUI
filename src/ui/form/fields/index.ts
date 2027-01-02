@@ -1,12 +1,17 @@
 import type { Component } from 'vue';
 import type { PartKey } from '../parts';
+import CategoryField from './CategoryField.vue';
 import ChoiceField from './ChoiceField.vue';
 import FilesField from './FilesField.vue';
 import LineField from './LineField.vue';
 import LinesField from './LinesField.vue';
 import LockedField from './LockedField.vue';
+import NeedsField from './NeedsField.vue';
+import OneClickField from './OneClickField.vue';
 import PickField from './PickField.vue';
 import PicturesField from './PicturesField.vue';
+import RatingsField from './RatingsField.vue';
+import TagsField from './TagsField.vue';
 import TextField from './TextField.vue';
 
 interface Field {
@@ -40,4 +45,9 @@ export const FIELDS: Partial<Record<PartKey, Field>> = {
   wip: { is: PickField, props: { id: 'Wip', label: 'WiP' } },
   project: { is: PickField, props: { id: 'Project', label: 'Project' } },
   locked: { is: LockedField },
+  reqs: { is: NeedsField, several: true },
+  oneclick: { is: OneClickField, several: true },
+  category: { is: CategoryField, several: true },
+  ratings: { is: RatingsField, several: true },
+  tags: { is: TagsField, several: true },
 };

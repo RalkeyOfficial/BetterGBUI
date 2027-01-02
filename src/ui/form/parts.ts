@@ -123,6 +123,12 @@ export const KNOWN_CHOICES: Record<string, Choices> = {
   Wip: orNone('No WiP'),
   Project: orNone('No project'),
 };
+/** The ratings of GameBanana until the form is there. */
+export const KNOWN_RATINGS: Choice[] = [
+  ['cp', 'Crude or Profane'], ['st', 'Sexual Themes'], ['sc', 'Sexual Content'], ['bg', 'Blood and Gore'], ['au', 'Alcohol Use'],
+  ['tu', 'Tobacco Use'], ['du', 'Drug Use'], ['ps', 'Flashing Lights & Patterns'], ['sa', 'Skimpy Attire'], ['lp', 'Lewd Angles & Poses'],
+  ['pn', 'Partial Nudity'], ['nu', 'Full Nudity'], ['iv', 'Intense Violence'], ['ft', 'Fetishistic'], ['rp', 'Rating Pending'],
+];
 /** A part with one choice. */
 function choice(id: string): Plain {
   const { first, choices } = KNOWN_CHOICES[id]!;
@@ -366,10 +372,10 @@ export function stopped(part: PartKey, values: PostValues, copy: FormCopy | null
 
 /** The values behind each of GameBanana's parts that is not in `plain`. */
 const BEHIND: Record<string, (keyof PostValues)[]> = {
-  Name: ['title'], Category: ['category'], Article: ['body'], Description: ['subtitle'], Version: ['version'],
+  Name: ['title'], Category: ['category', 'way'], Article: ['body'], Description: ['subtitle'], Version: ['version'],
   CommentInstructions: ['asks'], DevNotes: ['notes'], InstallationInstructions: ['install'],
   ContentRatings: ['ratings'], Ported: ['port'], WhoIsTheCreator: ['who'], SubmissionAuthors: ['credits'], ContributingStudios: ['helpers'],
-  Screenshots: ['pictures'], Files: ['files'], EmbeddedMedia: ['media'], AlternateFileSources: ['alt'], Tags: ['tags'],
+  Screenshots: ['pictures'], Files: ['files'], EmbeddedMedia: ['media'], AlternateFileSources: ['alt'], Tags: ['tags', 'library'],
   Requirements: ['needs', 'requirements'], AiUsage: ['ai'], OCMMSupport: ['oneclick'], License: ['license'], LicenseChecklist: ['license'],
 };
 function emptied(id: string, { license }: PostValues): Partial<PostValues> {

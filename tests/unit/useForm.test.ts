@@ -179,3 +179,41 @@ test('posting does not wait for a form that could not be loaded', async () => {
   form.opening.value = { is: 'failed' };
   expect([await end, await why]).toEqual(['posted', "GameBanana's form is not there, so nothing can be uploaded. Load it again first."]);
 });
+
+const way = (...names: string[]) => names.map((name, i) => ({ id: i + 1, name, inside: 1 }));
+
+test('the way to the chosen category is known without asking, also after a reload', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  expect([form.category.path.value, form.shown('category')]).toEqual([[], '']);
+  form.category.choose(way('Character Skins', 'Sunbringer'));
+  expect(form.values.value.category).toBe(2);
+  expect(form.category.path.value.map(({ name }) => name)).toEqual(['Character Skins', 'Sunbringer']);
+  expect(form.shown('category')).toBe('Character Skins > Sunbringer');
+  const values = JSON.parse(JSON.stringify(form.values.value));
+  page.unmount();
+  page = mount({ setup: () => ((form = startForm({ model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game: { id: 3, name: 'Celeste', icon: '' }, isOwn: true, found: { post: { model: 'Mod', game: { id: 3, name: 'Celeste', icon: '' }, step: 0, values, skipped: [], missing: [] }, sentAt: 0, files: new Map() } })), () => null) });
+  await flushPromises();
+  expect(form.shown('category')).toBe('Character Skins > Sunbringer');
+  expect(form.shown('title')).toBe('');
+  expect(fetch).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+test('a category of which the way is not known gets its name from GameBanana', async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ _sName: 'Sonic' })));
+  vi.stubGlobal('fetch', fetch);
+  form.category.choose(way('Skins'));
+  form.values.value.category = 20;
+  await vi.waitFor(() => expect(form.shown('category')).toBe('Sonic'));
+  expect(form.category.path.value).toEqual([{ id: 20, name: 'Sonic', inside: 0 }]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  form.values.value.category = 0;
+  await nextTick();
+  expect(form.shown('category')).toBe('');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+  form.values.value.category = 21;
+  await flushPromises();
+  expect(form.shown('category')).toBe('Chosen');
+  vi.unstubAllGlobals();
+});

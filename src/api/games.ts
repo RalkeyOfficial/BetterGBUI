@@ -188,10 +188,16 @@ export async function categoryPath(model: string, id: number, roots: Category[],
   return null;
 }
 
-/** Every category below the given ones with its way there, for searching by name. What cannot be loaded is left out. */
-export async function allCategories(model: string, roots: Category[], add: (paths: Category[][]) => void, signal?: AbortSignal): Promise<void> {
+/** Every category below the given ones with its way there, for searching by name. What cannot be loaded is left out. Tells whether nothing was. */
+export async function allCategories(model: string, roots: Category[], add: (paths: Category[][]) => void, signal?: AbortSignal): Promise<boolean> {
   const inside = insideOf(model);
-  for await (const paths of waysBelow(roots, (parent) => inside(parent).catch(() => []), signal)) add(paths);
+  let isAll = true;
+  const orNone = () => {
+    isAll = false;
+    return [];
+  };
+  for await (const paths of waysBelow(roots, (parent) => inside(parent).catch(orNone), signal)) add(paths);
+  return isAll && !signal?.aborted;
 }
 
 /** The wide artwork of a game, or nothing: small games have none, and a page is fine without. */

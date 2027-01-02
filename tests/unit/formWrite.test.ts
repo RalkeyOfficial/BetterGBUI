@@ -83,7 +83,7 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
   ['tags, in our order', { tags: ['Made with: Blender', ' cute ', ''] }, 'Tags', [['[]', 'Made with: Blender'], ['[]', 'cute']]],
   ['requirements', { needs: 'yes', requirements: [need('XXMI'), need(' '), need(' Bloom ', { kind: 'setting', url: 'a.example ', level: 'Recommended', state: 'False' }), need('16 GB', { kind: 'other', level: '' })] }, 'Requirements', [
     ['[_aDescriptions][]', 'XXMI'], ['[_aUrls][]', ''], ['[_aActions][]', '1'], ['[_aActionRecommendations][]', '1'],
-    ['[_aDescriptions][]', 'Bloom'], ['[_aUrls][]', 'a.example'], ['[_aActions][]', '2'], ['[_aActionRecommendations][]', '10'],
+    ['[_aDescriptions][]', 'Bloom'], ['[_aUrls][]', 'https://a.example'], ['[_aActions][]', '2'], ['[_aActionRecommendations][]', '10'],
     ['[_aDescriptions][]', '16 GB'], ['[_aUrls][]', ''], ['[_aActions][]', SELECT], ['[_aActionRecommendations][]', SELECT],
   ]],
   ['the use of AI', { ai: { profile: 'ma', concept: 'mo', audio: 'na', code: 'mi', art: 'no' } }, 'AiUsage', [['[art]', 'no'], ['[code]', 'mi'], ['[audio]', 'na'], ['[concept]', 'mo'], ['[profile]', 'ma']]],

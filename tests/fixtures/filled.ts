@@ -60,7 +60,7 @@ export const uploaded = (): Uploaded => ({ pictures: new Map(UPLOADS.pictures), 
 
 /** Only what GameBanana needs. */
 export const LEAST: PostValues = {
-  title: 'Green Hill & <Friends> 試作', category: 20, subtitle: '', version: '',
+  title: 'Green Hill & <Friends> 試作', category: 20, way: [], subtitle: '', version: '',
   body: '<p>One</p>\n<p>Two + "three" = 5%</p>', asks: '', notes: '', install: '',
   ratings: [], unrated: true,
   port: 'no', who: 'me', others: 'no',
@@ -69,7 +69,7 @@ export const LEAST: PostValues = {
   license: { id: '', name: '', own: '', rights: ['', '', '', '', '', '', ''] },
   pictures: [{ id: 'b', name: 'b.png', caption: '' }, { id: 'a', name: 'a.png', caption: 'The "first" one' }],
   files: [{ id: 'f', name: 'f.zip', size: 5, about: 'Main', version: '1.0' }],
-  media: [], alt: [], tags: [],
+  media: [], alt: [], tags: [], library: [],
   needs: 'no', requirements: [],
   ai: { art: 'no', code: 'mi', audio: 'na', concept: 'mo', profile: 'ma' },
   oneclick: { mode: '', managers: [] },
