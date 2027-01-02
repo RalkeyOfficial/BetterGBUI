@@ -89,7 +89,12 @@ test('pictures and files keep their order, names and captions over a reload, and
   const names = (ends) => ends.map(([name]) => name);
   assert.deepEqual(names(await upload({ '10.png': shot(10), '1.png': shot(1), '試作 "v2".png': shot(3), '2.png': shot(2) })), ['1.png', '2.png', '10.png', '試作 "v2".png']);
   await (await inForm('.add-pic:nth-child(4) input[type=text]')).sendKeys('The "best" 試作');
-  for (const at of [4, 3]) await (await inForm(`.add-pic:nth-child(${at}) [aria-label*=earlier]`)).click();
+  for (const at of [4, 3]) {
+    const earlier = await inForm(`.add-pic:nth-child(${at}) [aria-label*=earlier]`);
+    // Unlike a person, the driver clicks on what lies over it.
+    await ff.driver.executeScript((button) => button.scrollIntoView({ block: 'center' }), earlier);
+    await earlier.click();
+  }
   const pictures = ['1.png', '試作 "v2".png', '2.png', '10.png'];
   assert.deepEqual(names(await settled(4)), pictures);
   await toStep(1);
