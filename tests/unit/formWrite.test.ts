@@ -62,7 +62,7 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
     ['[1][group_name]', 'Key Authors'],
     ['[1][author_userids][]', '501'], ['[1][author_names][]', 'Mika'], ['[1][author_offsite_urls][]', ''], ['[1][author_roles][]', 'Models'],
     ['[2][group_name]', 'Included Work'],
-    ['[2][author_userids][]', ''], ['[2][author_names][]', 'Ann <3'], ['[2][author_offsite_urls][]', 'ann.example/work'], ['[2][author_roles][]', ''],
+    ['[2][author_userids][]', ''], ['[2][author_names][]', 'Ann <3'], ['[2][author_offsite_urls][]', 'https://ann.example/work'], ['[2][author_roles][]', ''],
     ['[2][author_userids][]', ''], ['[2][author_names][]', 'Bo'], ['[2][author_offsite_urls][]', ''], ['[2][author_roles][]', 'Sound'],
   ]],
   ['studios that helped, in the order of the form', { helpers: ['13', '12'] }, 'ContributingStudios', [['[]', '12'], ['[]', '13']]],
@@ -127,6 +127,13 @@ test('an answer that differs from the license goes before that of the license', 
 test('a license of one\'s own has its own text, and what was not answered stays as the form has it', () => {
   const values = license('own', { own: ' <p>Be nice</p> ', rights: ['yes', '', '', '', '', '', 'ask'] });
   expect(sent(values)).toEqual(formWith({ License: [['', ' <p>Be nice</p> ']], LicenseChecklist: checklist('yes', '', '', '', '', '', 'ask') }));
+});
+
+test('an empty pasted list is in nobody\'s way, and a pasted list is never sent', () => {
+  const values = credits('H', person('Ann'));
+  const entries = sent(values);
+  values.credits![0]!.pasted = ' \n';
+  expect(sent(values)).toEqual(entries);
 });
 
 test('a license is never sent without its text', () => {
@@ -201,6 +208,9 @@ test.each<[string, Partial<PostValues>, Record<string, string>, ((html: string) 
   ['someone with only a role', credits('H', person('', { role: 'Art' })), { SubmissionAuthors: NAMES }],
   ['a member without a name', credits('H', person('', { member: 5 })), { SubmissionAuthors: NAMES }],
   ['a heading without a name', credits(' ', person('A')), { SubmissionAuthors: 'Give every heading a name.' }],
+  ['the user, whose name was not loaded', credits('H', person('', { member: 5, me: true })), { SubmissionAuthors: 'Your own name was not loaded yet. Open Credits and try again.' }],
+  ['a pasted list that was not added', { credits: [{ id: 'h', name: '', people: [person('')], pasted: 'Ann, Art' }] }, { SubmissionAuthors: 'Add the list you pasted, or close it.' }],
+  ['a license without the name that stands in it', license('mit', { name: ' ' }), { License: 'Fill in the name in the license.' }],
   ['a heading and someone in it without a name', credits('', person('', { role: 'Art' })), { SubmissionAuthors: `Give every heading a name. ${NAMES}` }],
 ])('%s: it says so and sends nothing', (_, values, parts, change) => {
   expect(refused(values, copyOf(change))).toEqual(parts);

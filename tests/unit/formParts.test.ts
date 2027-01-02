@@ -96,6 +96,8 @@ const HALF: [string, Partial<PostValues>, PartKey, string][] = [
   ['a requirement with an address but no name', { needs: 'yes', requirements: [need('XXMI', { url: 'https://a.example' }), need(' ', { url: 'https://b.example' })] }, 'reqs', 'Give every requirement a name.'],
   ['one without an answer to whether it needs anything', { needs: '', requirements: [need('', { url: 'https://b.example' })] }, 'reqs', 'Give every requirement a name.'],
   ['a heading with people but no name', { credits: [heading('Key Authors', ME), heading(' ', person('Bo', { role: 'Sound' }))] }, 'authors', 'Give every heading a name.'],
+  ['a pasted list that was not added', { credits: [{ ...heading('Key Authors', ME), pasted: 'Bo, Sound' }] }, 'authors', 'Add the list you pasted, or close it.'],
+  ['a license without the name that stands in it', license('by'), 'license', 'Fill in the name in the license.'],
   ['someone with a role but no name', { credits: [heading('Key Authors', ME, person('', { role: 'Sound' }))] }, 'authors', 'Give everyone in the credits a name.'],
   ['a license without its text', license('own', '<p><br></p>'), 'license', 'Write or paste the text of your license.'],
 ];

@@ -1,7 +1,7 @@
 import { plainText } from '../nav/html';
 import { addressOf } from './address';
 import type { FormCopy, FormField, FormPart } from './copy';
-import { licenseOf } from './licenses';
+import { hasName, licenseOf } from './licenses';
 import type { Need, NeedState, Person, PostValues } from './values';
 
 // Puts what someone filled in in the copy of GameBanana's form. A part without a value stays exactly as the form has it.
@@ -87,9 +87,12 @@ export const creditsIn = ({ credits }: PostValues) =>
 /** Why credits that are filled in halfway cannot be sent, or empty. */
 export function halfCredits(values: PostValues): string {
   const groups = creditsIn(values);
+  const nameless = groups.flatMap(({ people }) => people).filter(({ name }) => !name);
   return [
     ...(groups.every((one) => one.name) ? [] : ['Give every heading a name.']),
-    ...(groups.every((one) => one.people.every((person) => person.name)) ? [] : ['Give everyone in the credits a name.']),
+    ...(nameless.every(({ me }) => me) ? [] : ['Give everyone in the credits a name.']),
+    ...(nameless.some(({ me }) => me) ? ['Your own name was not loaded yet. Open Credits and try again.'] : []),
+    ...(values.credits.some(({ pasted }) => pasted?.trim()) ? ['Add the list you pasted, or close it.'] : []),
   ].join(' ');
 }
 
@@ -97,7 +100,7 @@ function writeCredits(part: FormPart, { values }: Input): Result {
   return halfCredits(values) || rows(part, creditsIn(values).flatMap(({ name, people }, i) => [
     { [`[${i + 1}][group_name]`]: name },
     ...people.map((one) => {
-      const fields = [one.member ? String(one.member) : '', one.name, one.member ? '' : one.url, one.role];
+      const fields = [one.member ? String(one.member) : '', one.name, one.member ? '' : linkOf(one.url), one.role];
       return Object.fromEntries(PERSON.map((ending, at) => [`[${i + 1}]${ending}`, fields[at]!]));
     }),
   ]));
@@ -128,7 +131,11 @@ function hasOwn({ license: { own } }: PostValues): boolean {
   return lastOwn.isFilled;
 }
 /** The same for the license. */
-export const halfLicense = (values: PostValues): string => (values.license.id === 'own' && !hasOwn(values) ? 'Write or paste the text of your license.' : '');
+export function halfLicense(values: PostValues): string {
+  const { id, name } = values.license;
+  if (id === 'own' && !hasOwn(values)) return 'Write or paste the text of your license.';
+  return hasName(id) && !name.trim() ? 'Fill in the name in the license.' : '';
+}
 
 /** The text of the license, or nothing when there is none. */
 function textOf({ values, texts }: Input): string {
@@ -142,8 +149,7 @@ function textOf({ values, texts }: Input): string {
 
 function writeLicense(part: FormPart, input: Input): Result {
   const text = textOf(input);
-  if (text) return withValues(part, { '': text });
-  return halfLicense(input.values) || null;
+  return halfLicense(input.values) || (text ? withValues(part, { '': text }) : null);
 }
 
 function writeChecklist(part: FormPart, input: Input): Result {

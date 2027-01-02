@@ -3,10 +3,8 @@ import { after, before, test } from 'node:test';
 import { Key } from 'selenium-webdriver';
 import { LEAST } from '../fixtures/filled.ts';
 import { nameOf } from '../fixtures/forms.ts';
-import { png } from '../fixtures/pictures.ts';
-import { ME } from '../fixtures/posts.ts';
 import { startServer } from '../fixtures/server.ts';
-import { forget } from './files.mjs';
+import { begin, forget } from './files.mjs';
 import { startFirefox } from './firefox.mjs';
 
 let site;
@@ -27,27 +25,9 @@ const until = (act, what, ...given) => ff.driver.wait(() => ff.driver.executeScr
 const button = (within, name) =>
   until((w, n) => [...document.querySelector('bgbui-view').shadowRoot.querySelectorAll(`${w} button`)].find((one) => (one.ariaLabel ?? one.textContent).trim().startsWith(n)) ?? null, `${name} did not appear`, within, name);
 
-/** Keeps a post with everything that is needed, as if someone stopped halfway. */
-async function begin(values) {
-  await ff.open('/games');
-  const post = { model: 'Mod', game: { id: 3, name: 'Celeste', icon: '' }, step: 0, values, skipped: [], missing: [] };
-  const files = { a: [...png(400, 100, () => [1, 2, 3, 255])], b: [...png(400, 100, () => [9, 8, 7, 255])], f: [1, 2, 3] };
-  await ff.driver.executeAsyncScript((value, files, me, done) => {
-    const asked = indexedDB.open('bgbui', 1);
-    asked.onupgradeneeded = () => asked.result.createObjectStore('drafts');
-    asked.onsuccess = () => {
-      const work = asked.result.transaction('drafts', 'readwrite');
-      const keep = (one, place) => work.objectStore('drafts').put({ at: Math.floor(Date.now() / 1000), sent: false, value: one }, [me, place]);
-      keep(value, 'New/aaaaaaaa');
-      for (const [id, bytes] of Object.entries(files)) keep(new File([new Uint8Array(bytes)], id === 'f' ? 'f.zip' : `${id}.png`, { type: id === 'f' ? '' : 'image/png' }), `New/aaaaaaaa/${id}`);
-      work.oncomplete = () => (asked.result.close(), done());
-    };
-  }, post, files, ME);
-}
-
 test('a requirement, a category and a tag arrive as they were filled in', async () => {
   site.set('/responders/sar', { body: JSON.stringify({ All: { 'Software Used': ['Blender', 'GIMP'] } }) });
-  await begin({ ...LEAST, needs: '' });
+  await begin(ff, { ...LEAST, needs: '' });
   await ff.open('/mods/add?gameid=3&draft=aaaaaaaa#installing');
   await (await inForm('.upd-cards input[value="yes"]')).sendKeys(Key.SPACE);
   await (await button('.add-picks', 'Mod or program')).click();

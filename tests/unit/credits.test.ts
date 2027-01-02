@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 import { expect, test } from 'vitest';
-import { HEADS, newPerson, others, readPeople, setWho } from '../../src/form/credits';
+import { forgetMe, HEADS, newPerson, others, readPeople, setWho } from '../../src/form/credits';
 import { emptyValues, type Heading, type Person, type PostValues } from '../../src/form/values';
 
 const ME = { id: 1000001, name: 'Sam' };
@@ -130,6 +130,34 @@ test('nothing comes back twice, or in another post', () => {
   expect(shown(values)).toEqual([['Key Authors', 'Sam: Icons', ''], ['Contributors']]);
 });
 
+test('what comes back goes under the heading with that name, when the first one was removed', () => {
+  const values = valuesWith(heading('Key Authors', me('Code')), heading('Special Thanks', person('Bo')));
+  setWho(values, 'them', ME);
+  values.credits.splice(0, 1);
+  values.credits.push(heading(' Key Authors ', person('Ann')));
+  setWho(values, 'us', ME);
+  expect(shown(values)).toEqual([['Special Thanks', 'Bo'], [' Key Authors ', 'Sam: Code', 'Ann']]);
+  // Headings without a name have nothing in common.
+  const nameless = valuesWith(heading('Key Authors', person('Ann')), heading('', me('Code')), heading('Contributors'));
+  setWho(nameless, 'them', ME);
+  nameless.credits[1] = heading('', person('Bo'));
+  setWho(nameless, 'us', ME);
+  expect(shown(nameless)).toEqual([['Key Authors', 'Ann'], ['', 'Sam: Code'], ['', 'Bo'], ['Contributors']]);
+});
+
+test('once the user is in the credits again by hand, what was taken out is forgotten', () => {
+  for (const isToldAtOnce of [false, true]) {
+    const values = valuesWith(heading('Key Authors', me('Code')), heading('Contributors', person('Ann')));
+    setWho(values, 'them', ME);
+    values.credits[1]!.people.push(person('Sam', { member: ME.id, role: 'Icons' }));
+    if (isToldAtOnce) forgetMe(values);
+    else setWho(values, 'us', ME);
+    for (const one of values.credits) one.people = one.people.filter(({ member }) => member !== ME.id);
+    setWho(values, 'me', ME);
+    expect(shown(values)).toEqual([['Key Authors', 'Sam'], ['Contributors', 'Ann']]);
+  }
+});
+
 test('without the number of the user, names typed by hand are not theirs', () => {
   const values = valuesWith(heading('Key Authors', person('Ann', { role: 'Models' }), person('Bo')));
   setWho(values, 'them', { id: 0, name: '' });
@@ -203,7 +231,26 @@ test.each([
   ['Ann, “https://x.example”, Art', 'Ann', 'Art', 'https://x.example'],
   ['Ann,"github.com/ann",Art', 'Ann', 'Art', 'https://github.com/ann'],
   ['Ann - github.com/ann - Art', 'Ann', 'Art', 'https://github.com/ann'],
+  // Only the pair right around the link goes with it.
+  ['Ann "Kitty" https://x.example "Textures"', 'Ann "Kitty"', '"Textures"', 'https://x.example'],
+  ["Ann 'Kitty' https://x.example 'Textures'", "Ann 'Kitty'", "'Textures'", 'https://x.example'],
+  ['Ann (models) https://x.example (textures)', 'Ann (models)', '(textures)', 'https://x.example'],
+  ['Ann ("https://x.example") Art', 'Ann', 'Art', 'https://x.example'],
+  ['Ann “https://x.example”.', 'Ann', '', 'https://x.example'],
+  // What starts with "www." or stands alone between brackets is a link too.
+  ['Ann (www.x.example)', 'Ann', '', 'https://www.x.example'],
+  ['Ann (x.example/a)', 'Ann', '', 'https://x.example/a'],
+  ['Ann (x.example/a_(b)) - Textures', 'Ann', 'Textures', 'https://x.example/a_(b)'],
+  ['Ann ["x.example/a"], Textures', 'Ann', 'Textures', 'https://x.example/a'],
+  ['Ann www.x.example', 'Ann', '', 'https://www.x.example'],
+  ['Ann www.x.example/a Textures, icons', 'Ann', 'Textures, icons', 'https://www.x.example/a'],
+  ['[Ann](x.example/a) - Textures', 'Ann', 'Textures', 'https://x.example/a'],
+  ['[Ann](www.x.example)', 'Ann', '', 'https://www.x.example'],
+  ['Ann (Paint.NET)', 'Ann (Paint.NET)', '', ''],
+  ['Ann (made the v2.psd/png files)', 'Ann (made the v2.psd/png files)', '', ''],
+  ['Ann (github.com/ann, models)', 'Ann (github.com/ann, models)', '', ''],
   // No links.
+  ['Ann, www. nice', 'Ann', 'www. nice', ''],
   ['Ann, Awww.so nice', 'Ann', 'Awww.so nice', ''],
   ['Ann, made the v2.psd/png files', 'Ann', 'made the v2.psd/png files', ''],
   ['Ann, node.js/react code', 'Ann', 'node.js/react code', ''],

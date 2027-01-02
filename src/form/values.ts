@@ -9,7 +9,13 @@ export interface Person {
   member: number;
   me: boolean;
 }
-export interface Heading { id: string; name: string; people: Person[] }
+export interface Heading {
+  id: string;
+  name: string;
+  people: Person[];
+  /** A list that was pasted and not added yet, which is ours. Not there when nobody is pasting. */
+  pasted?: string;
+}
 
 export type NeedKind = 'mod' | 'file' | 'setting' | 'other';
 export type NeedState = 'Installed' | 'Uninstalled' | 'Present' | 'Absent' | 'Enabled' | 'Disabled' | 'On' | 'Off' | 'True' | 'False';

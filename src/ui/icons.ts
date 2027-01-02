@@ -48,6 +48,7 @@ import folderPlus from 'lucide-static/icons/folder-plus.svg?raw';
 import folderUp from 'lucide-static/icons/folder-up.svg?raw';
 import gamepad from 'lucide-static/icons/gamepad-2.svg?raw';
 import gift from 'lucide-static/icons/gift.svg?raw';
+import gripVertical from 'lucide-static/icons/grip-vertical.svg?raw';
 import handCoins from 'lucide-static/icons/hand-coins.svg?raw';
 import heading1 from 'lucide-static/icons/heading-1.svg?raw';
 import heading2 from 'lucide-static/icons/heading-2.svg?raw';
@@ -177,6 +178,7 @@ export const icons = {
   'folder-up': folderUp,
   'gamepad-2': gamepad,
   gift,
+  'grip-vertical': gripVertical,
   'hand-coins': handCoins,
   'heading-1': heading1,
   'heading-2': heading2,

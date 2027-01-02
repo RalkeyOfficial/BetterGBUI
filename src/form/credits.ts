@@ -36,15 +36,22 @@ function takeOut(credits: Heading[], isMe: (one: Person) => boolean): void {
     taken.set(one.id, mine);
   }
 }
-/** Puts them back where they were. A heading that was removed meanwhile comes back with them. Tells whether there were any. */
+/** Puts them back where they were. A heading that was removed meanwhile comes back with them, unless there is one with its name. Tells whether there were any. */
 function putBack(credits: Heading[]): boolean {
   const mine = credits.map((one) => taken.get(one.id)).find((one) => one?.length)?.splice(0) ?? [];
   for (const { heading, at, person } of mine) {
-    if (!credits.some((one) => one.id === heading.id)) credits.splice(heading.at, 0, { id: heading.id, name: heading.name, people: [] });
-    credits.find((one) => one.id === heading.id)!.people.splice(at, 0, person);
+    const name = heading.name.trim();
+    let to = credits.find((one) => one.id === heading.id) ?? credits.find((one) => name && one.name.trim() === name);
+    if (!to) {
+      credits.splice(heading.at, 0, { id: heading.id, name: heading.name, people: [] });
+      to = credits.find((one) => one.id === heading.id)!;
+    }
+    to.people.splice(at, 0, person);
   }
   return mine.length > 0;
 }
+/** For a user who is in the credits again by hand. */
+export const forgetMe = ({ credits }: PostValues): void => credits.forEach(({ id }) => taken.get(id)?.splice(0));
 
 /** Says who made it, and puts the user in the Key Authors or takes them out of the credits. What they typed in their own rows comes back with them. Everyone else stays as they are. */
 export function setWho(values: PostValues, who: 'me' | 'us' | 'them', me: { id: number; name: string }): void {
@@ -54,6 +61,7 @@ export function setWho(values: PostValues, who: 'me' | 'us' | 'them', me: { id: 
   const isOwnName = ({ name }: Heading) => !HEADS.some(([head]) => head === name.trim());
   values.who = who;
   // Someone who is in the credits again already stays as they are now.
+  if (credits.some(hasMe)) forgetMe(values);
   const isBack = who !== 'them' && !credits.some(hasMe) && putBack(credits);
 
   // Someone can have given the Key Authors another name.
@@ -89,11 +97,18 @@ const GAP = /\n/;
 /** What a link can have. It ends at a comma, because a list can be without spaces. */
 const IN_LINK = `[^\\s,;|<>"“”、，；。「」（）【】]`;
 const LINK = new RegExp(`https?://${IN_LINK}+`, 'i');
-/** Without "https://" only when nothing else stands between two separators, because "Paint.NET" and "v2.psd/png" are no links. */
-const BARE_LINK = new RegExp(`(?<=(?:^|${ANY.source})\\s*["'“‘]?)(?:www\\.${IN_LINK}|(?:[a-z0-9-]+\\.)+[a-z]{2,}/)${IN_LINK}*(?=["'”’]?\\s*(?:$|${ANY.source}))`);
+/** Without "https://" only when it is all that stands between two separators or brackets, because "Paint.NET" and "v2.psd/png" are no links. What starts with "www." always is one. */
+const BARE = `(?:[a-z0-9-]+\\.)+[a-z]{2,}/${IN_LINK}*`;
+const BARE_LINK = new RegExp(either(
+  new RegExp(`(?<![^\\s"'“‘([<（【:：,，、;；|—])www\\.[a-z0-9-]+\\.${IN_LINK}+`),
+  new RegExp(`(?<=(?:^|${ANY.source})\\s*["'“‘]?)${BARE}(?=["'”’]?\\s*(?:$|${ANY.source}))`),
+  new RegExp(`(?<=[([<（【]\\s*["'“‘]?)${BARE}(?=["'”’]?\\s*[)\\]>）】])`),
+));
+/** Quotes or brackets with nothing but a link in them. A quote with a space in between belongs to another word. */
+const AROUND = /(["'])\n\.?\1|“ ?\n[ .]?”|‘ ?\n[ .]?’|\( ?\n[ .]?\)|\[ ?\n[ .]?\]|< ?\n[ .]?>|（ ?\n[ .]?）|【 ?\n[ .]?】/;
 /** Takes the first link out of a line. */
 function withoutLink(line: string): { rest: string; url: string } {
-  const text = line.replace(/\[([^[\]]+)\]\((https?:\/\/[^\s()]+)\)/i, '$1 $2');
+  const text = line.replace(/\[([^[\]]+)\]\(([^\s()]+\.[^\s()]+)\)/, '$1 ($2)');
   const found = LINK.exec(text) ?? BARE_LINK.exec(text);
   if (!found) return { rest: text, url: '' };
   let link = found[0];
@@ -103,8 +118,8 @@ function withoutLink(line: string): { rest: string; url: string } {
   if (!URL.canParse(url)) return { rest: text, url: '' };
   const before = text.slice(0, found.index);
   const after = text.slice(found.index + link.length);
-  // Quotes and brackets go with a link that is all there is in them.
-  const rest = `${before}\n${after}`.replace(/["'“‘([<（【]+ ?\n[ .]?["'”’)\]>）】]+/, '\n');
+  let rest = `${before}\n${after}`;
+  while (AROUND.test(rest)) rest = rest.replace(AROUND, '\n');
   // With other words in the same brackets, those stay together.
   if (/[([（【][^)\]）】]*\n/.test(rest)) return { rest: rest.replace(/\s*\n\s*/, ' ').replace(/ (?=[)\]）】])/, ''), url };
   return { rest: rest.replace(/([,，、;；|]|\s[-–—]+) ?\n ?(?:[,，、;；|]|[-–—]+(?=\s))/, '$1 '), url };

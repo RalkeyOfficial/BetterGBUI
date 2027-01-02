@@ -179,7 +179,8 @@ function adviseInstall({ install }: PostValues): string {
   return gaps.size ? `Fill in the parts between brackets: ${[...gaps].join(', ')}.` : '';
 }
 
-const AREAS: [Area, string][] = [['art', 'Art/Visuals'], ['code', 'Code/Logic'], ['audio', 'Audio'], ['concept', 'Concept/Planning/Design'], ['profile', 'Submission Elements']];
+/** What GameBanana asks about AI for. */
+export const AREAS: [Area, string][] = [['art', 'Art/Visuals'], ['code', 'Code/Logic'], ['audio', 'Audio'], ['concept', 'Concept/Planning/Design'], ['profile', 'Submission Elements']];
 const USED: Partial<Record<AiLevel, string>> = { mi: 'Minor', mo: 'Moderate', ma: 'Major' };
 const saidAi = ({ ai }: PostValues) => AREAS.every(([area]) => ai[area]);
 function showAi(values: PostValues): string {

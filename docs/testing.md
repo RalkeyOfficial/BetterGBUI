@@ -22,6 +22,8 @@ These use the normal build, so run `npm run build` first. Both only read. With `
 
 A content script's `fetch` cannot go to sites the extension has no permission for, not even to those that allow every page. `content.fetch` can. The tests do not see this, because they only use one site, so look at a change that reads something from another site in Firefox on the real one.
 
+Selenium begins and ends real dragging, but tells only our `bgbui-view` what the mouse is over, and never that something was dropped. `tests/firefox/credits.test.mjs` shows how a test does that part itself.
+
 ## Styling
 
 All styles end up in one file, also those in a component. A class name with a common word, such as `about`, can hit a part of another page, so search for the name before using it.

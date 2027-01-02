@@ -52,7 +52,10 @@ export const LICENSES: [group: string, licenses: License[]][] = [
 export const licenseOf = (id: string): License | undefined => LICENSES.flatMap(([, licenses]) => licenses).find((one) => one.id === id);
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const toHtml = (text: string) => text.trim().split(/\r?\n\s*\n/).map((part) => `<p>${escape(part.trim()).replace(/\r?\n/g, '<br>')}</p>`).join('');
+const toHtml = (text: string) => text.trim() && text.trim().split(/\r?\n\s*\n/).map((part) => `<p>${escape(part.trim()).replace(/\r?\n/g, '<br>')}</p>`).join('');
+
+/** Whether the name of someone stands in the text. */
+export const hasName = (id: string): boolean => licenseOf(id)?.text?.includes('{name}') ?? false;
 
 async function readText(id: string): Promise<string> {
   const answer = await fetch(browser.runtime.getURL(`/licenses/${id}.txt` as PublicPath));
@@ -60,10 +63,14 @@ async function readText(id: string): Promise<string> {
   return answer.text();
 }
 
+/** The same as `licenseText`, without waiting. Null for a long one, which stands in a file. */
+export function shortText(id: string, name: string, year: number): string | null {
+  const text = licenseOf(id)?.text;
+  return text == null ? null : toHtml(text.replace(/\{(name|year)\}/g, (_, what) => (what === 'name' ? name.trim() : String(year))));
+}
+
 /** The text that goes on the post, as HTML. Empty for a text of one's own, which is not ours to give. */
 export async function licenseText(id: string, name: string, year: number): Promise<string> {
-  const text = licenseOf(id)?.text;
-  if (text === undefined) throw new Error(`There is no license ${id}.`);
-  if (text === '') return '';
-  return toHtml((text ?? (await readText(id))).replace(/\{(name|year)\}/g, (_, what) => (what === 'name' ? name : String(year))));
+  if (!licenseOf(id)) throw new Error(`There is no license ${id}.`);
+  return shortText(id, name, year) ?? toHtml(await readText(id));
 }

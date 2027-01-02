@@ -10,7 +10,7 @@ const BUILD = join(import.meta.dirname, '../../.output/firefox-mv2-test');
 
 export async function startFirefox() {
   const file = join(mkdtempSync(join(tmpdir(), 'bettergbui-')), 'extension.xpi');
-  execFileSync('python3', ['-I', '-m', 'zipfile', '-c', file, 'manifest.json', 'background.js', 'content-scripts', 'fonts'], { cwd: BUILD });
+  execFileSync('python3', ['-I', '-m', 'zipfile', '-c', file, 'manifest.json', 'background.js', 'content-scripts', 'fonts', 'licenses'], { cwd: BUILD });
   const options = new firefox.Options().addArguments('-headless', '--width=1440', '--height=900');
   // A page we replace never fires its load event in Firefox, so nothing may wait for that.
   options.setPageLoadStrategy('none');

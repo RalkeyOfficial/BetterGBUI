@@ -1586,3 +1586,411 @@
     max-width: none;
   }
 }
+
+/* Credits, AI use, studios and the license */
+@media (min-width: 760px) {
+  .add-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.add-heads {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+
+  > section {
+    min-width: 0;
+    padding: 12px 12px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+}
+
+.add-head-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.browse .add-head-name {
+  flex: none;
+  width: 212px;
+
+  input[type='text'] {
+    background: none;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  input[type='text']:hover {
+    border-color: #5a5a5a;
+  }
+
+  input[type='text']:focus {
+    background: var(--bg);
+  }
+}
+
+.add-head-about {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  font-size: 14px;
+}
+
+.add-head-does {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.add-head-out:not(:has(.icon)) {
+  padding: 0 10px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.add-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 40px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: grab;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  .icon,
+  .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.add-crew {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+
+  > li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) 102px;
+    align-items: start;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+  }
+
+  [aria-invalid] {
+    border-color: var(--danger) !important;
+  }
+}
+
+.add-you,
+.add-profile {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding-left: 13px;
+}
+
+.add-you {
+  font-weight: 600;
+}
+
+.add-profile {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+
+  &:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+
+  .icon,
+  .icon svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.add-person-does {
+  display: flex;
+  justify-content: flex-end;
+  padding: 3px 0;
+}
+
+.add-adds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 10px 0 0 31px;
+}
+
+.add-heads .upd-paste {
+  margin-left: 31px;
+
+  textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+  }
+}
+
+.add-seen {
+  width: 100%;
+
+  ul {
+    display: grid;
+    gap: 6px;
+    max-height: 300px;
+    margin-top: 6px;
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+    overflow: auto;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+    gap: 2px 14px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.add-seen-does {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.add-credits-note {
+  margin-top: 14px;
+}
+
+.browse .add-sub {
+  margin: 26px 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.add-ai-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+/* One question on each line, with its answers behind it */
+.add-asks {
+  > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 20px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .add-seg {
+    flex-wrap: wrap;
+  }
+}
+
+.add-may {
+  margin-bottom: 6px;
+}
+
+.add-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 8px;
+  font-size: 14px;
+
+  b {
+    color: var(--text);
+  }
+}
+
+.add-found {
+  margin-top: 10px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.add-helpers {
+  margin-bottom: 10px;
+}
+
+.browse select.add-license {
+  width: min(420px, 100%);
+  height: 46px;
+  font-size: 16px;
+}
+
+.add-license-about {
+  max-width: 72ch;
+  margin-top: 10px;
+}
+
+.add-note-line {
+  display: flex;
+  gap: 9px;
+  max-width: 76ch;
+  margin-top: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+
+  .icon,
+  .icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .icon {
+    margin-top: 3px;
+  }
+
+  > span:not(.icon) {
+    min-width: 0;
+  }
+}
+
+.add-note-line.add-differs,
+.add-rights .add-differs > span:first-child {
+  color: var(--accent);
+}
+
+.add-license-name {
+  display: grid;
+  gap: 5px;
+  width: min(420px, 100%);
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.browse .add-license-name input {
+  color: var(--text);
+}
+
+.add-license-own,
+.add-license-text {
+  margin-top: 14px;
+}
+
+.add-license-text {
+  summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  > div {
+    max-height: 320px;
+    margin-top: 8px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--sunk);
+    font-size: 14px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+  }
+}
+
+/* A finger cannot drag, and there is no room for it. The buttons do the same. */
+@media (hover: none), (max-width: 759px) {
+  .add-heads .add-grip {
+    display: none;
+  }
+
+  .add-crew > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) 102px;
+  }
+
+  .add-adds,
+  .add-heads .upd-paste {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 759px) {
+  .add-head-top {
+    flex-wrap: wrap;
+  }
+
+  .browse .add-head-name {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .add-head-about {
+    flex: 1 0 100%;
+    order: 1;
+    padding-left: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .add-crew {
+    gap: 0;
+    margin-top: 4px;
+
+    > li {
+      grid-template-columns: minmax(0, 1fr) 102px;
+      padding: 10px 0;
+      border-width: 0 0 1px;
+      border-color: var(--line);
+      border-radius: 0;
+    }
+
+    .add-person-role,
+    .add-person-link,
+    .add-profile {
+      grid-column: 1 / -1;
+    }
+
+    .add-person-does {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    /* Wider than the field, which has no room for a name with what it is. */
+    .add-suggest ul {
+      right: -102px;
+    }
+  }
+
+  .add-seen li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-asks .add-seg label {
+    padding: 0 7px;
+  }
+}
