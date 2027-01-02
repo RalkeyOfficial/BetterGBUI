@@ -767,7 +767,8 @@ test('Back and Forward ask too, and nothing in the history is lost when the answ
     await expect(leaving(page)).toBeVisible();
     await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
     await page.keyboard.press('Escape');
-    await expect(leaving(page)).toHaveCount(0);
+    // It closes at once, and the page hears of it a moment later.
+    await expect(view(page).locator('dialog')).toHaveCount(0);
     await expect(version(page)).toHaveValue('1.0');
   }
   expect(await page.evaluate(() => history.length)).toBe(places);
