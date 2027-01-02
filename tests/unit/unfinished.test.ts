@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { reactive } from 'vue';
 import { type Draft, keepDraft } from '../../src/drafts';
-import { claim, dropUnfinished, filesKept, keepFile, keepUnfinished, listUnfinished, newDraftId, type Unfinished } from '../../src/form/unfinished';
+import { claim, dropFile, dropUnfinished, filesKept, keepFile, keepUnfinished, listUnfinished, newDraftId, type Unfinished } from '../../src/form/unfinished';
 import { emptyValues } from '../../src/form/values';
 
 // There is no IndexedDB here. The real store is tested in the browser, in start.spec.ts and unfinished.test.mjs.
-const store = vi.hoisted(() => ({ kept: new Map<string, unknown>(), full: false }));
+const store = vi.hoisted(() => ({ kept: new Map<string, unknown>(), full: false, unread: false }));
 vi.mock('../../src/drafts', () => {
   const at = (account: number, place: string) => `${account}:${place}`;
+  const all = (account: number, start: string) => [...store.kept].filter(([key]) => key.startsWith(at(account, start))).map(([key, draft]) => ({ place: key.slice(key.indexOf(':') + 1), draft }));
   /** Gives others a turn, as the real one does. */
   const later = () => new Promise((done) => setTimeout(done));
   return {
@@ -16,9 +17,14 @@ vi.mock('../../src/drafts', () => {
       if (!store.full) store.kept.set(at(account, place), draft);
       return !store.full;
     },
+    readDrafts: async (account: number, start: string) => {
+      await later();
+      if (store.unread) throw new Error('no');
+      return all(account, start);
+    },
     draftsOf: async (account: number, start: string) => {
       await later();
-      return [...store.kept].filter(([key]) => key.startsWith(at(account, start))).map(([key, draft]) => ({ place: key.slice(key.indexOf(':') + 1), draft }));
+      return store.unread ? [] : all(account, start);
     },
     dropDraft: async (account: number, place: string) => {
       await later();
@@ -30,7 +36,7 @@ vi.mock('../../src/drafts', () => {
 
 beforeEach(() => {
   store.kept.clear();
-  store.full = false;
+  store.full = store.unread = false;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -126,6 +132,43 @@ test('files that are added at once do not go over the limit together', async () 
 test('a file the browser does not take is not kept', async () => {
   store.full = true;
   expect(await keepFile(MAKER, 'aaaaaaaa', 'f1', file('a.zip', 10))).toBe(false);
+});
+
+test.each([
+  ['is too large', () => keepFile(MAKER, 'aaaaaaaa', 'f1', file('new.zip', 100_000_001))],
+  ['is refused by the browser', () => {
+    store.full = true;
+    return keepFile(MAKER, 'aaaaaaaa', 'f1', file('new.zip', 10));
+  }],
+])('a file never comes back once one that %s took its place', async (_, replace) => {
+  await keepFile(MAKER, 'aaaaaaaa', 'f1', file('old.zip', 10));
+  await keepFile(MAKER, 'aaaaaaaa', 'f2', file('other.zip', 10));
+  expect(await replace()).toBe(false);
+  expect(await names(MAKER, 'aaaaaaaa')).toEqual([['f2', 'other.zip']]);
+});
+
+test('a file is not kept when it is not known what else there is, and the next one is', async () => {
+  store.unread = true;
+  expect(await keepFile(MAKER, 'aaaaaaaa', 'f1', file('a.zip', 10)).catch(String)).toBe(false);
+  store.unread = false;
+  expect(await names(MAKER, 'aaaaaaaa')).toEqual([]);
+  expect(await keepFile(MAKER, 'aaaaaaaa', 'f1', file('a.zip', 10)).catch(String)).toBe(true);
+  expect(await dropUnfinished(MAKER, 'aaaaaaaa')).toBe(true);
+});
+
+test('what stands between the files and is none is skipped', async () => {
+  await keepDraft(MAKER, 'New/aaaaaaaa/f1', null);
+  await keep(MAKER, 'aaaaaaaa/f2', 'a text');
+  expect(await keepFile(MAKER, 'aaaaaaaa', 'f3', file('a.zip', 10)).catch(String)).toBe(true);
+  expect(await names(MAKER, 'aaaaaaaa').catch(String)).toEqual([['f3', 'a.zip']]);
+});
+
+test('a file that is removed makes room again, also at once', async () => {
+  await keepFile(MAKER, 'aaaaaaaa', 'f1', file('a.zip', 60_000_000));
+  await keepFile(MAKER, 'aaaaaaaa', 'f2', file('b.zip', 40_000_000));
+  const [dropped, added] = await Promise.all([dropFile(MAKER, 'aaaaaaaa', 'f1'), keepFile(MAKER, 'aaaaaaaa', 'f3', file('c.zip', 60_000_000))]);
+  expect([dropped, added]).toEqual([true, true]);
+  expect(await names(MAKER, 'aaaaaaaa')).toEqual([['f2', 'b.zip'], ['f3', 'c.zip']]);
 });
 
 test('removing one takes its files along, and nothing else', async () => {

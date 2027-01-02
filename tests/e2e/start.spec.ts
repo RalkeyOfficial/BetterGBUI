@@ -268,6 +268,24 @@ test('one that is open in another tab is not removed', async ({ page, other }) =
   expect(await places(page)).toEqual([]);
 });
 
+test('one that the browser does not remove stays, and says so', async ({ page }) => {
+  await keep(page, ['New/aaaaaaaa', { at: now(), sent: false, value: post('One') }]);
+  await open(page);
+  await expect(unfinished(page)).toHaveCount(1);
+  // The page and the extension share the storage, so a newer one stands in the way.
+  await page.evaluate(() => new Promise<void>((done) => {
+    const asked = indexedDB.open('bgbui', 99);
+    asked.onsuccess = () => {
+      asked.result.close();
+      done();
+    };
+  }));
+  await view(page).getByRole('button', { name: 'Remove One' }).click();
+  await view(page).getByRole('button', { name: 'Really remove it?' }).click();
+  await expect(unfinished(page).getByRole('alert')).toHaveText('This browser could not remove it. Try again in a moment.');
+  await expect(unfinished(page).locator('b')).toHaveText(['One']);
+});
+
 test('only one of two tabs can have an unfinished post, and closing it lets go', async ({ page, browserWithExtension }) => {
   await open(page, '/games');
   const second = await browserWithExtension.newPage();
@@ -308,6 +326,24 @@ test('a kept file is the same after a reload', async ({ page }) => {
   expect(await act(page, 'read', 'aaaaaaaa')).toEqual([{ id: 'f1', name: '試作 "v2".zip', type: 'application/zip', bytes }]);
   await open(page);
   await expect(unfinished(page).locator('b')).toHaveText(['One']);
+});
+
+test('a file never comes back once one that is too large took its place', async ({ page }) => {
+  await open(page, '/games');
+  const choose = (size: number) => page.evaluate((size) => {
+    document.querySelector('#test-upload')?.remove();
+    const input = Object.assign(document.createElement('input'), { type: 'file', id: 'test-upload' });
+    const given = new DataTransfer();
+    given.items.add(new File([new Uint8Array(size)], `${size}.zip`));
+    input.files = given.files;
+    document.body.append(input);
+  }, size);
+  await choose(10);
+  expect(await act(page, 'file', 'aaaaaaaa')).toBe(true);
+  expect(await act(page, 'read', 'aaaaaaaa')).toMatchObject([{ name: '10.zip' }]);
+  await choose(100_000_001);
+  expect(await act(page, 'file', 'aaaaaaaa')).toBe(false);
+  expect(await act(page, 'read', 'aaaaaaaa')).toEqual([]);
 });
 
 test('on a narrow phone nothing sticks out, and everything can be read', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { type Draft, draftsOf, dropDraft, keepDraft } from '../drafts';
+import { type Draft, draftsOf, dropDraft, keepDraft, readDrafts } from '../drafts';
 import { now } from '../ui/format';
 import { emptyValues, type PostValues } from './values';
 
@@ -58,29 +58,33 @@ export async function listUnfinished(account: number): Promise<{ id: string; at:
     .sort((a, b) => b.at - a.at);
 }
 
-/** What changes the files goes one after the other, so that together they stay below the limit. */
+/** What changes the files goes one after the other, so that together they stay below the limit. Gives false after an error, and goes on with the next. */
 let last: Promise<unknown> = Promise.resolve();
 const inTurn = (act: () => Promise<boolean>): Promise<boolean> => {
-  const mine = last.then(act);
+  const mine = last.then(act).catch(() => false);
   last = mine;
   return mine;
 };
 
-/** False when there is no more room for it. */
+const filesPlace = (draft: string): string => `${placeOf(draft)}/`;
+const filesIn = (kept: { place: string; draft: Draft<unknown> }[], start: string): Map<string, File> =>
+  new Map(kept.flatMap(({ place, draft }) => (draft?.value instanceof File ? [[place.slice(start.length), draft.value]] : [])));
+
+/** False when there is no room for it, or the browser does not take it. What was there under this id is gone then too. */
 export const keepFile = (account: number, draft: string, id: string, file: File): Promise<boolean> =>
   inTurn(async () => {
-    const others = await filesKept(account, draft);
-    others.delete(id);
+    const start = filesPlace(draft);
+    // First, so that an older file never comes back in place of the one on screen.
+    if (!(await dropDraft(account, start + id))) return false;
+    const others = filesIn(await readDrafts(account, start), start);
     const together = [...others.values()].reduce((sum, { size }) => sum + size, file.size);
-    return together <= MOST && keepDraft(account, `${placeOf(draft)}/${id}`, { at: now(), sent: false, value: file });
+    return together <= MOST && keepDraft(account, start + id, { at: now(), sent: false, value: file });
   });
 
+export const dropFile = (account: number, draft: string, id: string): Promise<boolean> => inTurn(() => dropDraft(account, filesPlace(draft) + id));
+
 /** The files that are kept with a post, by their id. */
-export async function filesKept(account: number, draft: string): Promise<Map<string, File>> {
-  const start = `${placeOf(draft)}/`;
-  const all: { place: string; draft: Draft<File> }[] = await draftsOf<File>(account, start);
-  return new Map(all.map(({ place, draft: { value } }) => [place.slice(start.length), value]));
-}
+export const filesKept = async (account: number, draft: string): Promise<Map<string, File>> => filesIn(await draftsOf(account, filesPlace(draft)), filesPlace(draft));
 
 /** Takes its files along. Only for who has it, see `claim`. */
 export const dropUnfinished = (account: number, draft: string): Promise<boolean> => inTurn(() => dropDraft(account, placeOf(draft)));

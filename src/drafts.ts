@@ -57,20 +57,19 @@ export async function readDraftOf<T>(account: number, place: string): Promise<Dr
 /** All places that start with this. The last character is not \uffff, because Chrome refuses a script with that in it. */
 const below = (account: number, start: string): IDBKeyRange => IDBKeyRange.bound([account, start], [account, `${start}\ufffd`]);
 
-/** All of an account of which the place starts with this. Never rejects. */
-export async function draftsOf<T>(account: number, start: string): Promise<{ place: string; draft: Draft<T> }[]> {
-  try {
-    let drafts!: IDBRequest<Draft<T>[]>;
-    const keys = await use<[account: number, place: string][]>('readonly', (store) => {
-      const range = below(account, start);
-      drafts = store.getAll(range);
-      return store.getAllKeys(range);
-    });
-    return keys.map(([, place], i) => ({ place, draft: drafts.result[i]! }));
-  } catch {
-    return [];
-  }
+/** All of an account of which the place starts with this. Rejects when the browser does not give them. */
+export async function readDrafts<T>(account: number, start: string): Promise<{ place: string; draft: Draft<T> }[]> {
+  let drafts!: IDBRequest<Draft<T>[]>;
+  const keys = await use<[account: number, place: string][]>('readonly', (store) => {
+    const range = below(account, start);
+    drafts = store.getAll(range);
+    return store.getAllKeys(range);
+  });
+  return keys.map(([, place], i) => ({ place, draft: drafts.result[i]! }));
 }
+
+/** The same, but nothing when the browser does not give them. Never rejects. */
+export const draftsOf = <T>(account: number, start: string): Promise<{ place: string; draft: Draft<T> }[]> => readDrafts<T>(account, start).catch(() => []);
 
 /** Removes the draft of this place and all below it, or nothing at all. False when that failed. */
 export async function dropDraft(account: number, place: string): Promise<boolean> {

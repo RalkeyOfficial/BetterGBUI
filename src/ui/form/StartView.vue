@@ -61,12 +61,11 @@ async function remove({ id }: Draft): Promise<void> {
   const { of } = unfinished.value;
   const free = await claim(id);
   if (!free) return void (kept.value[id] = 'This is open in another tab. Close it there first.');
-  const worked = await dropUnfinished(of, id);
-  free();
+  const worked = await dropUnfinished(of, id).finally(free);
   if (!worked) return void (kept.value[id] = 'This browser could not remove it. Try again in a moment.');
   await look();
   await nextTick();
-  title.value!.focus();
+  title.value?.focus();
 }
 
 const MOST = 12;
