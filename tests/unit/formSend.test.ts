@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { reactive } from 'vue';
 import { findPost, type Sent, sendPost } from '../../src/form/send';
 import type { PostValues } from '../../src/form/values';
 import { FULL_FORM, LEAST, uploaded } from '../fixtures/filled.ts';
@@ -55,7 +56,7 @@ function send(values: Partial<PostValues> = {}, more: Partial<Ask> = {}, signal 
       runScripts(frame.contentDocument, frame);
     }
   }, 1);
-  const ask: Ask = { model: 'Mod', slug: 'mods', game: 19567, account: ME, who: async () => ME, values: { ...LEAST, ...values }, done: async () => uploaded(), ...more };
+  const ask: Ask = { slug: 'mods', game: 19567, account: ME, who: async () => ME, values: { ...LEAST, ...values }, done: async () => uploaded(), ...more };
   return sendPost(ask, signal).finally(() => clearInterval(look));
 }
 
@@ -63,7 +64,7 @@ test('a good form is sent once, to its own address and as a browser would, and g
   expect(await send()).toEqual({ is: 'posted', id: 900001 });
   expect(asked.map(({ method, url }) => [method, url])).toEqual([['GET', ADD], ['POST', ADD]]);
   const { init } = sends()[0]!;
-  expect(init).toMatchObject({ credentials: 'include', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  expect(init).toMatchObject({ credentials: 'include', cache: 'no-store', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   expect(init.redirect ?? 'follow').toBe('follow');
   const sent = entriesOf(init);
   expect(mistakesIn(sent)).toEqual({});
@@ -162,6 +163,8 @@ test.each<[string, () => Response | Promise<Response>]>([
   ['a page we do not know', () => page(ADD, '<html><body>Just a moment...</body></html>')],
   ['another page with a form', () => page('https://gamebanana.com/mods/edit/900001', modForm(1, 'next'))],
   ['a form for a guest', () => page(ADD, guest(refusedForm(1, 'next', { Name: 'Field was blank' })))],
+  ['another page for a guest', () => page('https://gamebanana.com/mods', guest(refusal('Mods', 'All mods')))],
+  ['the page to log in of another site', () => page('https://example.com/members/account/login', guest(refusal('Login', '')))],
   ['a page that asks for a password', () => page('https://gamebanana.com/members/settings', '<script>var g_bIsGuest = false;</script><form><input type="password" name="a"></form>')],
   ['a page that breaks off', () => Object.defineProperty(page(ADD, ''), 'text', { value: () => Promise.reject(new TypeError('broken')) })],
 ])('%s is unclear, and is not sent again', async (_, given) => {
@@ -185,8 +188,11 @@ test('no answer within a minute is unclear', async () => {
   expect(sends()).toHaveLength(1);
 });
 
-test('a page for a guest means that GameBanana took nothing', async () => {
-  answer = () => page('https://gamebanana.com/members/account/login', guest(refusal('Login', '<form><input type="password" name="a"></form>')));
+test.each([
+  ['the page to log in', 'https://gamebanana.com/members/account/login?back=1', '<form><input type="password" name="a"></form>'],
+  ['a page for a guest at the address of the form', ADD, 'You must log in'],
+])('%s means that GameBanana took nothing', async (_, url, content) => {
+  answer = () => page(url, guest(refusal('Login', content)));
   expect(await send()).toEqual({ is: 'stopped', why: 'login', said: '' });
   expect(sends()).toHaveLength(1);
 });
@@ -212,6 +218,23 @@ test.each<[string, Sent, { values?: Partial<PostValues>; ask?: Partial<Ask>; for
   if (given) form = given;
   expect(await send(values, ask)).toEqual(sent);
   expect(sends()).toHaveLength(0);
+});
+
+test('what goes out is what was filled in at the click, whatever changes meanwhile', async () => {
+  const values = reactive(structuredClone(FULL_FORM));
+  await send({}, {
+    values,
+    done: async () => {
+      values.title = 'Later';
+      values.tags.push('later');
+      values.license.own = '<p>Later</p>';
+      return uploaded();
+    },
+  });
+  const sent = entriesOf(sends()[0]!.init);
+  expect(sent).toContainEqual([nameOf('Name'), FULL_FORM.title]);
+  expect(sent).toContainEqual([nameOf('License'), FULL_FORM.license.own]);
+  expect(sent.filter(([name]) => name === `${nameOf('Tags')}[]`).map(([, value]) => value)).toEqual(FULL_FORM.tags);
 });
 
 test('the account is asked as late as possible, and everything in order', async () => {
@@ -251,12 +274,10 @@ test('stopping while the form opens sends nothing, and gives the reason', async 
 
 test('stopping at the last moment before the request sends nothing, and gives the reason', async () => {
   const control = new AbortController();
-  // Read for the last time when everything is put in the form.
-  const values = { ...LEAST, get title() {
-    control.abort(new Error('left'));
-    return LEAST.title;
-  } };
-  await expect(send({}, { values }, control.signal)).rejects.toThrow('left');
+  const { pictures, files } = uploaded();
+  // Asked when everything is put in the form, which is the last thing before the request.
+  const atTheEnd = Object.assign(new Map(files), { get: (id: string) => (control.abort(new Error('left')), files.get(id)) });
+  await expect(send({}, { done: async () => ({ pictures, files: atTheEnd }) }, control.signal)).rejects.toThrow('left');
   expect(sends()).toHaveLength(0);
 });
 
@@ -283,7 +304,7 @@ const mine = (id: number, _sName: string, _tsDateAdded = NOW, model = 'Mod') => 
 
 test('a post is found among the latest of the member by its title', async () => {
   const fetch = list(mine(9, 'Another'), mine(8, ' Green  Hill\n2 '), mine(7, 'Green Hill 2'));
-  expect(await findPost(5, 'Mod', '\tGreen Hill 2 ', NOW)).toBe(8);
+  expect(await findPost(5, 'Mod', '\tGreen Hill 2 ', NOW)).toEqual({ id: 8, sure: true });
   const url = new URL(fetch.mock.calls[0]![0]);
   expect(Object.fromEntries(url.searchParams)).toEqual({ _nPage: '1', _sSort: 'date', _sDirection: 'DESC' });
 });
@@ -294,7 +315,7 @@ test.each([
   ['a title with a code in it', 'Tom &amp; Jerry', 'Tom &amp; Jerry'],
 ])('%s is the same title', async (_, name, title) => {
   list(mine(8, name));
-  expect(await findPost(5, 'Mod', title, NOW)).toBe(8);
+  expect(await findPost(5, 'Mod', title, NOW)).toEqual({ id: 8, sure: true });
 });
 
 test.each([
@@ -307,9 +328,13 @@ test.each([
   expect(await findPost(5, 'Mod', 'Green', NOW)).toBeNull();
 });
 
-test('a clock that is a few minutes off does not hide it', async () => {
-  list(mine(8, 'Green', NOW - 200));
-  expect(await findPost(5, 'Mod', 'Green', NOW)).toBe(8);
+test.each([
+  [[mine(8, 'Green', NOW - 300)], { id: 8, sure: false }],
+  [[mine(8, 'Green', NOW - 301)], null],
+  [[mine(8, 'Green', NOW - 1), mine(9, 'Green', NOW)], { id: 9, sure: true }],
+])('one that is a few minutes older is found without being sure, and after a sure one: %#', async (records, found) => {
+  list(...records);
+  expect(await findPost(5, 'Mod', 'Green', NOW)).toEqual(found);
 });
 
 test('looking for it that fails is not the same as finding nothing', async () => {

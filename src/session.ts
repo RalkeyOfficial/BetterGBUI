@@ -108,6 +108,9 @@ export async function loadAccount(path: string): Promise<Account> {
   return account;
 }
 
+/** Who is logged in right now, or null for a guest. Always a request of its own, because one that is on its way can still name someone else. */
+export const whoNow = async (): Promise<number | null> => toAccount(await apiGet<UiConfig>(`Member/UiConfig?_sUrl=${encodeURIComponent(location.pathname)}`)).id;
+
 export function rememberAccount(account: Account): void {
   write(ACCOUNT, account);
   write(LAST, { id: account.id });

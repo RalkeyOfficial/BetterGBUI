@@ -11,7 +11,7 @@ import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
 import { listenToTabs } from '../src/queries/tabs';
 import { replacePage } from '../src/replace';
-import { cachedAccount, loadAccount } from '../src/session';
+import { cachedAccount, whoNow } from '../src/session';
 import { account, refreshAccount, reloadAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
@@ -77,8 +77,7 @@ function sendForTests() {
   document.addEventListener('bgbui:test-send', async () => {
     const { account, values, uploads } = JSON.parse(document.documentElement.dataset.testSend!);
     const done = async () => ({ pictures: new Map(uploads.pictures), files: new Map(uploads.files) }) as Uploaded;
-    const who = async () => (await loadAccount(location.pathname)).id;
-    const sent = await sendPost({ model: 'Mod', slug: 'mods', game: 19567, account, who, values, done }, control.signal).catch(String);
+    const sent = await sendPost({ slug: 'mods', game: 19567, account, who: whoNow, values, done }, control.signal).catch(String);
     document.documentElement.dataset.testSent = JSON.stringify(sent);
   });
 }

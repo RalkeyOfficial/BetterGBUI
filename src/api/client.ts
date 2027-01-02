@@ -123,10 +123,10 @@ export async function fileSend<T>(path: string, form: FormData, { timeoutMs = 60
   return read(await request(path, { method: 'POST', body: form, headers: { ...headers, 'X-Requested-With': 'XMLHttpRequest' } }, timeoutMs, '/', signal), signal);
 }
 
-/** Sends a form to one of GameBanana's own pages, as a browser does, and follows a redirect. Gives the answer as it is, because where it ended can say more than its status. */
+/** Sends a form to one of GameBanana's own pages, as a browser does, and follows a redirect, never to a page the browser kept. Gives the answer as it is, because where it ended can say more than its status. */
 export function formSend(path: string, entries: [string, string][], { timeoutMs = 60_000, signal }: Ask = {}): Promise<Response> {
   const body = new URLSearchParams(entries.map((entry) => entry.map((one) => one.replace(/\r\n?|\n/g, '\r\n')))).toString();
-  return answerTo(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }, timeoutMs, '', signal, pageFetch);
+  return answerTo(path, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }, timeoutMs, '', signal, pageFetch);
 }
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import guest from '../fixtures/api/Member/UiConfig.guest.json';
 import member from '../fixtures/api/Member/UiConfig.json';
-import { cachedAccount, clearAccount, isStaff, loadAccount, withheldCount } from '../../src/session';
+import { cachedAccount, clearAccount, isStaff, loadAccount, whoNow, withheldCount } from '../../src/session';
 import { queryClient } from '../../src/queries/client';
 import { json, stubFetch } from './fetch';
 
@@ -79,6 +79,27 @@ test('a guest answer replaces a cached member', async () => {
   await loadAccount('/');
   expect(cachedAccount()).toMatchObject({ loggedIn: false, id: null, games: [] });
   expect(cachedAccount()!.trending).toHaveLength(2);
+});
+
+test('who is logged in right now is a request of its own, also when one is on its way', async () => {
+  let answerFirst!: (response: Response) => void;
+  const fetch = vi.fn().mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve))).mockImplementation(async () => json({ ...member, _idMemberRow: 1000002 })());
+  vi.stubGlobal('fetch', fetch);
+  const first = loadAccount(location.pathname);
+  expect(await whoNow()).toBe(1000002);
+  answerFirst(json(member)());
+  expect((await first).id).toBe(1000001);
+  expect(await whoNow()).toBe(1000002);
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test('a guest is nobody, and an answer that does not say so is no answer', async () => {
+  stubFetch({ 'Member/UiConfig': json(guest) });
+  expect(await whoNow()).toBeNull();
+  stubFetch({ 'Member/UiConfig': json({ something: 'else' }) });
+  await expect(whoNow()).rejects.toMatchObject({ kind: 'shape' });
+  stubFetch({ 'Member/UiConfig': json({}, 500) });
+  await expect(whoNow()).rejects.toMatchObject({ kind: 'http' });
 });
 
 test('another member starts without what the tab knew about the last one', async () => {

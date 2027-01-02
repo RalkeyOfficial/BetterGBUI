@@ -1,7 +1,7 @@
 import { formSend } from '../api/client';
 import { sublog } from '../api/profileLists';
 import { plainName, plainText } from '../nav/html';
-import { ORIGIN } from '../origin';
+import { gb, ORIGIN } from '../origin';
 import { FormGone, FormRefused, openForm, saysGuest } from './frame';
 import { licenseText } from './licenses';
 import type { PostValues } from './values';
@@ -19,7 +19,6 @@ export type Sent =
   | { is: 'stopped'; why: 'login' | 'account' | 'strange' | 'failed'; said: string };
 
 interface Ask {
-  model: string;
   slug: string;
   game: number | null;
   account: number;
@@ -32,6 +31,7 @@ interface Ask {
 
 /** What GameBanana says above a form with mistakes, wherever they are. */
 const GENERAL = /^Woops\b/;
+const LOGIN = gb('/members/account/login');
 /** In seconds. */
 const CLOCK_IS_OFF = 300;
 
@@ -64,7 +64,9 @@ function whyNoForm(error: unknown): NotSent {
 }
 
 /** Everything up to the request: the address, and what to send. */
-async function fillIn({ slug, game, account, who, values, done }: Ask, signal: AbortSignal): Promise<{ action: URL; entries: [string, string][] }> {
+async function fillIn({ slug, game, account, who, values: given, done }: Ask, signal: AbortSignal): Promise<{ action: URL; entries: [string, string][] }> {
+  // The uploads can take long, and what goes out is what was there at the click. This also copies what Vue watches.
+  const values: PostValues = JSON.parse(JSON.stringify(given));
   const uploaded = await wait(done, signal, (error) => failed(reasonIn(error)));
   const copy = await wait(() => openForm(slug, game, signal), signal, whyNoForm);
   const action = new URL(copy.action);
@@ -90,7 +92,7 @@ function messagesOn(page: Document): Sent {
     else rest.push(said);
   }
   rest.push(...[...page.querySelectorAll('ul.LogMessages li')].map((one) => plainText(one.innerHTML)).filter(Boolean));
-  // The browser sends a form again when its connection breaks. This is then the answer to the second one, whose token was used.
+  // The browser can send a form again when its connection breaks. This can be the answer to the second one, whose token was used.
   if (!Object.keys(parts).length) return unclear(rest.join(' '));
   return { is: 'refused', parts, rest: rest.filter((said) => !GENERAL.test(said)) };
 }
@@ -109,8 +111,9 @@ async function read(response: Response, slug: string): Promise<Sent> {
   if (!response.ok) return unclear();
   const page = new DOMParser().parseFromString(await response.text(), 'text/html');
   const hasForm = page.querySelector('form.MainForm') !== null;
-  // GameBanana takes no posts from guests.
-  if (saysGuest(page)) return hasForm ? unclear() : stopped('login');
+  // GameBanana takes no posts from guests. After a redirect to any other page it can have been taken.
+  const { origin, pathname } = new URL(response.url);
+  if (saysGuest(page)) return !hasForm && (!response.redirected || origin + pathname === LOGIN) ? stopped('login') : unclear();
   // A refused form stays at its own address.
   return hasForm && !response.redirected ? messagesOn(page) : unclear();
 }
@@ -136,10 +139,15 @@ export async function sendPost(ask: Ask, signal: AbortSignal): Promise<Sent> {
 
 const inOneLine = (title: string) => title.replace(/\s+/g, ' ').trim();
 
-/** A new post of this member with this title, posted after `since` in seconds. GameBanana may leave private ones out, so null does not say that there is none. */
-export async function findPost(account: number, model: string, title: string, since: number): Promise<number | null> {
+/**
+ * A new post of this member with this title. `sure` is false when it is a little older than `since`, which is in seconds: the clock can be off, or it is an earlier post.
+ * GameBanana may leave private ones out, so null does not say that there is none.
+ */
+export async function findPost(account: number, model: string, title: string, since: number): Promise<{ id: number; sure: boolean } | null> {
   const titles = [title, plainName(title)].map(inOneLine);
   const { items } = await sublog(account, { sort: 'date', down: true, name: '' })(1);
-  const found = items.find((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && titles.includes(inOneLine(one.name)));
-  return found?.id ?? null;
+  const same = items.filter((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && titles.includes(inOneLine(one.name)));
+  const isSure = (one: { added: number }) => one.added >= since;
+  const found = same.find(isSure) ?? same[0];
+  return found ? { id: found.id, sure: isSure(found) } : null;
 }
