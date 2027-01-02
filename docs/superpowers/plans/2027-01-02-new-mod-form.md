@@ -183,7 +183,19 @@ export function useUploads(limits: () => { pictures: UploadLimits; files: Upload
 
 **Files:** Create `src/form/send.ts`; Modify `tests/fixtures/server.ts`, `tests/fixtures/forms.ts`, `src/queries/changes.ts`, `docs/gamebanana-forms.md`; Test `tests/unit/formSend.test.ts`, `tests/unit/changes.test.ts`
 
-**Needs first:** live check 1. An empty new form is sent once to GameBanana, set to Private for safety, and should be refused. What the answer looks like goes into `docs/gamebanana-forms.md`, and the made-up server answers a refused form in the same way.
+**Live check 1** was done on 2027-01-02 with an empty, private form, and made no post. A refused form comes back with status 200 on the same address, `/mods/add?gameid=…`, without a redirect, as the whole form with a new token. At the top stands `ul.LogMessages li` with "Woops - something went wrong. Please check the form". Each wrong part has the class `InputHasError` and its message in `p.InputError`:
+
+| Part | Message |
+| --- | --- |
+| Name, Ported, WhoIsTheCreator | Field was blank |
+| Category | Category was invalid |
+| Article | Value must be between 5 and 50000 characters |
+| SubmissionAuthors | No authors were specified! |
+| Screenshots | At least 2 files are required |
+| Files | At least 1 file is required |
+| AiUsage | Please select an AI usage level for every mod area. |
+
+This goes into `docs/gamebanana-forms.md`, and the made-up server answers a refused form in the same way. How a form that is accepted is answered is not known yet.
 
 **Produces:**
 
