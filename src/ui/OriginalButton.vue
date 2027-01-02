@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { leaveOriginal } from '../mode';
+import { leaveOriginal, withoutOriginal } from '../mode';
 
 defineProps<{ failed: boolean }>();
 
 function goBack() {
   leaveOriginal(sessionStorage);
-  location.reload();
+  const href = withoutOriginal(location.href);
+  if (href === location.href) location.reload();
+  else location.replace(href);
 }
 </script>
 

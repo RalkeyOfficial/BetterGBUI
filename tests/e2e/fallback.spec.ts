@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
+import { LEAST } from '../fixtures/filled.ts';
 import { asGuest, expect, fixture, SITE, test } from './extension';
+import { DRAFT, forgetPosts, keepPost } from './posting';
 
 const PORTAL = 'Member/1000001/SettingsPortal';
 const CONTROL_CENTER = '/members/settings/1000001';
@@ -155,4 +157,46 @@ test("a form of GameBanana itself that is refused stays, after ours could not st
   await expect(name).toBeVisible();
   await expect(view(page)).toHaveCount(0);
   expect(server.posted).toHaveLength(0);
+});
+
+test.describe('back to a post that was filled in', () => {
+  const FORM = `/mods/add?gameid=3&draft=${DRAFT}#text`;
+  async function goBack(page: Page): Promise<void> {
+    await expect(page.locator('#Name')).toBeVisible();
+    await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3&draft=${DRAFT}&bgbui=original#text`);
+    const places = await page.evaluate(() => history.length);
+    await page.getByRole('button', { name: 'Back to BetterGBUI' }).click();
+    await expect(view(page).getByRole('textbox', { name: 'Mod Title' })).toHaveValue(LEAST.title);
+    await expect(page).toHaveURL(SITE + FORM);
+    expect(await page.evaluate(() => history.length)).toBe(places);
+  }
+  test.beforeEach(({ page }) => keepPost(page));
+  test.afterEach(async ({ page }) => {
+    await page.goto('/apps/123');
+    await forgetPosts(page);
+  });
+
+  test('after our form could not start', async ({ page, server }) => {
+    server.set('Member/UiConfig', { status: 500 });
+    await page.goto(FORM, { waitUntil: 'commit' });
+    await expect(notice(page)).toBeVisible();
+    server.set('Member/UiConfig', { body: fixture('Member/UiConfig') });
+    await goBack(page);
+  });
+
+  test('after a look at the form of GameBanana', async ({ page }) => {
+    await page.goto(FORM, { waitUntil: 'commit' });
+    await bar(page).getByRole('button', { name: /^Your account/ }).click();
+    await bar(page).getByRole('button', { name: 'View original page' }).click();
+    await goBack(page);
+  });
+});
+
+test('back from a page that a link of ours opened on GameBanana', async ({ page }) => {
+  await page.goto('/apps/123');
+  await page.evaluate(() => sessionStorage.setItem('bgbui:original', '1'));
+  await page.goto('/members/2?bgbui=original', { waitUntil: 'commit' });
+  await page.getByRole('button', { name: 'Back to BetterGBUI' }).click();
+  await expect(page).toHaveURL(`${SITE}/members/2`);
+  await expect(view(page)).toBeVisible();
 });

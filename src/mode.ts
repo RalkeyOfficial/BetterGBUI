@@ -240,6 +240,13 @@ export function originalHref(url: URL, visitor: { id: number | null } | null): s
   return gb(visitor.id ? `/members/settings/${visitor.id}` : '/members/account/login');
 }
 
+/** An address without the word that asks for GameBanana's own page. */
+export function withoutOriginal(href: string): string {
+  const url = new URL(href);
+  url.search = url.search.slice(1).split('&').filter((one) => one !== 'bgbui=original').join('&');
+  return url.href;
+}
+
 export function decideMode(url: URL, store: Storage): Mode {
   try {
     if (store.getItem(ONCE) === url.href) {

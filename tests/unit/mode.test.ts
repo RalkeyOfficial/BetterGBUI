@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { decideMode, fallBackOnce, leaveOriginal, originalHref, parseView, showOriginal, type View, viewHref } from '../../src/mode';
+import { decideMode, fallBackOnce, leaveOriginal, originalHref, parseView, showOriginal, type View, viewHref, withoutOriginal } from '../../src/mode';
 
 const SITE = 'https://gamebanana.com';
 const url = (path: string) => new URL(path, SITE);
@@ -240,4 +240,13 @@ test('each view has an original', () => {
   expect(originalHref(url('/mods/add?gameid=7&draft=k3f9x2ab'), member)).toBe(`${SITE}/mods/add?gameid=7&draft=k3f9x2ab&bgbui=original`);
   // What GameBanana refuses comes back at this address, and has to stay its own page.
   expect(decideMode(url('/mods/add?gameid=7&bgbui=original'), sessionStorage)).toEqual({ kind: 'framed' });
+});
+
+test('the address of ours is the one without the word for the original, and the rest as it was', () => {
+  const to = (path: string) => withoutOriginal(SITE + path).slice(SITE.length);
+  expect(to('/mods/add?gameid=7&draft=k3f9x2ab&bgbui=original#text')).toBe('/mods/add?gameid=7&draft=k3f9x2ab#text');
+  expect(to('/members/5?bgbui=original')).toBe('/members/5');
+  expect(to('/search?bgbui=original&q=a%20b&x')).toBe('/search?q=a%20b&x');
+  expect(to('/?bgbui=settings')).toBe('/?bgbui=settings');
+  expect(to('/mods?q=a%20b')).toBe('/mods?q=a%20b');
 });
