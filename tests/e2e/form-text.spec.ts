@@ -166,6 +166,7 @@ test('each requirement reads as a sentence with only the words that fit it, and 
   await inside(other, 'Move 16 GB of memory up, now 4 of 4').click();
   await expect(inside(rows(page).nth(2), 'Move 16 GB of memory up, now 3 of 4')).toBeFocused();
   expect(await names(page)).toEqual(['XXMI Launcher', 'd3dx.ini', '16 GB of memory', 'Bloom']);
+  await rows(page).first().evaluate((row) => row.scrollIntoView({ block: 'center' }));
   await rows(page).nth(1).locator('.add-need-top > .icon').dragTo(rows(page).nth(0), { targetPosition: { x: 20, y: 12 } });
   await expect.poll(() => names(page)).toEqual(['d3dx.ini', 'XXMI Launcher', '16 GB of memory', 'Bloom']);
 
@@ -397,7 +398,7 @@ test('without any search, requirements are typed by hand', async ({ page, server
   await expect(row.getByLabel('Link')).toHaveValue('no address');
   await expect(needs(page).getByRole('alert')).toHaveCount(0);
   await row.getByRole('radio', { name: 'Recommended' }).check();
-  await expect(needs(page).getByText('no address is not a web address.')).toBeVisible();
+  await expect(needs(page).getByText('“no address” is not a web address.')).toBeVisible();
   await row.getByLabel('Link').fill('https://loader.example/2');
   await expect(needs(page).getByText('is not a web address')).toHaveCount(0);
   expect((await post(page, server))('Requirements')).toEqual(need('Loader 2', 'https://loader.example/2', '2', '1'));

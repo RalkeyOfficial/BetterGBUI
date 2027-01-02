@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { others } from '../../../form/credits';
 import { hasName, LICENSES, licenseOf, licenseText, shortText } from '../../../form/licenses';
 import type { Right } from '../../../form/values';
+import { halfLicense } from '../../../form/write';
 import { keys } from '../../../queries/keys';
 import { useLoad } from '../../browse/useLoad';
 import TextPad from '../../editor/TextPad.vue';
@@ -37,6 +38,7 @@ const rows = computed(() => RIGHTS.map(([what, answers], i) => {
   return { what, answer, options, says: says && says !== answer ? NAMES[says] : '' };
 }));
 const differing = computed(() => rows.value.filter(({ says }) => says).length);
+const hasSame = computed(() => rows.value.some(({ options }) => options.some(([value]) => value === 'only_if_same')));
 const isOpen = computed(() => isOwn.value && rows.value.some(({ answer }) => !answer));
 
 const rightsOf = (id: string) => RIGHTS.map((_, i): Right | '' => licenseOf(id)?.rights[i] ?? '');
@@ -51,6 +53,8 @@ function choose(event: Event): void {
 function fillName(): void {
   if (!now.value.name.trim()) now.value.name = self.me().name;
 }
+/** Something in the license itself is not filled in. */
+const isBare = computed(() => halfLicense(values.value) !== '');
 const title = useTemplateRef('title');
 async function putBack(): Promise<void> {
   now.value.rights = rightsOf(now.value.id);
@@ -72,7 +76,7 @@ const theirs = computed(() => {
 </script>
 
 <template>
-  <select class="add-license" aria-label="License" :value="now.id" @change="choose">
+  <select class="add-license" :data-start="!isBare || undefined" aria-label="License" :value="now.id" @change="choose">
     <option value="">Choose a license</option>
     <optgroup v-for="[group, licenses] in LICENSES" :key="group" :label="group">
       <option v-for="one in licenses" :key="one.id" :value="one.id">{{ one.name }}</option>
@@ -81,9 +85,9 @@ const theirs = computed(() => {
   <p v-if="license" class="add-license-about">{{ license.about }}</p>
   <p v-if="theirs" class="add-note-line"><Icon name="info" /><span>Your license is only about what you made. {{ theirs }}, and those can decide which license you may choose.</span></p>
   <template v-if="license">
-    <label v-if="hasName(license.id)" class="add-license-name">Name in the license<input v-model="now.name" type="text" autocomplete="off" @blur="fillName" /></label>
+    <label v-if="hasName(license.id)" class="add-license-name">Name in the license<input v-model="now.name" type="text" autocomplete="off" :data-start="isBare || undefined" @blur="fillName" /></label>
     <p v-if="isNameless" role="alert" class="bad">Your name could not be loaded, so type it yourself.</p>
-    <TextPad v-if="isOwn" v-model="now.own" class="add-license-own" label="Text of your license" start="" exact />
+    <TextPad v-if="isOwn" v-model="now.own" class="add-license-own" label="Text of your license" start="" exact :data-start="isBare || undefined" />
     <p v-else-if="isLong && long.failed.value" role="alert" class="bad add-license-text">The text of {{ license.name }} could not be loaded. Without it you cannot post with this license. <button type="button" class="link" @click="long.retry">Try again</button></p>
     <details v-else class="add-license-text" @toggle="isRead = ($event.target as HTMLDetailsElement).open">
       <summary>The text that goes on your post{{ isLong ? ' (complete)' : '' }}</summary>
@@ -98,6 +102,7 @@ const theirs = computed(() => {
         <SegPick :modelValue="answer" :label="what" :options="options" @update:modelValue="now.rights[i] = $event as Right" />
       </li>
     </ul>
+    <p v-if="hasSame" class="muted add-note-line"><Icon name="info" /><span>“{{ NAMES.only_if_same }}” means that they have to give others the same permission with their version.</span></p>
     <p v-if="isOpen" class="muted add-note-line"><Icon name="info" /><span>Where you choose nothing, your post says "Ask", and "No" to making money with it.</span></p>
     <p v-if="differing" role="status" class="add-note-line add-differs"><Icon name="triangle-alert" /><span>{{ differing === 1 ? 'One answer differs' : `${differing} answers differ` }} from {{ license.name }}. People will not know which one counts. <button type="button" class="link" @click="putBack">Put back what the license says</button></span></p>
   </template>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue';
-import { addressOf } from '../../../form/address';
+import { computed, nextTick, useTemplateRef } from 'vue';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
+import { useLinks } from './useLinks';
 
 /** A list of links, each with a name when `name` is there. */
 const props = defineProps<{ of: 'media' | 'alt'; link: string; name?: string }>();
@@ -19,21 +20,13 @@ function write(list: Line[]): void {
 const change = (at: number, more: Partial<Line>) => write(rows.value.map((one, i) => (i === at ? { ...one, ...more } : one)));
 const typed = (event: Event) => (event.target as HTMLInputElement).value;
 
-/** The one that is being typed in, which is not done yet. */
-const writing = ref(-1);
-const isWrong = (url: string, at: number) => at !== writing.value && url.trim() !== '' && !addressOf(url);
-function type(at: number, url: string): void {
-  writing.value = at;
-  change(at, { url });
-}
-const wrong = useId();
-const strangers = computed(() => rows.value.filter(({ url }, i) => isWrong(url, i)));
-function leave(at: number): void {
-  writing.value = -1;
-  const { url } = rows.value[at]!;
-  const address = addressOf(url);
-  if (address && address !== url) change(at, { url: address });
-}
+const { link: field, idOf, wrong } = useLinks();
+/** They have no id of their own, and adding or taking one out takes the focus out of all of them. */
+const urls = computed(() => rows.value.map((one, i) => ({
+  id: String(i),
+  get url() { return one.url; },
+  set url(url: string) { change(i, { url }); },
+})));
 
 const list = useTemplateRef('list');
 const more = useTemplateRef('more');
@@ -51,13 +44,12 @@ async function takeOut(at: number): Promise<void> {
 
 <template>
   <ul ref="list" class="add-lines" :class="{ 'add-pairs': name }">
-    <li v-for="(one, i) in rows" :key="i">
-      <input type="text" inputmode="url" :value="one.url" :placeholder="link" :aria-label="`${link} ${i + 1}`" :aria-invalid="isWrong(one.url, i) || undefined" :aria-describedby="isWrong(one.url, i) ? wrong : undefined" @input="type(i, typed($event))" @focus="writing = i" @blur="leave(i)" @keydown.enter="leave(i)" />
+    <li v-for="(one, i) in rows" :key="i" :data-start="wrong(urls[i]!) || (one.name.trim() && !one.url.trim()) ? '' : undefined">
+      <input v-bind="field(urls[i]!)" :placeholder="link" :aria-label="`${link} ${i + 1}`" />
       <input v-if="name" type="text" :value="one.name" :placeholder="name" :aria-label="`${name} ${i + 1}`" @input="change(i, { name: typed($event) })" />
-      <button v-if="lines.length" type="button" class="add-act" :aria-label="`Remove ${one.url || `${link} ${i + 1}`}`" title="Remove" @click="takeOut(i)"><Icon name="x" /></button>
+      <button v-if="lines.length" type="button" class="add-act" :aria-label="`Remove ${one.url || `${link} ${i + 1}`}`" title="Remove" @click="isFirst($event) && takeOut(i)"><Icon name="x" /></button>
+      <p v-if="wrong(urls[i]!)" :id="idOf(urls[i]!)" role="alert" class="bad add-stray">{{ wrong(urls[i]!) }}</p>
     </li>
   </ul>
   <button ref="more" type="button" class="btn add-more" @click="add"><Icon name="plus" />Another one</button>
-  <!-- Below the button, which would otherwise move away from who is clicking it. -->
-  <p v-if="strangers.length" :id="wrong" role="alert" class="bad add-strangers">{{ strangers.map(({ url }) => url).join(', ') }} {{ strangers.length === 1 ? 'is not a web address' : 'are no web addresses' }}. It looks like https://example.com/something.</p>
 </template>

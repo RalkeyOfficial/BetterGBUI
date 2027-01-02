@@ -85,7 +85,7 @@ function close(): void {
       <ul>
         <li v-for="{ id, title, why, must } in here" :key="id"><button type="button" class="link" @click="go(id)">{{ title }}</button><span :class="{ muted: !must }">{{ why }}</span></li>
       </ul>
-      <div><button ref="fill" type="button" class="btn main" @click="go(here[0]!.id)">Fill it in</button><button type="button" class="btn" @click="leaveOut">{{ soft.length === here.length ? 'Leave it out' : 'Go on, I will do it later' }}</button></div>
+      <div><button ref="fill" type="button" class="btn main" @click="go(here[0]!.id)">{{ here[0]!.act }}</button><button type="button" class="btn" @click="leaveOut">{{ soft.length === here.length ? 'Leave it out' : 'Go on, I will do it later' }}</button></div>
     </div>
     <div v-if="outcome?.is === 'missing' && stops.length" class="add-went add-lacks" role="alert">
       <p>{{ sentAt ? 'Nothing was sent this time.' : 'It is not posted yet.' }} It still needs <template v-for="({ id, need }, i) in stops" :key="id">{{ i === 0 ? '' : i === stops.length - 1 ? ' and ' : ', ' }}<button type="button" class="link" @click="go(id)">{{ need }}</button></template>.<template v-if="sentAt">{{ ' ' }}You sent it before without an answer, so that one may be posted. Look at <a class="link" target="_blank" :href="mine">your submissions</a>.</template></p>

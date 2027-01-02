@@ -25,18 +25,20 @@ const { values, copy, said, open, advice, whyOf, todo, tried, unfolded, target, 
 const info = PARTS[props.part];
 const field = FIELDS[props.part];
 const isOpen = computed(() => props.boxed || isMain(props.part, copy.value));
+const must = computed(() => isRequired(props.part, copy.value));
 const isMissing = computed(() => open.value.includes(props.part));
 const better = computed(() => advice.value.find(({ part }) => part === props.part)?.why ?? '');
 const isFilled = computed(() => info.filled(values.value, copy.value));
 /** Something else is open here, such as what GameBanana said. */
 const isOpenStill = computed(() => todo.value.some(({ id }) => id === props.part));
-const mark = computed(() => (isMissing.value ? 'needed' : better.value ? 'wanted' : isOpenStill.value || (props.boxed && !isFilled.value) ? undefined : 'done'));
+const messages = computed(() => info.ids.map((id) => said.value[id]).filter(Boolean));
+/** What is required only shows that, and its check as soon as it is there. The advice stands below the field. */
+const mark = computed(() => (isMissing.value ? 'needed' : must.value ? (messages.value.length ? undefined : 'done') : better.value ? 'wanted' : isOpenStill.value || (props.boxed && !isFilled.value) ? undefined : 'done'));
 
 /** These say something about what is being typed. The others only matter to who goes on without them. */
 const LIVE: PartKey[] = ['title', 'body', 'install', 'reqs'];
 const tip = computed(() => (props.part === 'license' || tried.has(stepOf(props.part)) || (LIVE.includes(props.part) && isFilled.value) ? better.value : ''));
 
-const messages = computed(() => info.ids.map((id) => said.value[id]).filter(Boolean));
 const left = computed(() => (isMissing.value ? withoutGone(props.part, values.value, copy.value) : values.value));
 /** GameBanana has no place for what is filled in here. */
 const isGone = computed(() => left.value !== values.value);
@@ -44,7 +46,6 @@ const isGone = computed(() => left.value !== values.value);
 const why = computed(() => (isGone.value || (isMissing.value && isFilled.value && tried.has(stepOf(props.part))) ? whyOf(props.part) : ''));
 
 const id = useId();
-const must = computed(() => isRequired(props.part, copy.value));
 /** The ids of what stands here about the field. */
 const described = computed(() => [...messages.value.map((_, i) => `${id}-said-${i}`), why.value && `${id}-why`, tip.value && `${id}-tip`].filter(Boolean).join(' '));
 provideHelp(computed(() => (field?.several ? {} : { 'aria-describedby': described.value || undefined, 'aria-required': must.value ? 'true' : undefined })));

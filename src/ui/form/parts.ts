@@ -4,7 +4,7 @@ import { licenseOf } from '../../form/licenses';
 import { type AiLevel, type Area, emptyValues, type PostValues } from '../../form/values';
 import { CHOOSE_AGAIN, creditsIn, GONE, halfCredits, halfLicense, halfNeeds, MEDIA, needsIn, refusal } from '../../form/write';
 import { plainText } from '../../nav/html';
-import { isOff } from './needs';
+import { hasLink } from './needs';
 
 // What the parts of a new post are called and for, what is missing, and what would make the post better.
 
@@ -83,6 +83,7 @@ const MOST = 46;
 const cut = (text: string) => (text.length > MOST ? `${text.slice(0, MOST).replace(/\p{Cs}$/u, '').trim()}...` : text);
 const showText = ({ text, isFilled }: Read) => cut(text) || (isFilled ? 'A picture or video' : '');
 const many = (count: number, name: string) => (count ? `${count} ${name}${count === 1 ? '' : 's'}` : '');
+const few = (names: string[]) => `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}`;
 const namesIn = (list: string[]) => list.map((one) => one.trim()).filter(Boolean);
 const partOf = (copy: FormCopy | null, id: string) => copy?.parts.find((one) => one.id === id);
 /** What the form offers here, with what GameBanana calls it. */
@@ -147,18 +148,24 @@ function choice(id: string): Plain {
 const LOCKS: Record<string, string> = { PortfolioImage: 'Portfolio', PortfolioToggle: 'Portfolio', AnalyticsToggle: 'Analytics', DownloadLogMode: 'Download Log' };
 const lockedIn = (copy: FormCopy) => copy.parts.filter((one) => one.locked);
 
+function adviseFiles({ files }: PostValues): string {
+  const bare = files.filter(({ about }) => !about.trim()).map(({ name }) => name);
+  if (files.length < 2 || !bare.length) return '';
+  return `Say what is in ${bare.length === files.length ? 'each file' : few(bare)}, so people know which one to take.`;
+}
+
 function adviseCredits(values: PostValues, account: number): string {
   if (values.who && !values.others && !others(values, account).length) return 'Say whether anything in it is made by someone else.';
   if (values.who && values.others === 'yes' && !whoElse(values, account).credited) return 'Add what others made, with their name.';
   const bare = creditsIn(values).flatMap((one) => one.people).filter((one) => !one.role && !isMe(one, account)).map((one) => one.name);
-  return bare.length ? `Say what ${bare.slice(0, 2).join(' and ')}${bare.length > 2 ? ` and ${bare.length - 2} more` : ''} made.` : '';
+  return bare.length ? `Say what ${few(bare)} made.` : '';
 }
 
 function adviseNeeds(values: PostValues): string {
   if (!values.needs) return 'Say whether people need something else first. Otherwise they only find out when it does not work.';
   if (values.needs === 'no') return '';
   const needs = needsIn(values);
-  const bare = needs.filter((one) => ['mod', 'file'].includes(one.kind) && !one.url && !isOff(one));
+  const bare = needs.filter((one) => !one.url && hasLink(one));
   if (!needs.length) return 'Add what people need.';
   return bare.length ? `Add a link for ${bare.map((one) => one.name).join(' and ')}, so people can find it.` : '';
 }
@@ -200,7 +207,7 @@ export const PARTS: Record<PartKey, PartInfo> = {
   files: {
     ids: ['Files'], title: 'Files', about: 'What people download. The first one is the main download.', need: 'a file',
     filled: ({ files }) => files.length > 0,
-    advice: ({ files }) => (files.length > 1 && files.some((one) => !one.about.trim()) ? 'Say what is in each file, so people know which one to take.' : ''),
+    advice: adviseFiles,
     shown: ({ files }) => many(files.length, 'file'),
   },
   version: {

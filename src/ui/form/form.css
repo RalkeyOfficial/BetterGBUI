@@ -394,6 +394,18 @@
   font-size: 21px;
 }
 
+.add-step > .upd-part {
+  padding-bottom: 30px;
+
+  .upd-about {
+    margin: 4px 0 12px;
+  }
+}
+
+.add-step > .upd-optional {
+  margin-top: 26px;
+}
+
 .add-step > h2 + .upd-part {
   margin-top: 14px;
 }
@@ -711,13 +723,8 @@
 }
 
 .add-pic-name {
-  display: -webkit-box;
   margin: 0 2px 6px;
-  overflow: hidden;
   font-size: 14px;
-  -webkit-box-orient: vertical;
-  /* The end often has the number that tells them apart. */
-  -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
 
@@ -768,9 +775,8 @@
   }
 
   b {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   small {
@@ -871,9 +877,21 @@
   }
 }
 
-.add-strangers {
-  margin-top: 10px;
+/* What is wrong with the link above it */
+.add-stray {
   overflow-wrap: anywhere;
+}
+
+.add-lines .add-stray {
+  grid-column: 1 / -1;
+}
+
+.add-crew .add-stray {
+  grid-column: 2 / -1;
+}
+
+.add-needs .add-stray {
+  margin: 6px 0 0 28px;
 }
 
 .browse .add-more {
@@ -1063,16 +1081,20 @@
     b {
       flex: 1;
       min-width: 60%;
-      white-space: normal;
     }
   }
 
   .browse .add-file-in {
-    grid-template-columns: minmax(0, 1fr) 90px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .add-pairs li {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 34px;
+  }
+
+  :is(.add-crew, .add-needs) .add-stray {
+    grid-column: 1 / -1;
+    margin-left: 0;
   }
 
   .add-went {
@@ -1175,6 +1197,10 @@
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
     overflow: auto;
     scrollbar-width: thin;
+
+    &.is-up {
+      inset: auto 0 calc(100% + 4px);
+    }
   }
 
   li {
@@ -1197,10 +1223,6 @@
   > small {
     margin-top: 4px;
   }
-
-    &.is-up {
-      inset: auto 0 calc(100% + 4px);
-    }
 }
 
 .add-needs {
@@ -1342,8 +1364,6 @@
   .add-find {
     flex: none;
     width: 280px;
-    /* Also when nothing is chosen yet, so that it never moves. */
-    margin-left: auto;
   }
 
   .add-find > .icon {

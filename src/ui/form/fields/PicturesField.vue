@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
-import { amount } from '../../format';
+import { amount, inMiddle } from '../../format';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
 import DropZone from './DropZone.vue';
@@ -10,8 +11,8 @@ import { useAttached } from './useAttached';
 
 /** The pictures of the post, large enough to put them in order. */
 const { values, copy, attached } = useForm();
-const { stateOf, urlOf, sortPictures } = attached;
-const { move, row, takeOut, toRow, isGoing } = useAttached('picture');
+const { stateOf, urlOf, sortPictures, isSorted } = attached;
+const { move, row, takeOut, toRow, isGoing, isStuck } = useAttached('picture');
 const pictures = computed(() => values.value.pictures);
 
 const about = computed(() => {
@@ -39,10 +40,10 @@ async function enlarge(id: string): Promise<void> {
   <template v-if="pictures.length">
     <div class="add-pics-head">
       <span>{{ amount(pictures.length, 'picture') }}{{ done < pictures.length ? `, ${done} uploaded` : '' }}.<template v-if="pictures.length > 1"><span class="add-by-mouse"> Drag them into the order you want.</span><span class="add-by-hand"> Put them in order with the arrows.</span></template></span>
-      <button v-if="pictures.length > 1" type="button" class="link" @click="sortPictures">Sort by name</button>
+      <button v-if="pictures.length > 1" type="button" class="link" @click="sortPictures">{{ isSorted ? 'Back to your own order' : 'Sort by name' }}</button>
     </div>
     <ol ref="list" class="add-pics">
-      <li v-for="(one, i) in pictures" :key="one.id" v-bind="row(one.id)" class="add-pic" tabindex="-1" :aria-label="one.name">
+      <li v-for="(one, i) in pictures" :key="one.id" v-bind="row(one.id)" class="add-pic" tabindex="-1" :data-start="isStuck(one.id) || undefined" :aria-label="one.name">
         <div class="add-pic-view">
           <img v-if="isSeen(one.id)" :src="urlOf(one.id)" alt="" draggable="false" decoding="async" loading="lazy" @error="unseen.add(urlOf(one.id))" />
           <Icon v-else name="image" />
@@ -50,14 +51,14 @@ async function enlarge(id: string): Promise<void> {
           <span v-if="i === 0" class="add-first">Shown in lists</span>
           <span v-if="isGoing(one.id)" class="add-progress" :class="{ going: stateOf(one.id).at !== 'waiting' }" role="progressbar" :aria-label="`Uploading ${one.name}`"><i /></span>
         </div>
-        <p class="add-pic-name" :title="one.name">{{ one.name }}</p>
+        <p class="add-pic-name" :title="one.name">{{ inMiddle(one.name) }}</p>
         <p v-if="one.note" class="add-pic-note">{{ one.note }}</p>
         <FileState kind="picture" :id="one.id" :name="one.name" @acted="toRow(i)" />
         <input v-model="one.caption" type="text" maxlength="100" placeholder="Caption (optional)" :aria-label="`Caption of ${one.name}`" />
         <div class="add-pic-does">
           <MoveButtons beside :name="one.name" :at="i" :count="pictures.length" @move="move(one.id, $event)" />
           <button v-if="isSeen(one.id)" type="button" class="add-act" :aria-label="`See ${one.name} large`" title="See it large" @click="enlarge(one.id)"><Icon name="maximize-2" /></button>
-          <button type="button" class="add-act add-out" :aria-label="`Remove ${one.name}`" title="Remove" @click="takeOut(one.id, i)"><Icon name="trash-2" /></button>
+          <button type="button" class="add-act add-out" :aria-label="`Remove ${one.name}`" title="Remove" @click="isFirst($event) && takeOut(one.id, i)"><Icon name="trash-2" /></button>
         </div>
       </li>
     </ol>

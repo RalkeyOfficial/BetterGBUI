@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { AiLevel, Area } from '../../../form/values';
 import Icon from '../../Icon.vue';
 import { AREAS } from '../parts';
@@ -16,14 +17,17 @@ const LEVELS: [level: AiLevel, name: string, about: string][] = [
 const levelsOf = (area: Area): [string, string][] =>
   optionsOf(`[${area}]`)?.map(([value, label]) => [value, LEVELS.find(([level]) => level === value)?.[1] ?? (label || value)]) ?? LEVELS.map(([level, name]) => [level, name]);
 
+/** The first part without an answer. */
+const open = computed(() => AREAS.find(([area]) => !values.value.ai[area])?.[0]);
+const isNone = computed(() => AREAS.every(([area]) => ['na', 'no'].includes(values.value.ai[area] ?? '')));
 /** What is not in the mod stays that way. */
 const noAi = () => AREAS.forEach(([area]) => values.value.ai[area] !== 'na' && (values.value.ai[area] = 'no'));
 </script>
 
 <template>
-  <div class="add-ai-quick"><button type="button" class="btn add-more" @click="noAi"><Icon name="check" />No AI was used</button><span class="muted">or choose for each part</span></div>
+  <div class="add-ai-quick"><button type="button" class="btn add-more" :aria-pressed="isNone" @click="noAi"><Icon v-if="isNone" name="check" />No AI was used</button><span class="muted">or choose for each part</span></div>
   <ul class="add-asks">
-    <li v-for="[area, title] in AREAS" :key="area">
+    <li v-for="[area, title] in AREAS" :key="area" :data-start="area === open || undefined">
       <span><b>{{ title }}</b><small class="muted">{{ ABOUTS[area] }}</small></span>
       <SegPick :modelValue="values.ai[area] ?? ''" :label="title" :options="levelsOf(area)" @update:modelValue="values.ai[area] = $event as AiLevel" />
     </li>

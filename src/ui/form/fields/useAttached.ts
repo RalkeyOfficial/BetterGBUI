@@ -24,7 +24,9 @@ export function useAttached<K extends Kind>(kind: K) {
     (list.value?.children[at] as HTMLElement | undefined)?.focus();
   }
   const isGoing = (id: string) => ['preparing', 'waiting', 'busy'].includes(attached.stateOf(id).at);
+  /** Cannot be posted as it is. */
+  const isStuck = (id: string) => ['missing', 'refused', 'failed'].includes(attached.stateOf(id).at);
   // What was refused is old news after this.
   onBeforeUnmount(() => (attached.refused[kind] = []));
-  return { move: order.by, row: useDrag(order), takeOut, toRow, isGoing };
+  return { move: order.by, row: useDrag(order), takeOut, toRow, isGoing, isStuck };
 }

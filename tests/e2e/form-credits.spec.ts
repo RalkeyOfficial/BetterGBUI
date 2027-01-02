@@ -31,7 +31,7 @@ const shown = (page: Page) => heads(page).evaluateAll((all) => all.map((one) => 
 }));
 async function fill(row: Locator, name: string, role = '', link = ''): Promise<void> {
   if (name) await row.getByLabel('Name', { exact: true }).fill(name);
-  await row.getByLabel('What they made or did').fill(role);
+  await row.getByLabel(/^What (they|you) made or did$/).fill(role);
   if (link) await row.getByLabel('Link', { exact: true }).fill(link);
 }
 /** Adds someone below a heading, and gives their row. */
@@ -182,7 +182,7 @@ test('who made it puts the user in or out, with what they typed', async ({ page,
   expect(await shown(page)).toEqual([['Key Authors', 'Ann']]);
   await page.keyboard.press('ArrowUp');
   await expect(who(page, 'I made it with others')).toBeChecked();
-  await expect(crew(page, 'Key Authors').first().getByLabel('What they made or did')).toHaveValue('Code');
+  await expect(crew(page, 'Key Authors').first().getByLabel(/^What (they|you) made or did$/)).toHaveValue('Code');
   expect((await post(page, server))('SubmissionAuthors')).toEqual(group(1, 'Key Authors', [String(ME), 'Sam', '', 'Code'], ['', 'Ann', '', 'Models']));
   await who(page, 'Someone else made it').check();
   const sent = await post(page, server);
@@ -230,7 +230,7 @@ test('a member is found by name, and another name is no member any more', async 
   await offers(row).nth(1).click();
   await expect(row.getByRole('link', { name: 'Links to their profile' })).toHaveAttribute('href', `${SITE}/members/502`);
   await expect(row.getByLabel('Link', { exact: true })).toHaveCount(0);
-  await row.getByLabel('What they made or did').fill('Rig');
+  await row.getByLabel(/^What (they|you) made or did$/).fill('Rig');
   const other = await add(page, 'Key Authors');
   await page.keyboard.type('mika');
   await expect(offers(other)).toHaveCount(2);

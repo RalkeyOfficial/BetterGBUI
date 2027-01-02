@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
+import { emptyValues } from '../../form/values';
 import Icon from '../Icon.vue';
 import ModalBox from '../post/ModalBox.vue';
 import '../post/post.css';
@@ -16,8 +17,10 @@ const props = defineProps<{ /** GameBanana's own form. */ original: string }>();
 const { values, copy, todo, shown, tried, target, go } = useForm();
 
 const stops = computed(() => todo.value.filter(({ must }) => must));
-const UNSEEN: PartKey[] = ['issues', 'donations', 'ripe', 'jam', 'contest', 'wip', 'project', 'locked'];
-const unseen = computed(() => UNSEEN.filter((part) => isThere(part, values.value, copy.value)));
+const UNSEEN: PartKey[] = ['issues', 'donations', 'ripe', 'toc', 'jam', 'contest', 'wip', 'project', 'locked'];
+/** Only a change of it is worth a line, because most posts have none. It opens with the text. */
+const hasOther = (part: PartKey) => shown(part) !== PARTS[part].shown(emptyValues(), copy.value);
+const unseen = computed(() => UNSEEN.filter((part) => isThere(part, values.value, copy.value) && (part !== 'toc' || hasOther(part))));
 const others = computed(() => othersIn(values.value, copy.value, props.original));
 const shownOf = (id: string) => {
   const field = copy.value?.parts.find((one) => one.id === id)?.fields[0];
@@ -55,7 +58,7 @@ async function close(): Promise<void> {
     <section v-if="todo.length" class="add-open">
       <h3>{{ stops.length ? 'Not ready yet' : 'You can post this, and it can still be better' }}</h3>
       <ul>
-        <li v-for="{ id, title: name, why } in todo" :key="id"><span><b>{{ name }}</b><small class="muted">{{ why }}</small></span><button type="button" class="btn" @click="edit([id])">Fill in<span class="sr"> {{ name }}</span></button></li>
+        <li v-for="{ id, title: name, why, act } in todo" :key="id"><span><b>{{ name }}</b><small class="muted">{{ why }}</small></span><button type="button" class="btn" @click="edit([id])">{{ act === 'Show it' ? act : 'Fill in' }}<span class="sr"> {{ name }}</span></button></li>
       </ul>
     </section>
     <p v-else class="add-complete"><Icon name="circle-check" />Nothing is missing. This is a complete post.</p>

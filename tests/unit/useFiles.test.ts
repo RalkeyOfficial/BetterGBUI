@@ -354,6 +354,12 @@ test('a pasted picture never takes the place of a missing one, because all of th
   expect(values.value.pictures[0]!.id).not.toBe('p1');
 });
 
+test('a real file that is pasted takes the place of a missing one with its name', () => {
+  const { paste, values } = setup({ pictures: [picture('p1', 'front.png', 'Mine')], lost: ['front.png'] });
+  paste([shot('front.png')]);
+  expect(values.value.pictures.map(({ caption }) => caption)).toEqual(['Mine']);
+});
+
 test('what is dropped goes to its own part, and the page knows where', () => {
   const { drop, names, went, choose } = setup();
   drop([file('mod.zip'), shot('2.png'), file('photo.webp'), shot('1.png'), file('notes.txt')], ['Textures']);

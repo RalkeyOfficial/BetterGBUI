@@ -49,3 +49,6 @@ export function dateOf(date: string): string {
 export const isRecent = (time: number): boolean => now() - time < DAY;
 export const full = (n: number): string => n.toLocaleString('en');
 export const amount = (n: number, one: string, more = `${one}s`): string => `${full(n)} ${n === 1 ? one : more}`;
+
+/** As many letters of a long name as fit, without its middle. What tells two of them apart often stands at the end. */
+export const inMiddle = (name: string, most = 52): string => (name.length > most ? `${name.slice(0, most - 22)}…${name.slice(-21)}` : name);

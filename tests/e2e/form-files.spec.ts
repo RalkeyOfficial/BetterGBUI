@@ -306,11 +306,11 @@ test('the version comes from the name of the file, and says so until it is chang
   await expect(part(page, 'Version')).toContainText('Taken from the name of your file');
   await expect(rows(page).getByRole('textbox', { name: /^Version/ }).first()).toHaveValue('1.2');
   await expect(rows(page).first()).toContainText('Main download');
-  await expect(rows(page).getByPlaceholder('Which one is this? For example: without the hat')).toHaveCount(2);
+  await expect(rows(page).getByPlaceholder('For example: without the hat')).toHaveCount(2);
   await version.fill('1.3');
   await expect(part(page, 'Version')).not.toContainText('Taken from the name of your file');
   await button(page, 'Remove read me.zip').click();
-  await expect(rows(page).getByPlaceholder('What is in it? (optional with one file)')).toHaveCount(1);
+  await expect(rows(page).getByPlaceholder('What is in it? (optional)')).toHaveCount(1);
 });
 
 test('dragging with the mouse puts them in order, and the fields in them still work', async ({ page }) => {
@@ -482,7 +482,7 @@ test('links get what is missing in front, and what is no address says so', async
   await expect(fold('Video').getByRole('alert')).toHaveCount(0);
   await button(page, 'Another one').click();
   await expect(link(2)).toBeFocused();
-  await expect(fold('Video').getByRole('alert')).toHaveText('my video is not a web address. It looks like https://example.com/something.');
+  await expect(fold('Video').getByRole('alert')).toHaveText('“my video” is not a web address. A web address looks like https://example.com/something.');
   await expect(link(1)).toHaveAttribute('aria-invalid', 'true');
   await link(2).fill('youtu.be/acY0lgw8T2E');
   await link(1).fill('');

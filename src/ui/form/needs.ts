@@ -24,8 +24,8 @@ export const newNeed = (kind: NeedKind, more: Partial<Need> = {}): Need => ({ id
 type Said = Pick<Need, 'kind' | 'state'>;
 /** The two words to choose from now, or null for a kind without any. */
 export const wordsOf = ({ kind, state }: Said): Words | null => NEEDS[kind].words.find((pair) => pair.includes(state as NeedState)) ?? NEEDS[kind].words[0] ?? null;
-/** It has to be gone or off, so nobody has to get it. */
-export const isOff = ({ state }: Said): boolean => KINDS.some((kind) => NEEDS[kind].words.some(([, off]) => off === state));
+/** Whether people have to get it somewhere. Nobody has to for what has to be gone or off. */
+export const hasLink = ({ kind, state }: Said): boolean => ['mod', 'file'].includes(kind) && !KINDS.some((one) => NEEDS[one].words.some(([, off]) => off === state));
 /** The same with other words, counted from 0. */
 export const inWords = (need: Said, at: number): NeedState => NEEDS[need.kind].words[at]![wordsOf(need)![1] === need.state ? 1 : 0];
 /** What an earlier requirement is, by its words. Most have none at all, and are something to download. */

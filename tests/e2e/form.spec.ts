@@ -299,7 +299,7 @@ test('what GameBanana needs can wait, but is not forgotten', async ({ page }) =>
   await open(page);
   await expect(foot(page).getByRole('paragraph').first()).toHaveText('Still needed: a file, 2 pictures, a title and 5 more');
   await next(page).click();
-  await expect(ask(page).getByRole('listitem').first()).toContainText('Needed to post: a file.');
+  await expect(ask(page).getByRole('listitem').first()).toContainText('Needed before you can post.');
   await button(page, 'Go on, I will do it later').click();
   await expect(heading(page, 'Installing')).toBeVisible();
   await expect(steps(page).getByRole('button', { name: 'Files' })).toHaveAccessibleDescription('Something is still open here');

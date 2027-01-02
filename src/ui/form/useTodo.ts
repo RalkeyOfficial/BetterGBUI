@@ -1,8 +1,9 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
+import { strangeLinks } from '../../form/address';
 import type { FormCopy, FormPart } from '../../form/copy';
-import { LONG_TEXTS, type LongText, type PostValues } from '../../form/values';
-import { refusal, unknown } from '../../form/write';
-import { missing, needOf, type PartKey, PARTS, STEPS, stopped, wanted } from './parts';
+import { emptyValues, LONG_TEXTS, type LongText, type PostValues } from '../../form/values';
+import { creditsIn, needsIn, refusal, unknown } from '../../form/write';
+import { answerOf, missing, needOf, type PartKey, PARTS, STEPS, stopped, wanted } from './parts';
 import { ACCESS, isOurs, stepOf } from './steps';
 
 /** Something that is still open, in a part of ours or in one of GameBanana. */
@@ -16,6 +17,8 @@ export interface Todo {
   step: number;
   /** Whether it stops the post. */
   must: boolean;
+  /** What a button to it says. Of a picture or file that cannot be posted there is nothing to fill in. */
+  act: 'Fill it in' | 'Show it';
 }
 
 interface Given {
@@ -43,6 +46,18 @@ export function othersIn(values: PostValues, copy: FormCopy | null, original: st
   return [...simple.map((part) => ({ id: part.id, part })), ...other.map((part) => ({ id: part.id, part, original })), ...gone.map((id) => ({ id }))];
 }
 
+/** What is wrong with the links in a part. They are sent as they are, so this stops nothing. */
+const LINKS: [PartKey, (values: PostValues) => string][] = [
+  ['alt', ({ alt }) => {
+    const bare = alt.filter(({ url, name }) => name.trim() && !url.trim()).map(({ name }) => name.trim());
+    return [strangeLinks(...alt.map(({ url }) => url)), bare.length && `Add the link of ${bare.join(' and ')}, or take it out.`].filter(Boolean).join(' ');
+  }],
+  ['reqs', (values) => (values.needs === 'no' ? '' : strangeLinks(...needsIn(values).map(({ url }) => url)))],
+  ['media', ({ media }) => strangeLinks(...media)],
+  ['authors', (values) => strangeLinks(...creditsIn(values).flatMap(({ people }) => people).filter(({ member }) => !member).map(({ url }) => url))],
+];
+const isUntouched = (part: PartKey, values: PostValues) => answerOf(PARTS[part].ids[0]!, values) === answerOf(PARTS[part].ids[0]!, emptyValues());
+
 /** The one list of what is open. The bar, the steps and Check all say what is in here. */
 export function useTodo({ values, copy, account, said, stuckIn, refused }: Given) {
   const open = computed(() => {
@@ -51,7 +66,7 @@ export function useTodo({ values, copy, account, said, stuckIn, refused }: Given
   });
   const advice = computed(() => wanted(values.value, [], copy.value, account).filter(({ part }) => !open.value.includes(part)));
   const need = (part: PartKey) => (stuckIn(part) ? PARTS[part].title : needOf(part, copy.value));
-  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${need(part)}.`;
+  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || (isUntouched(part, values.value) ? 'Needed before you can post.' : `Needed to post: ${need(part)}.`);
 
   /** What is worth a look without stopping anything, by part. */
   const remarks = computed(() => {
@@ -61,10 +76,15 @@ export function useTodo({ values, copy, account, said, stuckIn, refused }: Given
     const tag = values.value.typedTag.trim();
     if (tag) add('tags', `"${tag}" is not added yet, so it is not in your post.`);
     for (const of of LONG_TEXTS) for (const why of refused(of)) add(of, why);
+    for (const [part, say] of LINKS) if (say(values.value)) add(part, say(values.value));
     for (const { part, why } of advice.value) add(part, why);
     return all;
   });
-  const row = (id: string, why: string, must: boolean): Todo => (isOurs(id) ? { id, title: PARTS[id].title, why, need: need(id), step: stepOf(id), must } : { id, title: nameOfPart(id, copy.value), why, need: nameOfPart(id, copy.value), step: stepOf(id), must });
+  const row = (id: string, why: string, must: boolean): Todo => ({
+    id, why, step: stepOf(id), must,
+    ...(isOurs(id) ? { title: PARTS[id].title, need: need(id) } : { title: nameOfPart(id, copy.value), need: nameOfPart(id, copy.value) }),
+    act: (id === 'pics' || id === 'files') && stuckIn(id) ? 'Show it' : 'Fill it in',
+  });
   const todo: ComputedRef<Todo[]> = computed(() => {
     const form = copy.value;
     // What is not in a part of ours, and has no place on the form.

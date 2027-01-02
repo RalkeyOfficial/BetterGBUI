@@ -7,7 +7,7 @@ import { useHelp } from './useHelp';
 const { values } = useForm();
 const help = useHelp();
 const ANSWERS = [
-  { value: 'no' as const, title: 'No', about: 'I made it myself, or from this game' },
+  { value: 'no' as const, title: 'No', about: 'It is original, or made from this game' },
   { value: 'yes' as const, title: 'Yes', about: 'All or part of it is from another game' },
 ];
 </script>

@@ -6,7 +6,7 @@ import { keys } from '../../../queries/keys';
 import { useLoad } from '../../browse/useLoad';
 import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
-import { inWords, KINDS, kindOf, NEEDS, newNeed, wordsOf } from '../needs';
+import { hasLink, inWords, KINDS, kindOf, NEEDS, newNeed, wordsOf } from '../needs';
 import { useForm } from '../useForm';
 import { useOrder } from '../useOrder';
 import MoveButtons from './MoveButtons.vue';
@@ -24,7 +24,9 @@ const ANSWERS = [
 const needs = computed(() => values.value.requirements);
 const order = useOrder(needs);
 const row = useDrag(order);
-const { link, isIn, id: linkId, wrong } = useLinks(() => needs.value);
+const { link, isIn, idOf, wrong } = useLinks<Need>();
+/** What is still open: a name, or a link that is none or not there. */
+const isOpen = (one: Need, part: 'name' | 'link') => (part === 'name') === !one.name.trim() && (part === 'name' || wrong(one) !== '' || (!one.url.trim() && hasLink(one)));
 const nameOf = ({ name, kind }: Need) => name.trim() || NEEDS[kind].title;
 const same = (word: string): [string, string] => [word, word];
 
@@ -77,14 +79,15 @@ const at = (event: Event) => (event.target as HTMLSelectElement).selectedIndex;
       <li v-for="(one, i) in needs" :key="one.id" v-bind="row(one.id)" :aria-label="nameOf(one)">
         <div class="add-need-top">
           <Icon :name="NEEDS[one.kind].icon" />
-          <SuggestInput v-if="one.kind === 'mod'" v-model="one.name" label="Name" :placeholder="`${NEEDS.mod.title}, such as ${NEEDS.mod.example}`" of="requirements" :find="findNeeds" :known="offers" @choose="choose(one, $event)" />
-          <input v-else v-model="one.name" type="text" aria-label="Name" :placeholder="`${NEEDS[one.kind].title}, such as ${NEEDS[one.kind].example}`" />
-          <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" @input="one.given = false" />
+          <SuggestInput v-if="one.kind === 'mod'" v-model="one.name" label="Name" :placeholder="`${NEEDS.mod.title}, such as ${NEEDS.mod.example}`" of="requirements" :find="findNeeds" :known="offers" :data-start="isOpen(one, 'name') || undefined" @choose="choose(one, $event)" />
+          <input v-else v-model="one.name" type="text" aria-label="Name" :placeholder="`${NEEDS[one.kind].title}, such as ${NEEDS[one.kind].example}`" :data-start="isOpen(one, 'name') || undefined" />
+          <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="hasLink(one) ? 'Link to get it' : 'Link (optional)'" :data-start="isOpen(one, 'link') || undefined" @input="one.given = false" />
           <span class="add-need-does">
             <MoveButtons v-if="needs.length > 1" :name="nameOf(one)" :at="i" :count="needs.length" @move="order.by(one.id, $event)" />
             <button type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(one)}`" title="Remove" @click="isFirst($event) && takeOut(i)"><Icon name="x" /></button>
           </span>
         </div>
+        <p v-if="wrong(one)" :id="idOf(one)" role="alert" class="bad add-stray">{{ wrong(one) }}</p>
         <div class="add-need-is">
           <span>is <SegPick v-model="one.level" label="How much it is needed" :options="['Required', 'Recommended'].map(same)" /></span>
           <span v-if="wordsOf(one)">to be <SegPick v-model="one.state" label="What it has to be" :options="wordsOf(one)!.map(same)" /></span>
@@ -100,6 +103,5 @@ const at = (event: Event) => (event.target as HTMLSelectElement).selectedIndex;
       <span class="muted">From your earlier posts:</span>
       <button v-for="(one, i) in earlier" :key="one.name" type="button" @click="addEarlier(one, i)"><Icon name="plus" />{{ one.name }}</button>
     </div>
-    <p v-if="wrong" :id="linkId" role="alert" class="bad add-strangers">{{ wrong }}</p>
   </template>
 </template>

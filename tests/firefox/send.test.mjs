@@ -116,7 +116,7 @@ test('a mod from the first page to its own page, with something in every part', 
 
   await next('Credits');
   await answer('Who made it?', 'I made it');
-  await type('What they made or did', 'Models');
+  await type('What you made or did', 'Models');
   await answer('Is anything in it', 'No, all of it is ours or from this game');
   await answer('Is this a port?', 'No');
   await tap('AI Usage', 'No AI was used');

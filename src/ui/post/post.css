@@ -861,7 +861,8 @@
     width: min(900px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
     padding: 0;
-    overflow: hidden;
+    /* What gets the focus can scroll anything but this, so the title and the button stay. */
+    overflow: clip;
     background: var(--bg);
 
     .modal-head {

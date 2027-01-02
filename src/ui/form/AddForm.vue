@@ -89,6 +89,7 @@ onMounted(showStep);
   </div>
   <div v-else-if="opening.is === 'strange'" class="upd-note" role="alert">
     <p>GameBanana changed its form, so you cannot post from here now. What you filled in stays here.</p>
+    <button type="button" class="btn" @click="reopen">Try again</button>
     <a class="btn" target="_blank" :href="original">Use GameBanana's own form</a>
   </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, useTemplateRef } from 'vue';
 import Icon from '../Icon.vue';
+import { startIn } from './start';
 
 /** An optional part of a form, as one line with what it is set to now. */
 defineProps<{
@@ -24,7 +25,9 @@ async function focus(): Promise<void> {
   box.value!.scrollIntoView({ block: 'nearest' });
   const first = (selector: string) => box.value!.querySelector<HTMLElement>(`.upd-fold-body ${selector}`);
   // Of several answers, the one that is chosen now.
-  (first(':is(input:checked, input:not([type="file"], [type="radio"]), textarea, select, [contenteditable="true"])') ?? first('a') ?? box.value!.querySelector('button')!).focus({ preventScroll: true });
+  const to = startIn(box.value!) ?? first(':is(input:checked, input:not([type="file"], [type="radio"]), textarea, select, [contenteditable="true"])') ?? first('a') ?? box.value!.querySelector('button')!;
+  to.focus({ preventScroll: true });
+  to.scrollIntoView({ block: 'nearest' });
 }
 </script>
 

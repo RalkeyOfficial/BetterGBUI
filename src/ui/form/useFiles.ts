@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, getCurrentScope, onScopeDispose, reactive, ref, type Ref, shallowReactive, watch } from 'vue';
+import { computed, type ComputedRef, getCurrentScope, onScopeDispose, reactive, ref, type Ref, shallowReactive, shallowRef, watch } from 'vue';
 import type { UploadLimits } from '../../form/copy';
 import { endingOf, isPicture, prepare } from '../../form/picture';
 import { dropFile, keepFile } from '../../form/unfinished';
@@ -191,11 +191,15 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
   /** Why others were not added. */
   const refused = reactive<Record<Kind, string[]>>({ picture: [], file: [] });
   const went = ref<{ kind: Kind; count: number; refused: string[] }[]>([]);
-  /** The version that was taken from the name of a file. */
-  const guessed = ref('');
+  const placeOf = (id: string) => values.value.files.findIndex((one) => one.id === id);
+  const guess = ref({ version: '', id: '', at: 0 });
+  /** The version that was taken from the name of a file, as long as that is there and nothing came before it. */
+  const guessed = computed(() => (placeOf(guess.value.id) >= 0 && placeOf(guess.value.id) <= guess.value.at ? guess.value.version : ''));
 
-  function guess(version: string): void {
-    if (version && !values.value.version.trim()) values.value.version = guessed.value = version;
+  function takeVersion({ id, version }: PostFile): void {
+    if (!version || values.value.version.trim()) return;
+    values.value.version = version;
+    guess.value = { version, id, at: placeOf(id) };
   }
   /** Puts a file in the place of another one. It gets a new id, so what was kept under the old one never comes back. */
   function swap(kind: Kind, old: string, file: File): void {
@@ -207,7 +211,7 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
       const version = versionIn(file.name);
       const isTyped = one.version && one.version !== versionIn(one.name);
       Object.assign(one, { id, name: file.name, size: file.size, version: isTyped ? one.version : version || one.version });
-      guess(version);
+      takeVersion({ ...one, version });
     }
     void keep(id);
   }
@@ -218,8 +222,8 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
     let count = 0;
     for (const file of [...given].sort(byName)) {
       const { name } = file;
-      // Every pasted picture has the same name, so that says nothing.
-      const missing = isPasted ? undefined : listOf(kind).find((one) => one.name === name && !files.has(one.id));
+      // Every picture that was copied out of a program or page has the same name, so that says nothing.
+      const missing = isPasted && /^image\.\w+$/.test(name) ? undefined : listOf(kind).find((one) => one.name === name && !files.has(one.id));
       const why = whyNot(kind, file, limit) || (limit && !missing && listOf(kind).length >= limit.slots ? tooMany(kind, limit) : '');
       if (why) {
         no.add(name, why);
@@ -234,9 +238,9 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
       put(kind, id, file);
       if (kind === 'picture') values.value.pictures.push({ id, name, caption: '' });
       else {
-        const version = versionIn(name);
-        values.value.files.push({ id, name, size: file.size, about: '', version });
-        guess(version);
+        const one = { id, name, size: file.size, about: '', version: versionIn(name) };
+        values.value.files.push(one);
+        takeVersion(one);
       }
       void keep(id);
     }
@@ -277,7 +281,25 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
       if (at >= 0) list.splice(at, 1);
     }
   }
-  const sortPictures = () => void values.value.pictures.sort(byName);
+
+  const orderNow = () => values.value.pictures.map(({ id }) => id);
+  /** The order from before it was sorted, and the one after that. */
+  const sorted = shallowRef<{ before: string[]; after: string } | null>(null);
+  /** Nothing changed the order since. */
+  const isSorted = computed(() => sorted.value?.after === orderNow().join());
+  /** By name, and back again. */
+  function sortPictures(): void {
+    const before = orderNow();
+    if (isSorted.value) {
+      const own = sorted.value!.before;
+      values.value.pictures.sort((a, b) => own.indexOf(a.id) - own.indexOf(b.id));
+      sorted.value = null;
+      return;
+    }
+    values.value.pictures.sort(byName);
+    const after = orderNow().join();
+    sorted.value = after === before.join() ? null : { before, after };
+  }
 
   /** What keeps these from being posted, in a sentence, or empty. */
   const problems = computed(() => Object.fromEntries(KINDS.map((kind) => {
@@ -340,5 +362,5 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
     for (const id of [...urls.keys()]) hide(id);
   });
 
-  return { choose, paste, drop, replace, remove, again: uploads.again, renew: uploads.renew, sortPictures, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
+  return { choose, paste, drop, replace, remove, again: uploads.again, renew: uploads.renew, sortPictures, isSorted, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
 }

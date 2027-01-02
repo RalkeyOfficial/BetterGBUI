@@ -255,6 +255,28 @@ test('the list knows a tag that was typed and not added, and a picture that is n
   expect(form.todo.value.find(({ id }) => id === 'notes')).toMatchObject({ must: false, why: 'd.png was not added. Try again in a moment.' });
 });
 
+test('the list knows a link that is none, and a name without its link, and neither stops the post', () => {
+  const row = (name: string, url: string) => ({ id: name, kind: 'mod' as const, name, url, level: '' as const, state: '' as const });
+  Object.assign(form.values.value, {
+    needs: 'yes', requirements: [row('XXMI', 'see discord'), row('ZZMI', 'example.com/a')],
+    alt: [{ url: '', name: 'GitHub' }, { url: 'my page', name: 'Steam' }, { url: ' ', name: '' }, { url: 'https://a.example', name: '' }], media: ['a video', 'b video', 'https://youtu.be/1'],
+  });
+  const LOOKS = 'A web address looks like https://example.com/something.';
+  const all = form.todo.value.filter(({ id }) => ['alt', 'reqs', 'media'].includes(id));
+  expect(all.map(({ id, must, why }) => [id, must, why])).toEqual([
+    ['alt', false, `“my page” is not a web address. ${LOOKS} Add the link of GitHub, or take it out.`],
+    ['reqs', false, `“see discord” is not a web address. ${LOOKS}`],
+    ['media', false, `“a video” is not a web address. “b video” is not a web address. ${LOOKS}`],
+  ]);
+  form.values.value.needs = 'no';
+  expect(why('reqs')).toBeUndefined();
+  const person = { id: 'p', name: 'Ann', role: 'Sound', url: 'ask her', member: 0, me: false };
+  form.values.value.credits = [{ id: 'h', name: 'Included Work', people: [person, { ...person, id: 'q', member: 7, url: 'not sent' }] }];
+  form.values.value.who = 'me';
+  form.values.value.others = 'yes';
+  expect(form.todo.value.find(({ id }) => id === 'authors')).toMatchObject({ must: false, why: `“ask her” is not a web address. ${LOOKS}` });
+});
+
 test('a picture for a text that was on its way when the page was closed is named', async () => {
   void form.pictures.add('body', [new File(['x'], 'a.png'), new File(['x'], 'b.png')]);
   expect({ ...form.pictures.waiting.value }).toEqual({ body: ['a.png', 'b.png'] });
@@ -266,6 +288,14 @@ test('a picture for a text that was on its way when the page was closed is named
   const begin = { model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game, isOwn: true, found: { post: { model: 'Mod', game, step: 0, values: JSON.parse(JSON.stringify(form.values.value)), skipped: [], missing: [], pending: { body: ['b.png'] } }, sentAt: 0, files: new Map() } };
   page = mount({ setup: () => ((form = startForm(begin)), () => null) });
   expect(why('body')).toContain('b.png was not added, because the page was closed before it was there.');
+});
+
+test('what was not begun only says that it is needed, and the rest says what is missing', () => {
+  const NEEDED = 'Needed before you can post.';
+  expect(['files', 'pics', 'title', 'category', 'body', 'authors', 'port', 'ai'].map(why)).toEqual(Array(8).fill(NEEDED));
+  form.attached.choose('picture', [new File(['x'], 'a.png', { type: 'image/png' })]);
+  Object.assign(form.values.value, { who: 'them', ai: { art: 'no' }, body: '<h2>What it does</h2><p></p>' });
+  expect([why('pics'), why('authors'), why('ai'), why('body'), why('port')]).toEqual(['Needed to post: 2 pictures.', 'Needed to post: who made it.', 'Needed to post: AI use.', 'Needed to post: a text.', NEEDED]);
 });
 
 test('the list knows a category that is gone', async () => {

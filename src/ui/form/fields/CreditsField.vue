@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue';
-import { BY_OTHERS, forgetMe, HEADS, newHeading, newPerson, others, setWho } from '../../../form/credits';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { BY_OTHERS, forgetMe, HEADS, isMe, newHeading, newPerson, others, setWho, whoElse } from '../../../form/credits';
 import { findMembers } from '../../../form/suggest';
 import type { Heading, Person, PostValues } from '../../../form/values';
 import { hasPerson } from '../../../form/write';
@@ -28,12 +28,13 @@ const OTHERS = [
   { value: 'no' as const, title: 'No, all of it is ours or from this game', about: 'Nothing else to credit' },
   { value: 'yes' as const, title: 'Yes', about: 'Credit it under Included Work or Original Authors' },
 ];
+const [ROLE, MY_ROLE] = ['What they made or did', 'What you made or did'];
 const GRIP = '.add-grip';
 
 const credits = computed(() => values.value.credits);
 const everyone = computed(() => credits.value.flatMap(({ people }) => people));
-const isMe = ({ me, member }: Person) => me || member === account;
-const mine = computed(() => everyone.value.filter(isMe));
+const isMine = (one: Person) => isMe(one, account);
+const mine = computed(() => everyone.value.filter(isMine));
 const isLeftOut = computed(() => ['me', 'us'].includes(values.value.who) && !mine.value.length);
 const isNameless = computed(() => mine.value.some(({ name }) => !name) && self.failed.value);
 
@@ -41,7 +42,7 @@ const heads = useOrder(credits);
 const people = useOrder(() => credits.value.map(({ id, people }) => ({ id, items: people })));
 const headRow = useDrag(heads, GRIP);
 const personRow = useDrag(people, GRIP);
-const { link, id: linkId, wrong } = useLinks(() => everyone.value.filter(({ member }) => !member));
+const { link, idOf, wrong } = useLinks<Person>();
 
 const aboutOf = (name: string) => HEADS.find(([head]) => head === name.trim())?.[1] ?? '';
 const free = computed(() => HEADS.filter(([head]) => !credits.value.some(({ name }) => name.trim() === head)));
@@ -52,6 +53,28 @@ const nameOf = ({ me, name }: Person) => (me ? 'yourself' : name.trim() || 'this
 const headOf = ({ name }: Heading) => name.trim() || 'this heading';
 const under = ({ name }: Heading) => `under ${name.trim() || 'a heading without a name'}`;
 const canMove = (one: Heading) => credits.value.length > 1 || one.people.length > 1;
+
+/** What is still open, in the order of how much it is needed: a field of a row or heading by its id, or the question about others. */
+const open = computed((): string => {
+  const filled = everyone.value.filter(hasPerson);
+  const nameless = filled.find((one) => !one.name.trim() && !isMine(one));
+  if (nameless) return `name ${nameless.id}`;
+  const heading = credits.value.find(({ name, people }) => !name.trim() && people.some(hasPerson));
+  if (heading) return `heading ${heading.id}`;
+  const list = credits.value.find(({ pasted }) => pasted?.trim());
+  if (list) return `pasted ${list.id}`;
+  if (!values.value.who) return '';
+  const isAsked = !others(values.value, account).length;
+  const lacks = !filled.length || (values.value.others === 'yes' && !whoElse(values.value, account).credited);
+  const empty = lacks && everyone.value.findLast((one) => !hasPerson(one));
+  if (empty) return `name ${empty.id}`;
+  const stray = filled.find((one) => !one.member && wrong(one));
+  if (stray) return `link ${stray.id}`;
+  if (isAsked && (!values.value.others || lacks)) return 'others';
+  const bare = filled.find((one) => !one.role.trim() && !isMine(one));
+  return bare ? `role ${bare.id}` : '';
+});
+const startAt = (part: string, id: string) => open.value === `${part} ${id}` || undefined;
 
 const box = useTemplateRef('box');
 /** The first of these that is there gets the focus. */
@@ -66,13 +89,18 @@ const rowOf = (id: string) => `[data-id="${id}"]`;
 const ADD = '.add-picks button';
 
 const answer = (who: PostValues['who']) => who && setWho(values.value, who, self.me());
+/** Saying "only me" again with others there is a choice, so this only follows when someone comes in. */
+watch(() => whoElse(values.value, account).made, (has) => {
+  if (has && values.value.who === 'me') values.value.who = 'us';
+});
 /** The arrow keys go through the answers, so only a click takes someone away from them. */
 const isClick = ref(false);
 function sayOthers(answer: PostValues['others']): void {
   values.value.others = answer;
   if (answer !== 'yes') return;
+  if (whoElse(values.value, account).credited) return;
   const found = credits.value.find(({ name }) => BY_OTHERS.includes(name.trim()));
-  if (found?.people.some((one) => !isMe(one))) return;
+  if (found?.people.some((one) => !isMine(one))) return;
   const one = newPerson();
   if (found) found.people.push(one);
   else credits.value.push(newHeading('Included Work', [one]));
@@ -155,7 +183,7 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
       <section v-for="(one, i) in credits" :key="one.id" v-bind="headRow(one.id)" :data-id="one.id" :aria-label="headOf(one)" @dragover="!one.people.length && people.over(one.id)" @paste="onPaste($event, one)">
         <div class="add-head-top">
           <button v-if="credits.length > 1" type="button" class="add-grip" :aria-label="`Move ${headOf(one)} with the arrow keys, now ${i + 1} of ${credits.length}`" title="Drag to move" @keydown="byKey(heads, one.id, $event)"><Icon name="grip-vertical" /></button>
-          <SuggestInput v-model="one.name" class="add-head-name" label="Name of this heading" placeholder="Name of this heading" of="headings" :find="nothing" :known="offers" />
+          <SuggestInput v-model="one.name" class="add-head-name" label="Name of this heading" placeholder="Name of this heading" of="headings" :find="nothing" :known="offers" :data-start="startAt('heading', one.id)" />
           <span class="muted add-head-about">{{ aboutOf(one.name) }}</span>
           <span class="add-head-does">
             <MoveButtons v-if="credits.length > 1" :name="headOf(one)" :at="i" :count="credits.length" @move="heads.by(one.id, $event)" />
@@ -167,21 +195,22 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
           <li v-for="(person, at) in one.people" :key="person.id" v-bind="personRow(person.id)" :data-id="person.id" :aria-label="nameOf(person)">
             <button type="button" class="add-grip" :aria-label="`Move ${nameOf(person)} with the arrow keys, now ${at + 1} of ${one.people.length} ${under(one)}`" title="Drag to move" @keydown="byKey(people, person.id, $event)"><Icon name="grip-vertical" /></button>
             <b v-if="person.me" class="add-you">You</b>
-            <SuggestInput v-else class="add-person-name" :modelValue="person.name" label="Name" placeholder="Name" of="members" :find="members" @update:modelValue="rename(person, $event)" @choose="choose(person, $event)" />
-            <input v-model="person.role" type="text" class="add-person-role" aria-label="What they made or did" placeholder="What they made or did" />
-            <a v-if="person.member" class="add-profile" target="_blank" :href="gb(`/members/${person.member}`)"><Icon name="user" />Links to {{ isMe(person) ? 'your' : 'their' }} profile</a>
-            <input v-else class="add-person-link" v-bind="link(person)" aria-label="Link" placeholder="Link (optional)" />
+            <SuggestInput v-else class="add-person-name" :modelValue="person.name" label="Name" placeholder="Name" of="members" :find="members" :data-start="startAt('name', person.id)" @update:modelValue="rename(person, $event)" @choose="choose(person, $event)" />
+            <input v-model="person.role" type="text" class="add-person-role" :aria-label="person.me ? MY_ROLE : ROLE" :placeholder="person.me ? MY_ROLE : ROLE" :data-start="startAt('role', person.id)" />
+            <a v-if="person.member" class="add-profile" target="_blank" :href="gb(`/members/${person.member}`)"><Icon name="user" />Links to {{ isMine(person) ? 'your' : 'their' }} profile</a>
+            <input v-else class="add-person-link" v-bind="link(person)" aria-label="Link" placeholder="Link (optional)" :data-start="startAt('link', person.id)" />
             <span class="add-person-does">
               <MoveButtons v-if="canMove(one)" :name="nameOf(person)" :at="at" :count="one.people.length" :place="under(one)" :before="i > 0" :after="i < credits.length - 1" @move="byButton(person.id, $event)" />
               <button v-if="!person.me || mine.length > 1" type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(person)}`" title="Remove" @click="isFirst($event) && removePerson(one, at)"><Icon name="x" /></button>
             </span>
+            <p v-if="!person.member && wrong(person)" :id="idOf(person)" role="alert" class="bad add-stray">{{ wrong(person) }}</p>
           </li>
         </ul>
         <div class="add-adds">
           <button type="button" class="btn add-more" @click="addPerson(one)"><Icon name="plus" />Add<span class="sr"> someone {{ under(one) }}</span></button>
           <button v-if="one.pasted === undefined" type="button" class="link" @click="one.pasted = ''">Paste a list<span class="sr"> {{ under(one) }}</span></button>
         </div>
-        <PasteList v-if="one.pasted !== undefined" v-model="one.pasted" :name="one.name.trim()" @add="addPasted(one, $event)" @close="closePaste(one)" />
+        <PasteList v-if="one.pasted !== undefined" :data-start="startAt('pasted', one.id)" v-model="one.pasted" :name="one.name.trim()" @add="addPasted(one, $event)" @close="closePaste(one)" />
       </section>
     </div>
     <p v-if="isLeftOut" role="status" class="add-tip"><Icon name="lightbulb" /><span>You made it, but you are not in the credits. <button type="button" class="link" @click="answer(values.who)">Add yourself</button></span></p>
@@ -193,9 +222,7 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
     <template v-if="!others(values, account).length">
       <h4 class="add-sub">Is anything in it made by someone else?</h4>
       <p class="upd-about">Models, textures, sounds, code or programs. Also when they are free to use.</p>
-      <CardPick :modelValue="values.others" label="Is anything in it made by someone else?" :options="OTHERS" @pointerdown="isClick = true" @keydown="isClick = false" @update:modelValue="sayOthers" />
+      <CardPick :modelValue="values.others" label="Is anything in it made by someone else?" :options="OTHERS" :data-start="open === 'others' || undefined" @pointerdown="isClick = true" @keydown="isClick = false" @update:modelValue="sayOthers" />
     </template>
-    <!-- At the end, so that nothing moves away from who is clicking it. -->
-    <p v-if="wrong" :id="linkId" role="alert" class="bad add-strangers">{{ wrong }}</p>
   </div>
 </template>

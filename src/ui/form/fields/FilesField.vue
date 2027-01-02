@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { PostFile } from '../../../form/values';
 import { size } from '../../format';
-import Icon from '../../Icon.vue';
 import { isFirst } from '../../firstClick';
+import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
 import DropZone from './DropZone.vue';
 import FileState from './FileState.vue';
@@ -12,8 +13,10 @@ import { useAttached } from './useAttached';
 /** What people download. */
 const { values, copy, attached } = useForm();
 const { stateOf } = attached;
-const { move, row, takeOut, toRow, isGoing } = useAttached('file');
+const { move, row, takeOut, toRow, isGoing, isStuck } = useAttached('file');
 const files = computed(() => values.value.files);
+/** Which one it is, when that is not said and nothing else is in the way. */
+const isOpen = ({ about }: PostFile) => files.value.length > 1 && !about.trim() && !attached.stuck('file');
 
 const about = computed(() => {
   const { formats = ['zip', 'rar', '7z', 'bnp', 'json'], bytes = 1.6e9 } = copy.value?.files ?? {};
@@ -29,7 +32,7 @@ function part(id: string): number {
 <template>
   <DropZone ref="zone" kind="file" title="Drop your files here, or click to choose" :about="about" />
   <ol v-if="files.length" ref="list" class="add-files">
-    <li v-for="(one, i) in files" :key="one.id" v-bind="row(one.id)" tabindex="-1" :aria-label="one.name">
+    <li v-for="(one, i) in files" :key="one.id" v-bind="row(one.id)" tabindex="-1" :data-start="isStuck(one.id) || undefined" :aria-label="one.name">
       <div class="add-file-top">
         <Icon name="file" />
         <b :title="one.name">{{ one.name }}</b>
@@ -43,7 +46,7 @@ function part(id: string): number {
       <span v-if="isGoing(one.id)" class="add-progress" role="progressbar" :aria-label="`Uploading ${one.name}`" :aria-valuenow="part(one.id)"><i :style="{ width: `${part(one.id)}%` }" /></span>
       <FileState kind="file" :id="one.id" :name="one.name" @acted="toRow(i)" />
       <div class="add-file-in">
-        <input v-model="one.about" type="text" maxlength="100" :placeholder="files.length > 1 ? 'Which one is this? For example: without the hat' : 'What is in it? (optional with one file)'" :aria-label="`Description of ${one.name}`" />
+        <input v-model="one.about" type="text" maxlength="100" :placeholder="files.length > 1 ? 'For example: without the hat' : 'What is in it? (optional)'" :aria-label="`Description of ${one.name}`" :data-start="isOpen(one) || undefined" />
         <input v-model="one.version" type="text" maxlength="100" placeholder="Version" :aria-label="`Version of ${one.name}`" />
       </div>
     </li>

@@ -144,7 +144,7 @@ test('a mod from the first page to its own page, with something in every part', 
 
   const authors = part(page, 'Authors');
   await radio(authors, 'Who made it?', 'I made it').click();
-  await authors.getByLabel('What they made or did').fill('Models');
+  await authors.getByLabel('What you made or did').fill('Models');
   await radio(authors, 'Is anything in it', 'Yes').click();
   const included = authors.getByRole('region', { name: 'Included Work', exact: true });
   await included.getByLabel('Name', { exact: true }).fill('Ann');
