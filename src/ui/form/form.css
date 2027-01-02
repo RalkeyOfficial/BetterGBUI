@@ -289,9 +289,9 @@
     outline: none;
   }
 
-  /* Neither our bar at the top nor the one at the bottom hides what has the focus. */
-  :is(a, button, input, select, textarea, h3, [contenteditable], .upd-fold) {
-    scroll-margin: 76px 0 96px;
+  /* A little further than the bars over the page. */
+  :is(a, button, input, select, textarea, h3, [contenteditable], .upd-fold, .upd-part) {
+    scroll-margin: 12px 0;
   }
 
   .upd-note p {
@@ -1041,10 +1041,6 @@
 @media (max-width: 759px) {
   .add-form {
     padding-bottom: 170px;
-
-    :is(a, button, input, select, textarea, h3, [contenteditable], .upd-fold) {
-      scroll-margin-bottom: 150px;
-    }
   }
 
   .add-steps li {
@@ -1172,7 +1168,6 @@
     position: absolute;
     inset: calc(100% + 4px) 0 auto;
     z-index: 3;
-    max-height: 290px;
     padding: 4px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -1202,6 +1197,10 @@
   > small {
     margin-top: 4px;
   }
+
+    &.is-up {
+      inset: auto 0 calc(100% + 4px);
+    }
 }
 
 .add-needs {

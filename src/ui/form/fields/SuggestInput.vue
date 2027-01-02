@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { keys } from '../../../queries/keys';
 import { useLoad } from '../../browse/useLoad';
+import { sightOf } from '../../sight';
 import { useTyping } from './useTyping';
 
 /** A name to type, with suggestions for it. Those never stand in the way of typing something else. */
@@ -43,6 +44,20 @@ const isShown = computed(() => isOpen.value && all.value.length > 0);
 const id = useId();
 const list = useTemplateRef('list');
 
+const MOST_HIGH = 290;
+/** Between the field and the list, and below that. */
+const GAP = 4;
+const place = ref<{ isUp: boolean; high: number }>({ isUp: false, high: MOST_HIGH });
+/** Goes up when there is no room below. */
+watch([isShown, all], () => {
+  if (!list.value) return;
+  const { top, bottom } = list.value.parentElement!.firstElementChild!.getBoundingClientRect();
+  const sight = sightOf(list.value.parentElement!);
+  const [above, below] = [top - sight.top - 2 * GAP, sight.bottom - bottom - 2 * GAP];
+  const isUp = below < Math.min(MOST_HIGH, list.value.scrollHeight) && above > below;
+  place.value = { isUp, high: Math.min(MOST_HIGH, isUp ? above : below) };
+}, { flush: 'post' });
+
 function onInput(event: Event): void {
   const { value } = event.target as HTMLInputElement;
   // Reading it back gives the text of before, until the parent has the new one.
@@ -81,7 +96,7 @@ function onKey(event: KeyboardEvent): void {
       aria-autocomplete="list" :aria-expanded="isShown" :aria-controls="isShown ? id : undefined" :aria-activedescendant="isShown && at >= 0 ? `${id}-${at}` : undefined"
       @input="onInput" @keydown="onKey" @blur="close"
     />
-    <ul v-if="isShown" :id="id" ref="list" role="listbox" aria-label="Suggestions">
+    <ul v-if="isShown" :id="id" ref="list" role="listbox" aria-label="Suggestions" :class="{ 'is-up': place.isUp }" :style="{ maxHeight: `${place.high}px` }">
       <li v-for="(one, i) in all" :id="`${id}-${i}`" :key="i" role="option" :aria-selected="i === at" @mousedown.prevent @click="choose(one)">{{ one.name }}<small>{{ one.about }}</small></li>
     </ul>
     <small v-if="isLost" role="status" class="muted">Searching does not work right now. You can type it yourself.</small>

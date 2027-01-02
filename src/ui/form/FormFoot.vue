@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { viewHref } from '../../mode';
 import { amount } from '../format';
 import Icon from '../Icon.vue';
@@ -32,6 +32,19 @@ watch(attached.went, () => round.value++);
 const elsewhere = computed(() => went.value.filter(({ isHere }) => !isHere));
 watch(step, () => (attached.went.value = []));
 
+const foot = useTemplateRef('foot');
+/** The page scrolls as if it ends above the bar, which is higher with a message in it. */
+const clear = () => (document.documentElement.style.scrollPaddingBottom = `${foot.value!.offsetHeight}px`);
+const watcher = new ResizeObserver(clear);
+onMounted(() => {
+  clear();
+  watcher.observe(foot.value!);
+});
+onBeforeUnmount(() => {
+  watcher.disconnect();
+  document.documentElement.style.scrollPaddingBottom = '';
+});
+
 const fill = useTemplateRef('fill');
 const nextButton = useTemplateRef('nextButton');
 async function next(): Promise<void> {
@@ -57,7 +70,7 @@ function close(): void {
 </script>
 
 <template>
-  <footer class="add-foot">
+  <footer ref="foot" class="add-foot">
     <div role="status">
       <p v-for="{ part, added } in went.filter(({ isHere, added }) => isHere && added)" :key="`${round} ${part}`" class="sr">{{ added }} added</p>
       <div v-if="elsewhere.length" class="add-went">

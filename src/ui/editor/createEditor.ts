@@ -1,4 +1,5 @@
 import { Editor, Extension, type Extensions } from '@tiptap/core';
+import type { EditorView } from '@tiptap/pm/view';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Highlight } from '@tiptap/extension-highlight';
 import { Image } from '@tiptap/extension-image';
@@ -12,6 +13,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { findMembers } from '../../api/writing';
 import { editHtml } from '../safeHtml';
+import { sightOf } from '../sight';
 import { SpanClass } from './spanClass';
 
 const HINT = 'Write something';
@@ -88,6 +90,32 @@ export const extensionsOf = (hooks: Omit<EditorHooks, 'label' | 'onState' | 'onP
   ...(hooks.styles ? [TextStyle, Color, TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight.configure({ multicolor: true })] : []),
 ];
 
+/** Tab goes on to what comes next on the page, except at the start of an item of a list and in a table. Elsewhere it would change the text of someone who only passes by. */
+function isPassing(view: EditorView, event: KeyboardEvent): boolean {
+  // The list of names takes this key itself.
+  if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey || view.dom.hasAttribute('aria-activedescendant')) return false;
+  const { $from, empty } = view.state.selection;
+  let depth = $from.depth;
+  while (depth && !['listItem', 'tableCell', 'tableHeader'].includes($from.node(depth).type.name)) depth--;
+  const isStart = empty && $from.pos - $from.start(depth) === $from.depth - depth;
+  return !depth || ($from.node(depth).type.name === 'listItem' && !isStart);
+}
+
+/** Around the line with the cursor. */
+const GAP = 12;
+/** Scrolls the text, and then what it is in, until the line with the cursor can be seen. The editor itself does not know of bars over the page. */
+function showCursor(view: EditorView): boolean {
+  const bring = (scroller: Element, sight: { top: number; bottom: number }) => {
+    const { top, bottom } = view.coordsAtPos(view.state.selection.head);
+    const down = bottom + GAP - sight.bottom;
+    scroller.scrollTop += down > 0 ? down : Math.min(0, top - GAP - sight.top);
+  };
+  bring(view.dom, view.dom.getBoundingClientRect());
+  const { scroller, ...sight } = sightOf(view.dom);
+  bring(scroller, sight);
+  return true;
+}
+
 /** The editor GameBanana uses, with the same parts, so both make the same markup from the same keys. */
 export function createEditor(element: HTMLElement, html: string, hooks: EditorHooks): Editor {
   const take = (event: Event, data: DataTransfer | null | undefined) => {
@@ -106,6 +134,9 @@ export function createEditor(element: HTMLElement, html: string, hooks: EditorHo
     extensions: extensionsOf(hooks),
     editorProps: {
       attributes: { class: 'prose sheet', role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label, 'aria-placeholder': HINT },
+      // The editor does nothing with what this takes, so the browser does what it does everywhere.
+      handleDOMEvents: { keydown: isPassing },
+      handleScrollToSelection: showCursor,
       transformPastedHTML: editHtml,
       handlePaste: (_view, event) => take(event, event.clipboardData),
       handleDrop: (_view, event, _slice, moved) => !moved && take(event, event.dataTransfer),

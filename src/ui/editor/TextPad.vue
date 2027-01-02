@@ -174,8 +174,8 @@ function append(html: string): void {
   if (mode.value === 'source') return void (model.value += html);
   const made = editor.value!;
   const { doc } = made.state;
-  // An empty line at the end is there to type on.
-  const isBare = doc.lastChild?.type.name === 'paragraph' && doc.lastChild.content.size === 0;
+  // An empty line at the end is there to type on, and below a heading it belongs to that.
+  const isBare = doc.lastChild?.type.name === 'paragraph' && doc.lastChild.content.size === 0 && doc.maybeChild(doc.childCount - 2)?.type.name !== 'heading';
   const at = doc.content.size - (isBare ? 2 : 0);
   // To the editor an empty line is a paragraph with nothing in it.
   const text = html.replaceAll('<li><br>', '<li><p></p>').replaceAll('<br>', '');

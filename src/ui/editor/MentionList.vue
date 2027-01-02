@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
+import { sightOf } from '../sight';
 import type { MentionMenu } from './createEditor';
 
 const props = defineProps<{ menu: MentionMenu }>();
@@ -15,7 +16,7 @@ const ROOM = 260;
 const place = computed(() => {
   const spot = props.menu.at;
   if (!spot) return {};
-  const up = window.innerHeight - spot.bottom < ROOM;
+  const up = sightOf(document.documentElement).bottom - spot.bottom < ROOM;
   return { left: `${Math.min(spot.left, document.documentElement.clientWidth - 236)}px`, ...(up ? { bottom: `${window.innerHeight - spot.top + 4}px` } : { top: `${spot.bottom + 4}px` }) };
 });
 
