@@ -10,7 +10,8 @@ export function runScripts(page: Document, frame: Element | null = null): void {
 
 /** The page of the form with its scripts done, after changing its HTML. */
 export function formPage(change = (html: string) => html): Document {
-  const page = new DOMParser().parseFromString(cleanPage(change(modForm(19567))), 'text/html');
+  const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+  const page = parse(cleanPage(parse(change(modForm(19567)))));
   page.querySelector('body > script:last-of-type')!.remove();
   runScripts(page);
   return page;

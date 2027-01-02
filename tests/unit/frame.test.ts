@@ -37,7 +37,7 @@ test('only the scripts that the form needs are kept', () => {
     '<script>load("https://secure.quantserve.com/quant.js")</script>',
     '<script>variant = Math.random() < 0.5 ? "admiral" : "adshield";</script>',
   ];
-  const page = parse(cleanPage(`<html><head>${gone.join('')}${kept[0]}</head><body>${kept.slice(1).join('')}</body></html>`));
+  const page = parse(cleanPage(parse(`<html><head>${gone.join('')}${kept[0]}</head><body>${kept.slice(1).join('')}</body></html>`)));
   const scripts = [...page.querySelectorAll('script')].map((one) => one.outerHTML);
   expect(scripts.slice(1, -1)).toEqual(kept);
   expect(scripts[0]).toContain("window.addEventListener('error'");
@@ -46,8 +46,8 @@ test('only the scripts that the form needs are kept', () => {
 });
 
 test('nothing that loads something else is kept', () => {
-  const page = parse(cleanPage(`<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><link rel="stylesheet" href="/a.css"><style>a{}</style>
-    <noscript><img src="/pixel.png"></noscript></head><body><noscript><iframe srcdoc="a"></iframe></noscript><img src="/a.png"><form class="MainForm"><style>b{}</style><input name="a" value="1"></form></body></html>`));
+  const page = parse(cleanPage(parse(`<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><link rel="stylesheet" href="/a.css"><style>a{}</style>
+    <noscript><img src="/pixel.png"></noscript></head><body><noscript><iframe srcdoc="a"></iframe></noscript><img src="/a.png"><form class="MainForm"><style>b{}</style><input name="a" value="1"></form></body></html>`)));
   expect(page.querySelectorAll('link, img, iframe, style, meta[http-equiv]')).toHaveLength(0);
   expect(page.querySelectorAll('meta[charset], form.MainForm input')).toHaveLength(2);
   expect(page.head.firstElementChild!.outerHTML).toBe('<base href="https://gamebanana.com/">');

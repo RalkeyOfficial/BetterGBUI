@@ -45,9 +45,8 @@ function isNeeded(script: HTMLScriptElement): boolean {
   return (isGameBanana(url.href) && url.pathname.startsWith('/js/') && url.pathname !== DETECTOR) || (url.protocol === 'https:' && url.hostname === 'ajax.googleapis.com');
 }
 
-/** The page with only what its form needs, which says when its scripts are done and whether one failed. */
-export function cleanPage(html: string): string {
-  const page = parse(html);
+/** The HTML of the page with only what its form needs, which says when its scripts are done and whether one failed. Changes the page itself. */
+export function cleanPage(page: Document): string {
   for (const script of page.querySelectorAll('script')) if (!isNeeded(script)) script.remove();
   page.querySelectorAll('link, img, iframe, style, meta[http-equiv]').forEach((one) => one.remove());
   const base = page.createElement('base');
@@ -101,11 +100,10 @@ export async function openForm(slug: string, game: number | null, signal: AbortS
   const path = `${slug}/add${game === null ? '' : `?gameid=${game}`}`;
   const stop = AbortSignal.any([signal, AbortSignal.timeout(LONGEST)]);
   try {
-    const html = await pageGet(path, { timeoutMs: LONGEST, signal: stop });
-    const page = parse(html);
+    const page = parse(await pageGet(path, { timeoutMs: LONGEST, signal: stop }));
     if (isForGuest(page)) throw new FormGone('login');
     if (!page.querySelector('form.MainForm')) throw refusalOn(page);
-    const copy = await readInFrame(cleanPage(html), stop);
+    const copy = await readInFrame(cleanPage(page), stop);
     return { ...copy, action: new URL(copy.action, gb(path)).href };
   } catch (error) {
     signal.throwIfAborted();
