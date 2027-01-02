@@ -76,7 +76,8 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
     ])],
   ]],
   ['videos', { media: [' https://a.example/1 ', ' ', 'https://a.example/2'] }, 'EmbeddedMedia', [['[]', 'https://a.example/1'], ['[]', 'https://a.example/2']]],
-  ['other sources', { alt: [{ url: ' https://a.example/mod.zip ', name: ' Mirror ' }, { url: '', name: ' ' }, { url: 'https://b.example', name: '' }] }, 'AlternateFileSources', [
+  ['a video that lacks https', { media: ['a.example/1', 'no address'] }, 'EmbeddedMedia', [['[]', 'https://a.example/1'], ['[]', 'no address']]],
+  ['other sources', { alt: [{ url: ' https://a.example/mod.zip ', name: ' Mirror ' }, { url: '', name: ' ' }, { url: 'b.example', name: '' }] }, 'AlternateFileSources', [
     ['[_aUrls][]', 'https://a.example/mod.zip'], ['[_aDescriptions][]', 'Mirror'], ['[_aUrls][]', 'https://b.example'], ['[_aDescriptions][]', ''],
   ]],
   ['tags, in our order', { tags: ['Made with: Blender', ' cute ', ''] }, 'Tags', [['[]', 'Made with: Blender'], ['[]', 'cute']]],

@@ -5,7 +5,8 @@ export interface Order {
   start(id: string): void;
   /** What is dragged takes the place of this one, also in another list. Of a list with nothing in it, give its own id. */
   over(id: string): void;
-  end(): void;
+  /** When it was stopped, what was dragged goes back to where it was. */
+  end(isStopped?: boolean): void;
   /** One place on with 1 or back with -1. At the end of a list it goes on in the next one. */
   by(id: string, step: number): void;
 }
@@ -13,23 +14,25 @@ export interface Order {
 /** Moves things with the mouse and with buttons, in one list or between several. The lists themselves are changed, so they have to be reactive. */
 export function useOrder<T extends { id: string }>(list: Readonly<Ref<T[]>> | (() => { id: string; items: T[] }[])): Order {
   const lists = () => (typeof list === 'function' ? list() : [{ id: '', items: list.value }]);
-  interface Place { items: T[]; at: number }
+  interface Place { id: string; items: T[]; at: number }
 
   function placeOf(id: string): Place | undefined {
-    const items = lists().find((one) => one.items.some((item) => item.id === id))?.items;
-    return items && { items, at: items.findIndex((item) => item.id === id) };
+    const list = lists().find((one) => one.items.some((item) => item.id === id));
+    return list && { ...list, at: list.items.findIndex((item) => item.id === id) };
   }
-  function move(from: Place, to: Place) {
+  function move(from: Place, to: Omit<Place, 'id'>) {
     to.items.splice(to.at, 0, ...from.items.splice(from.at, 1));
   }
 
   let dragged = '';
   /** A large one can still be under the mouse after it made way, and may not make way back. */
   let last = '';
+  let first: Place | undefined;
   return {
     start(id) {
       dragged = id;
       last = '';
+      first = placeOf(id);
     },
     over(id) {
       if (!dragged || id === last) return;
@@ -39,7 +42,10 @@ export function useOrder<T extends { id: string }>(list: Readonly<Ref<T[]>> | ((
       const to = empty ? { items: empty.items, at: 0 } : placeOf(id);
       if (from && to) move(from, to);
     },
-    end() {
+    end(isStopped = false) {
+      const from = isStopped && dragged ? placeOf(dragged) : undefined;
+      const items = lists().find((one) => one.id === first?.id)?.items;
+      if (from && items) move(from, { items, at: first!.at });
       dragged = '';
     },
     by(id, step) {

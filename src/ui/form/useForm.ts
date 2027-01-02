@@ -266,7 +266,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
 
   const pictures = usePictures(values);
   const limits = () => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null);
-  const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, uploads: useUploads(limits) });
+  const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, isLoading: () => opening.value.is === 'loading', uploads: useUploads(limits) });
   /** What it looks at has to be reactive, because the browser is only told when the answer changes. */
   function whyStay(): string {
     if (isOver) return '';

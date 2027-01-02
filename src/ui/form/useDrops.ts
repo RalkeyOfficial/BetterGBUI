@@ -5,7 +5,7 @@ import type { useFiles } from './useFiles';
 export const hasFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false;
 
 /** Takes what is dropped or pasted anywhere on the page. */
-export function useDrops({ drop, choose }: Pick<ReturnType<typeof useFiles>, 'drop' | 'choose'>): void {
+export function useDrops({ drop, paste }: Pick<ReturnType<typeof useFiles>, 'drop' | 'paste'>): void {
   // Without this the browser opens the file in place of the page.
   function over(event: DragEvent): void {
     if (hasFiles(event)) event.preventDefault();
@@ -18,10 +18,12 @@ export function useDrops({ drop, choose }: Pick<ReturnType<typeof useFiles>, 'dr
     const files: File[] = [];
     const folders: string[] = [];
     for (const item of event.dataTransfer!.items) {
-      const file = item.kind === 'file' ? item.getAsFile() : null;
-      if (!file) continue;
-      if (item.webkitGetAsEntry?.()?.isDirectory) folders.push(file.name);
-      else if (!isTaken || !file.type.startsWith('image/')) files.push(file);
+      if (item.kind !== 'file') continue;
+      // Not every browser gives a file for a folder.
+      const entry = item.webkitGetAsEntry?.();
+      const file = item.getAsFile();
+      if (entry?.isDirectory) folders.push(entry.name);
+      else if (file && !(isTaken && file.type.startsWith('image/'))) files.push(file);
     }
     if (files.length || folders.length) drop(files, folders);
   }
@@ -32,7 +34,7 @@ export function useDrops({ drop, choose }: Pick<ReturnType<typeof useFiles>, 'dr
     const isText = field && (field.matches('[contenteditable]') || event.clipboardData!.types.includes('text/plain'));
     if (!pictures.length || isText || event.defaultPrevented) return;
     event.preventDefault();
-    choose('picture', pictures);
+    paste(pictures);
   }
   document.addEventListener('dragover', over);
   document.addEventListener('drop', dropped);

@@ -11,7 +11,7 @@ import { useAttached } from './useAttached';
 /** What people download. */
 const { values, copy, attached } = useForm();
 const { stateOf } = attached;
-const { move, row, takeOut, isGoing } = useAttached('file');
+const { move, row, takeOut, toRow, isGoing } = useAttached('file');
 const files = computed(() => values.value.files);
 
 const about = computed(() => {
@@ -28,7 +28,7 @@ function part(id: string): number {
 <template>
   <DropZone ref="zone" kind="file" title="Drop your files here, or click to choose" :about="about" />
   <ol v-if="files.length" ref="list" class="add-files">
-    <li v-for="(one, i) in files" :key="one.id" v-bind="row(one.id)" :aria-label="one.name">
+    <li v-for="(one, i) in files" :key="one.id" v-bind="row(one.id)" tabindex="-1" :aria-label="one.name">
       <div class="add-file-top">
         <Icon name="file" />
         <b :title="one.name">{{ one.name }}</b>
@@ -40,7 +40,7 @@ function part(id: string): number {
         </span>
       </div>
       <span v-if="isGoing(one.id)" class="add-progress" role="progressbar" :aria-label="`Uploading ${one.name}`" :aria-valuenow="part(one.id)"><i :style="{ width: `${part(one.id)}%` }" /></span>
-      <FileState kind="file" :id="one.id" :name="one.name" />
+      <FileState kind="file" :id="one.id" :name="one.name" @acted="toRow(i)" />
       <div class="add-file-in">
         <input v-model="one.about" type="text" maxlength="100" :placeholder="files.length > 1 ? 'Which one is this? For example: without the hat' : 'What is in it? (optional with one file)'" :aria-label="`Description of ${one.name}`" />
         <input v-model="one.version" type="text" maxlength="100" placeholder="Version" :aria-label="`Version of ${one.name}`" />

@@ -56,6 +56,8 @@ interface Given {
   /** What it did keep, by the ids in the values. */
   found: Map<string, File>;
   limits: () => Limits | null;
+  /** Whether the form that gives the limits is still on its way. */
+  isLoading: () => boolean;
   uploads: ReturnType<typeof useUploads>;
 }
 
@@ -63,7 +65,7 @@ interface Given {
  * The pictures and files of a post. What stands in the values is what is posted, in that order.
  * Each of them is kept with the unfinished post, prepared and uploaded from here, and what is no longer in the values is stopped and removed.
  */
-export function useFiles({ account, draft, values, lost, found, limits, uploads }: Given) {
+export function useFiles({ account, draft, values, lost, found, limits, isLoading, uploads }: Given) {
   /** What is there to upload. Of a picture that was converted, this is the new one. */
   const files = shallowReactive(new Map<string, File>());
   const urls = shallowReactive(new Map<string, string>());
@@ -106,7 +108,10 @@ export function useFiles({ account, draft, values, lost, found, limits, uploads 
     uploads.remove(id);
     hide(id);
     for (const one of [files, broken, ready, noRoom]) one.delete(id);
-    void dropFile(account, draft, id);
+    void dropFile(account, draft, id).then(() => {
+      // There can be room now for what was too large.
+      if (!isOver) for (const other of [...noRoom]) void keep(other);
+    });
   }
 
   const refusals = computed(() => {
@@ -207,14 +212,15 @@ export function useFiles({ account, draft, values, lost, found, limits, uploads 
     }
     void keep(id);
   }
-  function add(kind: Kind, given: File[], folders: string[] = []): void {
+  function add(kind: Kind, given: File[], { folders = [], isPasted = false }: { folders?: string[]; isPasted?: boolean } = {}): void {
     const limit = limitsOf(kind);
     const no = new Refusals();
     folders.forEach((name) => no.add(name, `A folder cannot be uploaded. ${ZIP_FIRST}`));
     let count = 0;
     for (const file of [...given].sort(byName)) {
       const { name } = file;
-      const missing = listOf(kind).find((one) => one.name === name && !files.has(one.id));
+      // Every pasted picture has the same name, so that says nothing.
+      const missing = isPasted ? undefined : listOf(kind).find((one) => one.name === name && !files.has(one.id));
       const why = whyNot(kind, file, limit) || (limit && !missing && listOf(kind).length >= limit.slots ? tooMany(kind, limit) : '');
       if (why) {
         no.add(name, why);
@@ -243,22 +249,27 @@ export function useFiles({ account, draft, values, lost, found, limits, uploads 
     went.value = [];
     if (given.length) add(kind, given);
   }
+  function paste(pictures: File[]): void {
+    went.value = [];
+    add('picture', pictures, { isPasted: true });
+  }
   /** Pictures go to the pictures and everything else to the files, wherever it was dropped. */
   function drop(given: File[], folders: string[] = []): void {
     went.value = [];
     const pictures = given.filter(isPicture);
     const others = given.filter((file) => !isPicture(file));
     if (pictures.length) add('picture', pictures);
-    if (others.length || folders.length) add('file', others, folders);
+    if (others.length || folders.length) add('file', others, { folders });
   }
-  /** For one that is missing or that cannot be uploaded. */
-  function replace(id: string, file: File): void {
+  /** For one that is missing or that cannot be uploaded. False when this one cannot be uploaded either. */
+  function replace(id: string, file: File): boolean {
     const kind = KINDS.find((one) => listOf(one).some((item) => item.id === id))!;
     const why = whyNot(kind, file, limitsOf(kind));
     const no = new Refusals();
     if (why) no.add(file.name, why);
     else swap(kind, id, file);
     refused[kind] = no.said;
+    return !why;
   }
   function remove(id: string): void {
     for (const kind of KINDS) {
@@ -289,26 +300,32 @@ export function useFiles({ account, draft, values, lost, found, limits, uploads 
 
   const scope = getCurrentScope()!;
   const leaving = new Set<() => void>();
-  /** What GameBanana gave for everything that is in the values now. Waits for what is still on its way, and rejects with a sentence when something cannot be posted. */
+  /** What GameBanana gave for everything that is in the values now. Waits for what is still on its way, and rejects with a sentence when something cannot be posted or will never be there. */
   function uploaded(): Promise<Uploaded> {
     const ids = all().map(({ id }) => id);
+    function whyNever(): string {
+      if (isOver) return 'The page was left.';
+      const there = new Set(all().map(({ id }) => id));
+      if (ids.some((id) => !there.has(id))) return 'Something was taken out or replaced meanwhile. Try again.';
+      if (!limits() && !isLoading()) return "GameBanana's form is not there, so nothing can be uploaded. Load it again first.";
+      return stuck('file') || stuck('picture');
+    }
     return new Promise((resolve, reject) => {
       let isDone = false;
       const end = (tell: () => void) => {
         if (isDone) return;
         isDone = true;
-        leaving.delete(leave);
+        leaving.delete(check);
         stopWatching?.();
         tell();
       };
-      const leave = () => end(() => reject(new Error('The page was left.')));
       const check = () => {
-        const why = stuck('file') || stuck('picture');
+        const why = whyNever();
         if (why) end(() => reject(new Error(why)));
         else if (ids.every((id) => stateOf(id).at === 'done')) end(() => uploads.settle(ids).then(resolve, reject));
       };
-      leaving.add(leave);
-      const stopWatching = scope.run(() => watch(() => [...KINDS.map(stuck), ...ids.map((id) => stateOf(id).at)], check));
+      leaving.add(check);
+      const stopWatching = isOver ? undefined : scope.run(() => watch(() => [whyNever(), ...ids.map((id) => stateOf(id).at)], check));
       check();
     });
   }
@@ -317,12 +334,12 @@ export function useFiles({ account, draft, values, lost, found, limits, uploads 
   function stop(): void {
     isOver = true;
     for (const id of known) uploads.remove(id);
-    [...leaving].forEach((leave) => leave());
+    [...leaving].forEach((check) => check());
   }
   onScopeDispose(() => {
     stop();
     for (const id of [...urls.keys()]) hide(id);
   });
 
-  return { choose, drop, replace, remove, again: uploads.again, sortPictures, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
+  return { choose, paste, drop, replace, remove, again: uploads.again, sortPictures, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
 }

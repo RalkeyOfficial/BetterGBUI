@@ -63,8 +63,8 @@ test('pictures that move and see-through parts are noticed', async () => {
   await ff.open('/mods/add?gameid=3#pictures');
   const ends = await upload({ 'a.webp': MOVING_WEBP, 'b.png': moving(halves(3000, 1000)), 'c.png': heavy(800, 600) });
   assert.deepEqual(ends.map(([, text]) => text), [
-    'GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 200 KB.',
-    'This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 200 KB.',
+    'a.webp: GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 200 KB.',
+    'b.png: This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 200 KB.',
     'Converted from PNG to JPG. Made lighter, to stay below 200 KB. What was see-through is white now',
   ]);
 });

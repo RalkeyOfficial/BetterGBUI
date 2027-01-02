@@ -63,8 +63,8 @@ test('a picture that moves is kept when it fits, and refused when it would stop'
   const fits = moving(halves(400, 100));
   const ends = await upload(page, 'pictures', [picture('a.webp', 'webp', MOVING_WEBP), picture('b.png', 'png', moving(halves(3000, 1000))), picture('c.png', 'png', fits)]);
   expect(ends).toEqual([
-    'GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 6.1 MB.',
-    'This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 6.1 MB.',
+    'a.webp: GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 6.1 MB.',
+    'b.png: This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 6.1 MB.',
     '',
   ]);
   expect(server.arrived.map((one) => one.bytes.equals(fits))).toEqual([true]);

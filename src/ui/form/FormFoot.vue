@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { amount } from '../format';
 import Icon from '../Icon.vue';
 import { PARTS, STEPS } from './parts';
@@ -27,6 +27,9 @@ const went = computed(() => attached.went.value.map(({ kind, count, refused }) =
   const { part, one } = WENT[kind];
   return { part, title: STEPS[stepOf(part)]!.title, isHere: stepOf(part) === step.value, added: count ? amount(count, one) : '', refused };
 }));
+/** Another number draws it anew, because the same words once more are not read out. */
+const round = ref(0);
+watch(attached.went, () => round.value++);
 const elsewhere = computed(() => went.value.filter(({ isHere }) => !isHere));
 watch(step, () => (attached.went.value = []));
 
@@ -52,10 +55,10 @@ function close(): void {
 <template>
   <footer class="add-foot">
     <div role="status">
-      <p v-for="{ part, added } in went.filter(({ isHere, added }) => isHere && added)" :key="part" class="sr">{{ added }} added</p>
+      <p v-for="{ part, added } in went.filter(({ isHere, added }) => isHere && added)" :key="`${round} ${part}`" class="sr">{{ added }} added</p>
       <div v-if="elsewhere.length" class="add-went">
         <ul>
-          <li v-for="{ part, title, added, refused } in elsewhere" :key="part"><template v-if="added">{{ added }} went to <button type="button" class="link" @click="go(part)">{{ title }}</button>. </template><span class="bad">{{ refused.join(' ') }}</span></li>
+          <li v-for="{ part, title, added, refused } in elsewhere" :key="`${round} ${part}`"><template v-if="added">{{ added }} went to <button type="button" class="link" @click="go(part)">{{ title }}</button>. </template><span class="bad">{{ refused.join(' ') }}</span></li>
         </ul>
         <button type="button" class="add-act" aria-label="Close this message" title="Close" @click="attached.went.value = []"><Icon name="x" /></button>
       </div>

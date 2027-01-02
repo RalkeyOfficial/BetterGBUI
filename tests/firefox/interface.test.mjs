@@ -128,6 +128,10 @@ test('an update that is kept after closing and leaving, then posted', async () =
   await ff.open('/mods/updates/700');
   await kept(await add());
 
+  // What was kept can also get more.
+  await press('Bugfix');
+  await (await ff.inShadow('bgbui-view', 'dialog li:nth-child(2) input[aria-label="What changed"]')).sendKeys('No more crash');
+
   const post = await ff.inShadow('bgbui-view', 'dialog .upd-send .btn.main');
   // It waits for the files and the latest update.
   await ff.driver.wait(() => post.isEnabled(), 5000);
@@ -136,7 +140,7 @@ test('an update that is kept after closing and leaving, then posted', async () =
   await closed();
   const sent = site.hits.filter((hit) => hit.method !== 'GET');
   assert.deepEqual(sent.map((hit) => `${hit.method} ${hit.path}`), ['POST Mod/700/Update']);
-  assert.deepEqual(JSON.parse(sent[0].body), { _sVersion: '1.3', _aChangeLog: [{ text: 'A small size', cat: 'Addition' }], _aFileRowIds: [], _bIsSignificant: true });
+  assert.deepEqual(JSON.parse(sent[0].body), { _sVersion: '1.3', _aChangeLog: [{ text: 'A small size', cat: 'Addition' }, { text: 'No more crash', cat: 'Bugfix' }], _aFileRowIds: [], _bIsSignificant: true });
 });
 
 test('the row of pictures of a mod, dragged with the mouse', async () => {

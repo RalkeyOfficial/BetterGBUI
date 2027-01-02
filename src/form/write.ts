@@ -1,4 +1,5 @@
 import { plainText } from '../nav/html';
+import { addressOf } from './address';
 import type { FormCopy, FormField, FormPart } from './copy';
 import { licenseOf } from './licenses';
 import type { NeedState, Person, PostValues } from './values';
@@ -71,6 +72,9 @@ const filledIn = (list: string[]) => list.map((one) => one.trim()).filter(Boolea
 const html = (of: (values: PostValues) => string): Known => ({ fields: [''], write: (part, { values }) => (of(values) ? withValues(part, { '': of(values) }) : null) });
 const line = (of: (values: PostValues) => string) => html((values) => of(values).trim());
 const list = (of: (values: PostValues) => string[]): Known => ({ fields: ['[]'], write: (part, { values }) => rows(part, inOrder(part, '[]', filledIn(of(values))).map((one) => ({ '[]': one }))) });
+
+/** With `https://` in front when that is missing. What is no address goes as it is. */
+const linkOf = (url: string): string => addressOf(url) || url.trim();
 
 /** Whether anything is filled in in a row of the credits. */
 export const hasPerson = ({ name, role, url, member }: Person): boolean => member > 0 || [name, role, url].some((one) => one.trim());
@@ -196,10 +200,10 @@ const KNOWN: Record<string, Known> = {
         })) })
       : null),
   },
-  EmbeddedMedia: list((values) => values.media),
+  EmbeddedMedia: list((values) => values.media.map(linkOf)),
   AlternateFileSources: {
     fields: ['[_aUrls][]', '[_aDescriptions][]'],
-    write: (part, { values }) => rows(part, values.alt.map((one) => ({ '[_aUrls][]': one.url.trim(), '[_aDescriptions][]': one.name.trim() })).filter((one) => Object.values(one).some(Boolean))),
+    write: (part, { values }) => rows(part, values.alt.map((one) => ({ '[_aUrls][]': linkOf(one.url), '[_aDescriptions][]': one.name.trim() })).filter((one) => Object.values(one).some(Boolean))),
   },
   // Its field is only there once there is a tag.
   Tags: { ...list((values) => values.tags), fields: [] },

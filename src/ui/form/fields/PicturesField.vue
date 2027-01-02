@@ -11,7 +11,7 @@ import { useAttached } from './useAttached';
 /** The pictures of the post, large enough to put them in order. */
 const { values, copy, attached } = useForm();
 const { stateOf, urlOf, sortPictures } = attached;
-const { move, row, takeOut, isGoing } = useAttached('picture');
+const { move, row, takeOut, toRow, isGoing } = useAttached('picture');
 const pictures = computed(() => values.value.pictures);
 
 const about = computed(() => {
@@ -42,7 +42,7 @@ async function enlarge(id: string): Promise<void> {
       <button v-if="pictures.length > 1" type="button" class="link" @click="sortPictures">Sort by name</button>
     </div>
     <ol ref="list" class="add-pics">
-      <li v-for="(one, i) in pictures" :key="one.id" v-bind="row(one.id)" class="add-pic" :aria-label="one.name">
+      <li v-for="(one, i) in pictures" :key="one.id" v-bind="row(one.id)" class="add-pic" tabindex="-1" :aria-label="one.name">
         <div class="add-pic-view">
           <img v-if="isSeen(one.id)" :src="urlOf(one.id)" alt="" draggable="false" decoding="async" loading="lazy" @error="unseen.add(urlOf(one.id))" />
           <Icon v-else name="image" />
@@ -52,7 +52,7 @@ async function enlarge(id: string): Promise<void> {
         </div>
         <p class="add-pic-name" :title="one.name">{{ one.name }}</p>
         <p v-if="one.note" class="add-pic-note">{{ one.note }}</p>
-        <FileState kind="picture" :id="one.id" :name="one.name" />
+        <FileState kind="picture" :id="one.id" :name="one.name" @acted="toRow(i)" />
         <input v-model="one.caption" type="text" maxlength="100" placeholder="Caption (optional)" :aria-label="`Caption of ${one.name}`" />
         <div class="add-pic-does">
           <MoveButtons beside :name="one.name" :at="i" :count="pictures.length" @move="move(one.id, $event)" />
@@ -63,7 +63,7 @@ async function enlarge(id: string): Promise<void> {
     </ol>
   </template>
   <dialog v-if="shown" ref="dialog" class="add-large" :aria-label="shown.name" @close="large = ''" @click="dialog?.close()">
-    <img :src="urlOf(shown.id)" alt="" />
+    <img :src="urlOf(shown.id)" alt="" draggable="false" />
     <div><p>{{ shown.name }}</p><button type="button" class="add-act" aria-label="Close"><Icon name="x" /></button></div>
   </dialog>
 </template>

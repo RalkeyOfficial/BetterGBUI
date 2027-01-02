@@ -19,8 +19,12 @@ export function useAttached<K extends Kind>(kind: K) {
     const buttons = list.value?.querySelectorAll<HTMLElement>('.add-out');
     (buttons?.[Math.min(at, buttons.length - 1)] ?? zone.value)?.focus();
   }
+  async function toRow(at: number): Promise<void> {
+    await nextTick();
+    (list.value?.children[at] as HTMLElement | undefined)?.focus();
+  }
   const isGoing = (id: string) => ['preparing', 'waiting', 'busy'].includes(attached.stateOf(id).at);
   // What was refused is old news after this.
   onBeforeUnmount(() => (attached.refused[kind] = []));
-  return { move: order.by, row: useDrag(order), takeOut, isGoing };
+  return { move: order.by, row: useDrag(order), takeOut, toRow, isGoing };
 }

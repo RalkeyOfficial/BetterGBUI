@@ -61,6 +61,30 @@ test('nothing moves before a start, after an end, or for something that is not t
   expect(now()).toBe('bcd');
 });
 
+test('dragging that is stopped puts it back where it was', () => {
+  const { list, order, now } = one();
+  order.start('b');
+  order.over('c');
+  order.over('d');
+  order.end(true);
+  expect(now()).toBe('abcd');
+  order.end(true);
+  order.start('b');
+  order.over('a');
+  // Taken out meanwhile.
+  list.value = items('acd');
+  order.end(true);
+  expect(now()).toBe('acd');
+
+  const groups = several('ab', '', 'cd');
+  groups.order.start('a');
+  groups.order.over('2');
+  groups.order.over('d');
+  expect(groups.now()).toEqual(['b', '', 'cad']);
+  groups.order.end(true);
+  expect(groups.now()).toEqual(['ab', '', 'cd']);
+});
+
 test('the same can be dragged to the same place again', () => {
   const { order, now } = one('ab');
   for (const after of ['ba', 'ab']) {

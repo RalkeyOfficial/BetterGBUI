@@ -109,6 +109,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   const posted: Posted[] = [];
   /** The files of which not all pieces are there, by name. */
   const pieces = new Map<string, Buffer>();
+  let resets = 0;
 
   // GameBanana lets browsers keep what it tells guests, and nothing it tells members.
   const send = (res: ServerResponse, status: number, type: string, body: string) =>
@@ -229,7 +230,14 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
     const uploaded = method === 'POST' && ({ '/responders/jfu': 'picture', '/responders/jfuare': 'file' } as const)[path];
-    if (uploaded) return (await sendSet(res, path, url.searchParams, method)) ? undefined : upload(res, uploaded, req.headers, bytes);
+    if (uploaded) {
+      const round = resets;
+      const isSent = await sendSet(res, path, url.searchParams, method);
+      // A slow one of the test before this one does not arrive in this one.
+      if (isSent) return;
+      if (round !== resets) return void res.destroy();
+      return upload(res, uploaded, req.headers, bytes);
+    }
     // Set for the extension, which reads some pages. The visitor still gets one.
     if (req.headers['sec-fetch-dest'] !== 'document' && (await sendSet(res, path, url.searchParams, method))) return;
     if (path === '/mods/add') return modPage(res, method, Number(url.searchParams.get('gameid')), req.headers['content-type'], body);
@@ -254,6 +262,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     count: (path, method = 'GET') => hits.filter((h) => h.path === path && h.method === method).length,
     set: (path, reply) => void replies.set(path, reply),
     reset() {
+      resets++;
       replies.clear();
       open.clear();
       pieces.clear();

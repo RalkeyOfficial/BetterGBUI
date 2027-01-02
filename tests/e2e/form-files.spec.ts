@@ -226,6 +226,7 @@ test('what was not kept is named, and keeps its place, caption and description w
   await foot(page).getByRole('button', { name: 'Files' }).click();
   await row(page, 'mod-1.2.zip').getByLabel('Choose it again').setInputFiles(zip('mod-1.2.zip', 40));
   await expect(row(page, 'mod-1.2.zip')).toContainText('40 B');
+  await expect(row(page, 'mod-1.2.zip')).toBeFocused();
   await expect(foot(page)).toContainText('Everything that is needed is there');
   expect(await post(page)).toMatchObject({ is: 'posted' });
   expect(postedOf(server)).toEqual({ pictures: [['new large.png', 'Close by'], ['other.png', 'Far away'], ['another.png', '']], files: [['mod-1.2.zip', 'Without the hat', '1.2']] });
@@ -245,7 +246,7 @@ test('what cannot be uploaded is named with the reason, and never stops the othe
   await toStep(page, 'Pictures');
   const small = { name: 'small.png', mimeType: 'image/png', buffer: png(300, 300, () => [0, 0, 0, 255]) };
   await zone(page).setInputFiles([small, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('no') }, shot('good.png'), shot('z.png', 2)]);
-  await expect(tile(page, 'small.png').getByRole('alert')).toHaveText('This picture is 300 x 300 px. It has to be at least 400 x 100 px.');
+  await expect(tile(page, 'small.png').getByRole('alert')).toHaveText('small.png: This picture is 300 x 300 px. It has to be at least 400 x 100 px.');
   await expect(tile(page, 'broken.png').getByRole('alert')).toHaveText('broken.png cannot be opened as a picture.');
   await expect(button(page, 'See broken.png large')).toHaveCount(0);
   await expect.poll(() => server.arrived.map(({ name }) => name)).toEqual(['good.zip', 'good.png', 'z.png']);
@@ -253,6 +254,7 @@ test('what cannot be uploaded is named with the reason, and never stops the othe
   await button(page, 'Remove broken.png').click();
   await tile(page, 'small.png').getByLabel('Choose another').setInputFiles(shot('larger.png', 3));
   await expect(pictureNames(page)).toHaveText(['good.png', 'larger.png', 'z.png']);
+  await expect(tile(page, 'larger.png')).toBeFocused();
   await settled(page);
   await expect(foot(page)).not.toContainText('Screenshots');
 });
@@ -267,7 +269,7 @@ test('files that were chosen before the form of GameBanana was there are checked
   await expect(view(page).locator('.add-drop')).toContainText('zip, rar, 7z, bnp or json, up to 1.6 GB each');
   server.set('/mods/add', { body: modForm(3).replace('size: 1.6 GB', 'size: 2 kB').replace('formats: zip, rar, 7z, bnp, json', 'formats: zip, rar') });
   await button(page, 'Try again').click();
-  await expect(row(page, 'a.txt').getByRole('alert')).toHaveText('GameBanana only takes zip and rar here. Put it in a zip first.');
+  await expect(row(page, 'a.txt').getByRole('alert')).toHaveText('a.txt: GameBanana only takes zip and rar here. Put it in a zip first.');
   await expect(view(page).locator('.add-drop')).toContainText('zip or rar, up to 2 KB each');
   await expect.poll(() => server.arrived.map(({ name }) => name)).toEqual(['b.zip']);
   await zone(page).setInputFiles([zip('heavy.zip', 2001)]);
@@ -280,15 +282,17 @@ test('a failed upload says why and can be tried again', async ({ page, server })
   server.set('/responders/jfuare', answer);
   await open(page, 'pictures');
   await zone(page).setInputFiles([shot('a.png', 1), shot('b.png', 2)]);
-  await expect(tiles(page).getByRole('alert')).toHaveText(Array(2).fill('GameBanana did not take it: The server is full'));
+  await expect(tiles(page).getByRole('alert')).toHaveText(['a.png: GameBanana did not take it: The server is full', 'b.png: GameBanana did not take it: The server is full']);
   await expect(foot(page)).toContainText('Still needed: a file, Screenshots');
   server.set('/responders/jfu', {});
   await tile(page, 'b.png').getByRole('button', { name: 'Try again' }).click();
   await expect(tiles(page).getByRole('alert')).toHaveCount(1);
+  await expect(tile(page, 'b.png')).toBeFocused();
+  await expect(tile(page, 'b.png')).toHaveAccessibleName('b.png');
   await expect.poll(() => server.arrived.map(({ name }) => name)).toEqual(['b.png']);
   await toStep(page, 'Files');
   await zone(page).setInputFiles([zip('a.zip')]);
-  await expect(row(page, 'a.zip').getByRole('alert')).toHaveText('GameBanana did not take it: The server is full');
+  await expect(row(page, 'a.zip').getByRole('alert')).toHaveText('a.zip: GameBanana did not take it: The server is full');
   server.set('/responders/jfuare', {});
   await row(page, 'a.zip').getByRole('button', { name: 'Try again' }).click();
   await settled(page);
@@ -341,6 +345,39 @@ test('dragging with the mouse puts them in order, and the fields in them still w
   await expect(rows(page).first()).toContainText('Main download');
 });
 
+test('Esc while dragging puts the order back', async ({ page }) => {
+  await open(page, 'pictures');
+  await zone(page).setInputFiles([shot('1.png', 1), shot('2.png', 2), shot('3.png', 3)]);
+  await settled(page);
+  const middle = async (name: string) => {
+    const box = (await tile(page, name).locator('.add-pic-view').boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const to = await middle('3.png');
+  await page.mouse.move(...(await middle('1.png')));
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 5 });
+  await page.mouse.move(to[0] + 2, to[1]);
+  await expect(pictureNames(page)).toHaveText(['2.png', '3.png', '1.png']);
+  await page.keyboard.press('Escape');
+  await expect(pictureNames(page)).toHaveText(['1.png', '2.png', '3.png']);
+  await expect(view(page).locator('.add-dragged')).toHaveCount(0);
+  await page.mouse.up();
+});
+
+test('adding as many as the time before is told again', async ({ page }) => {
+  await open(page, 'files');
+  const told = view(page).locator('.add-foot [role=status] p');
+  await zone(page).setInputFiles([zip('a.zip')]);
+  await expect(told).toHaveText('1 file added');
+  const first = (await told.elementHandle())!;
+  await zone(page).setInputFiles([zip('b.zip')]);
+  await expect(fileNames(page)).toHaveText(['a.zip', 'b.zip']);
+  // Only what is new on the page is read out.
+  await expect.poll(() => first.evaluate((one) => one.isConnected)).toBe(false);
+  await expect(told).toHaveText('1 file added');
+});
+
 test('with the keyboard the focus stays on the button of the same picture, or goes to the other one at an end', async ({ page }) => {
   await open(page, 'pictures');
   await zone(page).setInputFiles([shot('1.png', 1), shot('2.png', 2), shot('3.png', 3)]);
@@ -368,6 +405,8 @@ test('with the keyboard the focus stays on the button of the same picture, or go
   await button(page, 'See large.png large').click();
   const dialog = view(page).getByRole('dialog', { name: 'large.png' });
   await expect(dialog.locator('img')).toBeVisible();
+  // Nothing takes it for a picture from elsewhere.
+  await expect(dialog.locator('img')).toHaveJSProperty('draggable', false);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(button(page, 'See large.png large')).toBeFocused();

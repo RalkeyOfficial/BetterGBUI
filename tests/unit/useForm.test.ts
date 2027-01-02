@@ -171,3 +171,11 @@ test('a file that cannot be posted keeps its part open, and is no reason for adv
   expect([form.open.value[0], form.whyOf('files'), form.advice.value.map(({ part }) => part).includes('files')]).toEqual(['files', 'notes.txt cannot be uploaded. Choose something else or take it out.', false]);
   await expect(form.uploaded()).rejects.toThrow('notes.txt cannot be uploaded.');
 });
+
+test('posting does not wait for a form that could not be loaded', async () => {
+  const end = form.uploaded().then(() => 'posted', (error: Error) => error.message);
+  form.attached.choose('file', [new File(['x'], 'mod.zip')]);
+  const why = form.uploaded().then(() => 'posted', (error: Error) => error.message);
+  form.opening.value = { is: 'failed' };
+  expect([await end, await why]).toEqual(['posted', "GameBanana's form is not there, so nothing can be uploaded. Load it again first."]);
+});

@@ -6,11 +6,12 @@ import { emptyValues, type Picture, type PostFile } from '../../src/form/values'
 import { useFiles } from '../../src/ui/form/useFiles';
 import { useUploads } from '../../src/ui/form/useUploads';
 
-/** What the browser keeps, by the id. */
+/** What the browser keeps, by the id, and how much that can be together. */
 const kept = vi.hoisted(() => ({ files: new Map<string, File>(), most: Infinity, dropped: [] as string[] }));
 vi.mock('../../src/form/unfinished', () => ({
   keepFile: async (_account: number, _draft: string, id: string, file: File) => {
-    const fits = file.size <= kept.most;
+    kept.files.delete(id);
+    const fits = [...kept.files.values()].reduce((sum, { size }) => sum + size, file.size) <= kept.most;
     if (fits) kept.files.set(id, file);
     return fits;
   },
@@ -44,13 +45,14 @@ const row = (id: string, name: string, more: Partial<PostFile> = {}): PostFile =
 let scopes: ReturnType<typeof effectScope>[] = [];
 function setup({ limits: given = LIMITS, pictures = [], files = [], lost: names = [], found = {} }: { limits?: typeof LIMITS | null; pictures?: Picture[]; files?: PostFile[]; lost?: string[]; found?: Record<string, File> } = {}) {
   const limits = shallowRef(given);
+  const isLoading = ref(given === null);
   const values = ref({ ...emptyValues(), pictures, files });
   const lost = ref(names);
   const scope = effectScope();
   scopes.push(scope);
-  const all = scope.run(() => useFiles({ account: 1, draft: 'aaaaaaaa', values, lost, found: new Map(Object.entries(found)), limits: () => limits.value, uploads: useUploads(() => limits.value) }))!;
+  const all = scope.run(() => useFiles({ account: 1, draft: 'aaaaaaaa', values, lost, found: new Map(Object.entries(found)), limits: () => limits.value, isLoading: () => isLoading.value, uploads: useUploads(() => limits.value) }))!;
   const namesIn = (kind: 'pictures' | 'files') => values.value[kind].map((one) => one.name);
-  return { ...all, limits, values, lost, leave: () => scope.stop(), names: namesIn, idOf: (name: string) => [...values.value.pictures, ...values.value.files].find((one) => one.name === name)!.id };
+  return { ...all, limits, isLoading, values, lost, leave: () => scope.stop(), names: namesIn, idOf: (name: string) => [...values.value.pictures, ...values.value.files].find((one) => one.name === name)!.id };
 }
 const sent = () => uploading.map((one) => one.file.name);
 
@@ -292,6 +294,64 @@ test('posting stops when an upload fails or the page is left, and a failed one c
   leave();
   expect(await next).toBe('The page was left.');
   expect(urls.open.size).toBe(0);
+});
+
+test('posting does not wait for what is taken out or replaced meanwhile', async () => {
+  const { choose, uploaded, remove, replace, idOf } = setup();
+  choose('file', [file('a.zip'), file('b.zip')]);
+  const why = () => uploaded().then(() => 'posted', (error: Error) => error.message);
+  const first = why();
+  await flushPromises();
+  remove(idOf('b.zip'));
+  expect(await first).toBe('Something was taken out or replaced meanwhile. Try again.');
+  const second = why();
+  replace(idOf('a.zip'), file('c.zip'));
+  expect(await second).toBe('Something was taken out or replaced meanwhile. Try again.');
+  const third = why();
+  await flushPromises();
+  await uploading.find((one) => one.file.name === 'c.zip')!.done('row');
+  expect(await third).toBe('posted');
+});
+
+test('posting waits for a form that is loading, and for nothing when there is none or the post is over', async () => {
+  const { choose, uploaded, isLoading, limits, stop } = setup({ limits: null });
+  choose('file', [file('a.zip')]);
+  const why = () => uploaded().then(() => 'posted', (error: Error) => error.message);
+  const NO_FORM = "GameBanana's form is not there, so nothing can be uploaded. Load it again first.";
+  const first = why();
+  isLoading.value = false;
+  expect(await first).toBe(NO_FORM);
+  expect(await why()).toBe(NO_FORM);
+  isLoading.value = true;
+  const second = why();
+  limits.value = LIMITS;
+  isLoading.value = false;
+  await flushPromises();
+  await uploading[0]!.done('row');
+  expect(await second).toBe('posted');
+  stop();
+  expect(await why()).toBe('The page was left.');
+});
+
+test('what had no room is kept once there is', async () => {
+  kept.most = 100;
+  const { choose, remove, idOf, lost, unkept } = setup();
+  choose('file', [file('a.zip', 90), file('b.zip', 60), file('c.zip', 50)]);
+  await flushPromises();
+  expect([unkept('file'), lost.value]).toEqual([['b.zip', 'c.zip'], ['b.zip', 'c.zip']]);
+  remove(idOf('a.zip'));
+  await flushPromises();
+  expect([unkept('file'), lost.value, [...kept.files.values()].map((one) => one.name)]).toEqual([['c.zip'], ['c.zip'], ['b.zip']]);
+});
+
+test('a pasted picture never takes the place of a missing one, because all of them have the same name', async () => {
+  const { choose, paste, values, went } = setup({ pictures: [picture('p1', 'image.png', 'Mine')], lost: ['image.png'] });
+  paste([shot('image.png')]);
+  expect(values.value.pictures.map(({ caption }) => caption)).toEqual(['Mine', '']);
+  expect([values.value.pictures[0]!.id, went.value]).toEqual(['p1', [{ kind: 'picture', count: 1, refused: [] }]]);
+  choose('picture', [shot('image.png')]);
+  expect(values.value.pictures).toHaveLength(2);
+  expect(values.value.pictures[0]!.id).not.toBe('p1');
 });
 
 test('what is dropped goes to its own part, and the page knows where', () => {
