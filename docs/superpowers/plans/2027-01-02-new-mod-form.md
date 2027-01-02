@@ -204,13 +204,13 @@ export type Sent =
   | { is: 'posted'; id: number }
   /** GameBanana said no, or `write` threw `NoPlace` and nothing was sent. Messages that belong to a part, and the others. */
   | { is: 'refused'; parts: Record<string, string>; rest: string[] }
-  /** It may have worked. */ | { is: 'unclear' }
+  /** It may have worked. `said` is a message that belongs to no part. */ | { is: 'unclear'; said: string }
   | { is: 'stopped'; why: 'login' | 'account' | 'strange' | 'failed'; said: string };
 export function sendPost(ask: { model: string; slug: string; game: number | null; account: number; /** Who is logged in now, asked anew. */ who: () => Promise<number | null>; values: PostValues; done: () => Promise<Uploaded> }, signal: AbortSignal): Promise<Sent>;
 export function findPost(account: number, model: string, title: string, since: number): Promise<number | null>;
 ```
 
-- [ ] `sendPost` waits for the uploads, opens a new copy of the form each time, because a token works once and the page can be hours old, checks with `who` that the same account is still logged in, and that nothing in the form is strange, then sends it as `application/x-www-form-urlencoded`. It is `posted` only when the answer is the page of a new post, which is an address of `/{slug}/{number}`. It is `refused` when the form comes back. Everything after the request began that is neither is `unclear`, also a page we do not know. Everything before that is `stopped`, except `NoPlace`, which gives its reasons as `refused`. Line breaks go out as CRLF, as a browser sends them.
+- [ ] `sendPost` waits for the uploads, opens a new copy of the form each time, because a token works once and the page can be hours old, checks with `who` that the same account is still logged in, and that nothing in the form is strange, then sends it as `application/x-www-form-urlencoded`. It is `posted` only when the answer is the page of a new post, which is an address of `/{slug}/{number}`. It is `refused` when the form comes back with a message at one or more parts. Without one it is `unclear`, because a browser repeats a request by itself when a connection breaks, and the answer can be that of the repeated one. Everything after the request began that is neither is `unclear`, also a page we do not know. Everything before that is `stopped`, except `NoPlace`, which gives its reasons as `refused`. Line breaks go out as CRLF, as a browser sends them.
 - [ ] Tests, each with the number of requests that reached `/mods/add`: posted (1); refused with a message for Name, which lands at the part; no answer (1, never 2); a 500 (1, unclear); the login expired while the form was open (0); another account (0); a required part we do not know (0); Access on Private while the form has no Access, which is `refused` with its reason (0).
 - [ ] `findPost` looks through the latest submissions of the member for one with the same title that is not older than `since`. Private ones may not be in there, so nothing found does not mean that it failed.
 - [ ] `after.posted(model, game, member)` in `changes.ts` makes the lists of the section, the game and the member old.
@@ -340,7 +340,7 @@ export function useForm(): FormState;
 | `login`, `account` | It says who was logged in and who is now, with a way to log in in another tab. Nothing was sent |
 | `strange`, `failed` | It says why, and links to GameBanana's own form |
 
-- [ ] A draft that was sent without an answer, and is opened again, first looks with `findPost` and then says the same as `unclear`.
+- [ ] A draft that was sent without an answer, and is opened again, first looks with `findPost` and then says the same as `unclear`. Before a draft is sent again, whatever the answer was, `findPost` looks first. When there is a post with this title since the first time, the page shows it and asks whether to post another one.
 - [ ] Browser tests: a mod from Start to the new post with every part filled in, comparing all entries that reached the server; one with only what is required; every row of the table; a double click on Post; closing the tab while it sends and coming back; a part we do not know, optional and required. The first one also in Firefox.
 - [ ] Commit "Post a new mod from our own form".
 
