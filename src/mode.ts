@@ -37,6 +37,8 @@ const GUILD_TABS = { featured: 'featured', members: 'members', open: 'open-posit
 const CLUB_TABS: readonly string[] = ['members', 'rules', 'manage'];
 /** Lists about all studios, next to the one of the studios themselves. */
 const STUDIO_LISTS = { ranks: 'ranks', awards: 'logs/awards', open: 'all-open-positions' } as const;
+/** The kinds of posts with a form of our own. */
+export const FORMS: readonly string[] = ['Mod'];
 
 export type GuildModel = 'Studio' | 'Club';
 export type GuildTab = 'overview' | 'submissions' | keyof typeof GUILD_TABS;
@@ -60,7 +62,11 @@ export type View =
   /** The part is a section's model name in submissions, the name of a list in tabs with several, and else empty. */
   | { name: 'member'; id: number; tab: MemberTab; part: string }
   /** A studio or club. The part is a section's model name in submissions, and else empty. `join` opens the form to join. */
-  | { name: 'guild'; model: GuildModel; id: number; tab: GuildTab; part: string; join?: true };
+  | { name: 'guild'; model: GuildModel; id: number; tab: GuildTab; part: string; join?: true }
+  /** Where a new post starts. The game is 0 until one is chosen. */
+  | { name: 'start'; game: number }
+  /** The form for a new post of one of the `FORMS`. The draft is empty for one that begins. */
+  | { name: 'add'; model: string; game: number; draft: string };
 export type Mode = { kind: 'replaced'; view: View } | { kind: 'framed' } | { kind: 'original'; failed: boolean };
 
 const ORIGINAL = 'bgbui:original';
@@ -109,6 +115,10 @@ function pathOf(view: View): string {
       if (tab === 'submissions') return part ? `/${slug}/submissions/${sectionOf(part).slug}/${id}` : `/${slug}/${id}?bgbui=submissions`;
       return `/${slug}/${GUILD_TABS[tab]}/${id}`;
     }
+    case 'start':
+      return view.game ? `/add?gameid=${view.game}` : '/add';
+    case 'add':
+      return `/${sectionOf(view.model).slug}/add?gameid=${view.game}${view.draft && `&draft=${view.draft}`}`;
     case 'settings':
       return `/?bgbui=settings/${view.section}`;
     default:
@@ -192,6 +202,8 @@ export function parseView(url: URL): View | null {
     const tab = second === 'rules' ? 'start' : Object.entries(GAME_TABS).find(([, path]) => path === second)?.[0];
     return tab && id !== null ? { name: 'game', id, tab } : null;
   }
+  const game = Number(/^\d+$/.exec(url.searchParams.get('gameid') ?? '')?.[0] ?? 0);
+  if (second === undefined && first === 'add') return { name: 'start', game };
   if (second === undefined && first === 'search') return { name: 'search' };
   if (second === undefined && first === 'discussions') return { name: 'community', tab: 'replies' };
 
@@ -199,6 +211,11 @@ export function parseView(url: URL): View | null {
   if (!section) return null;
   const { model } = section;
   if (second === undefined) return section.community ? { name: 'community', tab: model } : { name: 'section', model };
+  if (second === 'add' && third === undefined && FORMS.includes(model)) {
+    if (!game) return { name: 'start', game };
+    // The page for this form does not exist yet. Give `{ name: 'add', … }` here once it does.
+    return null;
+  }
   if (second === 'featured' && third === undefined) return { name: 'featured', model };
   if (third === undefined) return !section.own && /^\d+$/.test(second) ? { name: 'post', model, id: Number(second), tab: 'overview' } : null;
   if (id === null) return null;

@@ -54,6 +54,37 @@ export async function readDraftOf<T>(account: number, place: string): Promise<Dr
   }
 }
 
+/** All places that start with this. The last character is not \uffff, because Chrome refuses a script with that in it. */
+const below = (account: number, start: string): IDBKeyRange => IDBKeyRange.bound([account, start], [account, `${start}\ufffd`]);
+
+/** All of an account of which the place starts with this. Never rejects. */
+export async function draftsOf<T>(account: number, start: string): Promise<{ place: string; draft: Draft<T> }[]> {
+  try {
+    let drafts!: IDBRequest<Draft<T>[]>;
+    const keys = await use<[account: number, place: string][]>('readonly', (store) => {
+      const range = below(account, start);
+      drafts = store.getAll(range);
+      return store.getAllKeys(range);
+    });
+    return keys.map(([, place], i) => ({ place, draft: drafts.result[i]! }));
+  } catch {
+    return [];
+  }
+}
+
+/** Removes the draft of this place and all below it, or nothing at all. False when that failed. */
+export async function dropDraft(account: number, place: string): Promise<boolean> {
+  try {
+    await use('readwrite', (store) => {
+      store.delete([account, place]);
+      return store.delete(below(account, `${place}/`));
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Null removes it. False when the browser keeps nothing. */
 export async function keepDraft(account: number, place: string, draft: Draft<unknown> | null): Promise<boolean> {
   try {

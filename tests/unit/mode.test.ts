@@ -45,11 +45,22 @@ test.each([
   ['/polls/5435', { name: 'post', model: 'Poll', id: 5435, tab: 'overview' }],
   ['/clubs/5?bgbui=submissions', { name: 'guild', model: 'Club', id: 5, tab: 'overview', part: '' }],
   ['/studios/5/', { name: 'guild', model: 'Studio', id: 5, tab: 'overview', part: '' }],
+  ['/add/', { name: 'start', game: 0 }],
+  ['/add?gameid=nonsense', { name: 'start', game: 0 }],
+  ['/add?gameid=0', { name: 'start', game: 0 }],
+  ['/mods/add', { name: 'start', game: 0 }],
+  ['/mods/add?gameid=nonsense', { name: 'start', game: 0 }],
 ])('%s is our view', (path, view) => expect(parseView(url(path))).toEqual(view));
 
 test.each([
   '/apps/123',
-  '/mods/add',
+  '/add/1',
+  '/add?bgbui=original',
+  '/add?gameid=1&bgbui=original',
+  '/mods/add?bgbui=original',
+  '/mods/add/1',
+  '/sounds/add',
+  '/sounds/add?gameid=1',
   '/games/add',
   '/games/abc',
   '/games/6498/extra',
@@ -167,10 +178,17 @@ test.each([
   [{ name: 'community', tab: 'Studio', list: 'ranks' }, '/studios/ranks'],
   [{ name: 'community', tab: 'Studio', list: 'awards' }, '/studios/logs/awards'],
   [{ name: 'community', tab: 'Studio', list: 'open' }, '/studios/all-open-positions'],
+  [{ name: 'start', game: 0 }, '/add'],
+  [{ name: 'start', game: 7 }, '/add?gameid=7'],
 ] as [View, string][])('%o has an address of its own', (view, path) => {
   expect(viewHref(view)).toBe(SITE + path);
   expect(parseView(url(path))).toEqual(view);
 });
+
+test.each([
+  [{ name: 'add', model: 'Mod', game: 7, draft: '' }, '/mods/add?gameid=7'],
+  [{ name: 'add', model: 'Mod', game: 7, draft: 'k3f9x2ab' }, '/mods/add?gameid=7&draft=k3f9x2ab'],
+] as [View, string][])('%o has the address of its form', (view, path) => expect(viewHref(view)).toBe(SITE + path));
 
 test('view addresses are readable', () => {
   expect(viewHref({ name: 'settings', section: 'privacy' })).toBe(`${SITE}/?bgbui=settings/privacy`);
@@ -211,4 +229,6 @@ test('each view has an original', () => {
   expect(originalHref(url('/'), member)).toBe(`${SITE}/`);
   expect(originalHref(url('/?bgbui=community'), member)).toBe(`${SITE}/`);
   expect(originalHref(url('/?bgbui=game/7/about'), member)).toBe(`${SITE}/games/7`);
+  expect(originalHref(url('/add?gameid=7'), member)).toBe(`${SITE}/add?gameid=7`);
+  expect(originalHref(url('/mods/add?gameid=7&draft=k3f9x2ab'), member)).toBe(`${SITE}/mods/add?gameid=7&draft=k3f9x2ab`);
 });

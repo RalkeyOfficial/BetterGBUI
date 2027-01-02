@@ -42,6 +42,10 @@ export function titleOf(view: View): string {
       if (view.list) return `${STUDIO_LISTS[view.list]} - ${SITE}`;
       if (view.tab === 'spotlight') return `Community - ${SITE}`;
       return `${view.tab === 'replies' ? 'Latest replies' : sectionOf(view.tab).name} - ${SITE}`;
+    case 'start':
+      return `Upload - ${SITE}`;
+    case 'add':
+      return `Add a ${sectionOf(view.model).one.toLowerCase()} - ${SITE}`;
     case 'settings':
       return `${PLACES[view.section].title} - Settings`;
     default:

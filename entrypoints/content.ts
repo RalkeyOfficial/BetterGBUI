@@ -4,6 +4,7 @@ import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src
 import { openForm } from '../src/form/frame';
 import { prepare } from '../src/form/picture';
 import { sendPost } from '../src/form/send';
+import { claim, dropUnfinished, filesKept, keepFile, keepUnfinished } from '../src/form/unfinished';
 import type { Uploaded } from '../src/form/write';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
@@ -33,6 +34,7 @@ export default defineContentScript({
       openFormsForTests();
       uploadForTests();
       sendForTests();
+      keepForTests();
     }
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
@@ -79,6 +81,24 @@ function sendForTests() {
     const done = async () => ({ pictures: new Map(uploads.pictures), files: new Map(uploads.files) }) as Uploaded;
     const sent = await sendPost({ slug: 'mods', game: 19567, account, who: whoNow, values, done }, control.signal).catch(String);
     document.documentElement.dataset.testSent = JSON.stringify(sent);
+  });
+}
+
+/** Only in the test build, until the form keeps what is filled in. Does what stands on the page with an unfinished post and the file chosen there, and leaves the outcome. */
+function keepForTests() {
+  let free: (() => void) | null = null;
+  document.addEventListener('bgbui:test-keep', async () => {
+    const { act, account, draft, post } = JSON.parse(document.documentElement.dataset.testKeep!);
+    const acts: Record<string, () => unknown> = {
+      post: () => keepUnfinished(account, draft, post),
+      file: () => keepFile(account, draft, 'f1', document.querySelector<HTMLInputElement>('#test-upload')!.files![0]!),
+      read: async () => Promise.all([...(await filesKept(account, draft))].map(async ([id, file]) => ({ id, name: file.name, type: file.type, bytes: [...new Uint8Array(await file.arrayBuffer())] }))),
+      claim: async () => (free = await claim(draft)) !== null,
+      free: () => free?.(),
+      drop: () => dropUnfinished(account, draft),
+    };
+    const outcome = await Promise.resolve(acts[act]!()).catch((error) => ({ error: String(error) }));
+    document.documentElement.dataset.testKept = JSON.stringify(outcome ?? null);
   });
 }
 

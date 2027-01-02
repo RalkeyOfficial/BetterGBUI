@@ -7,6 +7,7 @@ import { openOriginal } from '../account';
 import SiteFooter from '../SiteFooter.vue';
 import '../browse/browse.css';
 import { stopSound } from '../browse/player';
+import StartView from '../form/StartView.vue';
 import AccountViews from './AccountViews.vue';
 import CommunityView from './CommunityView.vue';
 import FeaturedView from './FeaturedView.vue';
@@ -35,6 +36,7 @@ const PAGES: Partial<Record<View['name'], Component>> = {
   post: PostView,
   member: MemberView,
   guild: GuildView,
+  start: StartView,
 };
 
 const view = useView();
