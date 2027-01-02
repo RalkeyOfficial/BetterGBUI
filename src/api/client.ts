@@ -109,6 +109,11 @@ export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: stri
   return read(await request(path, { method, ...json }, 20_000));
 }
 
+/** Sends a file, or a piece of one, to an address outside the data feed. */
+export async function fileSend<T>(path: string, form: FormData, { timeoutMs = 60_000, signal }: Ask, headers?: Record<string, string>): Promise<T> {
+  return read(await request(path, { method: 'POST', body: form, headers }, timeoutMs, '/', signal), signal);
+}
+
 export async function apiPatch(path: string, body: object = {}): Promise<void> {
   const headers = { 'content-type': 'application/json' };
   // Keepalive, because the click that causes it may also leave the page.

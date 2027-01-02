@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 
 const SITE = 'http://localhost:17200';
 const WEBFILES = 'http://webfiles.localhost:17200';
+/** What has to come along with an upload, by the name of its field. */
+export const UPLOAD_TOKENS = { d: 'made-up-token-for-pictures', sdpid: 'made-up-token-for-files' };
 
 /** The name of a part's fields, which on GameBanana says nothing either. */
 export const nameOf = (id: string): string => createHash('md5').update(`made up ${id}`).digest('hex');
@@ -138,7 +140,7 @@ const SCRIPT = `
   $("#${N.Screenshots}_FileInput").data("_nCurrentUploadedFiles", 0);
   $("#${N.Screenshots}_FileInput").fileupload({
     formData: {
-      "d": "made-up-token-for-pictures"
+      "d": "${UPLOAD_TOKENS.d}"
     },
     url: "/responders/jfu"
   });
@@ -149,7 +151,7 @@ const SCRIPT = `
   $("#${N.Files}_FileInput").data("_nCurrentUploadedFiles", 0);
   $("#${N.Files}_FileInput").fileupload({
     formData: {
-      "sdpid": "made-up-token-for-files"
+      "sdpid": "${UPLOAD_TOKENS.sdpid}"
     },
     url: "/responders/jfuare",
     maxChunkSize: 1048576

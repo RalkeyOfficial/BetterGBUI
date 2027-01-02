@@ -1,6 +1,8 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
+import { effectScope } from 'vue';
 import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src/fallback';
 import { openForm } from '../src/form/frame';
+import { prepare } from '../src/form/picture';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
@@ -11,6 +13,7 @@ import { cachedAccount } from '../src/session';
 import { account, refreshAccount, reloadAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
+import { useUploads } from '../src/ui/form/useUploads';
 import OriginalButton from '../src/ui/OriginalButton.vue';
 import SettingsSide from '../src/ui/SettingsSide.vue';
 import { startRouter, titleOf } from '../src/ui/views/router';
@@ -24,7 +27,10 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   main(ctx) {
     if (document.contentType !== 'text/html') return;
-    if (import.meta.env.MODE === 'test') openFormsForTests();
+    if (import.meta.env.MODE === 'test') {
+      openFormsForTests();
+      uploadForTests();
+    }
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
     if (mode.kind !== 'original') listenToTabs(reloadAccount);
@@ -42,6 +48,23 @@ function openFormsForTests() {
       document.documentElement.dataset.testForm = JSON.stringify(answer);
     });
   }
+}
+
+/** Only in the test build, until the steps Files and Pictures are there. Uploads what was chosen in a field of the page, and leaves on the page what came of each. */
+function uploadForTests() {
+  document.addEventListener('bgbui:test-upload', async () => {
+    const { pictures, files } = await openForm('mods', 19567, new AbortController().signal);
+    const { add, settle } = effectScope().run(() => useUploads(() => ({ pictures: pictures!, files: files! })))!;
+    const chosen = [...document.querySelector<HTMLInputElement>('#test-upload')!.files!];
+    const ends = chosen.map(async (file, i) => {
+      const isPicture = file.type.startsWith('image/');
+      const ready = isPicture ? await prepare(file, pictures!) : { file, note: '' };
+      add(isPicture ? 'picture' : 'file', String(i), ready.file);
+      const done = await settle([String(i)]);
+      return { note: ready.note, given: Object.values(done.pictures.get(String(i)) ?? done.files.get(String(i))!) };
+    });
+    document.documentElement.dataset.testUpload = JSON.stringify(await Promise.all(ends.map((end) => end.catch((error) => ({ error: error.message })))));
+  });
 }
 
 async function replaced(ctx: ContentScriptContext, view: View) {

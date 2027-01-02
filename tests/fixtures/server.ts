@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { DETECTOR, GENERIC, modForm, refusal } from './forms.ts';
+import { DETECTOR, GENERIC, modForm, refusal, UPLOAD_TOKENS } from './forms.ts';
 import { answerGuild, guildMenu } from './guilds.ts';
 import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
@@ -28,8 +28,17 @@ export interface Hit {
   /** Whether the login cookie came along. */
   loggedIn: boolean;
 }
+/** A picture or a file that arrived whole. */
+export interface Arrived {
+  kind: 'picture' | 'file';
+  name: string;
+  bytes: Buffer;
+  /** What the form has to send for it: a ticket, or a row and a receipt. */
+  given: string[];
+}
 export interface FakeSite {
   hits: Hit[];
+  arrived: Arrived[];
   count(path: string, method?: string): number;
   /** `/style-1.css` for a file on a file server. A function can answer by what is asked for, and gives nothing to leave it to the usual answer. */
   set(path: string, reply: Reply | ((query: URLSearchParams) => Reply | undefined)): void;
@@ -91,6 +100,9 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   const hits: Hit[] = [];
   /** The forms that are open. Each can be sent once. */
   const open = new Set<string>();
+  const arrived: Arrived[] = [];
+  /** The files of which not all pieces are there, by name. */
+  const pieces = new Map<string, Buffer>();
 
   // GameBanana lets browsers keep what it tells guests, and nothing it tells members.
   const send = (res: ServerResponse, status: number, type: string, body: string) =>
@@ -101,13 +113,20 @@ export async function startServer(port = PORT): Promise<FakeSite> {
       })
       .end(body);
 
-  async function data(res: ServerResponse, path: string, query: URLSearchParams, method: string) {
+  /** Gives the answer a test has set, and tells whether there was one. */
+  async function sendSet(res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
     const set = replies.get(path);
     const reply = typeof set === 'function' ? set(query) : set;
     if (reply?.delayMs) await sleep(reply.delayMs);
-    if (typeof reply?.body === 'string') return send(res, reply.status ?? 200, 'text/html', reply.body);
-    if (reply?.body !== undefined) return send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
-    if (reply?.status && reply.status >= 400) return send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
+    if (typeof reply?.body === 'string') send(res, reply.status ?? 200, 'text/html', reply.body);
+    else if (reply?.body !== undefined) send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
+    else if (reply?.status && reply.status >= 400) send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
+    else return false;
+    return true;
+  }
+
+  async function data(res: ServerResponse, path: string, query: URLSearchParams, method: string) {
+    if (await sendSet(res, path, query)) return;
     const made = answer(path, query, method) ?? answerMember(path, query, method) ?? answerGuild(path, query, method) ?? answerPost(path, query, method);
     if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
@@ -131,10 +150,42 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     res.writeHead(reply.status ?? 200, { 'content-type': type, 'access-control-allow-origin': '*' }).end(reply.body as string | Buffer);
   }
 
+  /** Takes a picture, or a file that can come in pieces, and answers as GameBanana does. */
+  async function upload(res: ServerResponse, kind: Arrived['kind'], headers: IncomingHttpHeaders, body: Buffer<ArrayBuffer>) {
+    const say = (file: object) => send(res, 200, 'application/json', JSON.stringify({ files: [file] }));
+    const form = await new Response(body, { headers: { 'content-type': headers['content-type'] ?? '' } }).formData();
+    const field = kind === 'picture' ? 'd' : 'sdpid';
+    const file = form.get('files[]');
+    if (form.get(field) !== UPLOAD_TOKENS[field] || !(file instanceof File)) return say({ error: 'Upload was <b>invalid</b>' });
+    const { name } = file;
+    const _sFile = `${randomUUID().slice(0, 13)}${/\.\w+$/.exec(name)?.[0] ?? ''}`;
+    let bytes = Buffer.from(await file.arrayBuffer());
+    const [, start, end, whole] = (/^bytes (\d+)-(\d+)\/(\d+)$/.exec(headers['content-range'] ?? '') ?? []).map(Number);
+    if (whole) {
+      const before = start ? (pieces.get(name) ?? Buffer.alloc(0)) : Buffer.alloc(0);
+      const isNext = before.length === start && end! - start! + 1 === bytes.length && headers['content-disposition'] === `attachment; filename="${encodeURI(name)}"`;
+      if (!isNext) return say({ error: 'A piece does not fit' });
+      bytes = Buffer.concat([before, bytes]);
+      pieces.set(name, bytes);
+      if (bytes.length < whole) return say({ _sFile, _nFilesize: bytes.length });
+      pieces.delete(name);
+    }
+    if (kind === 'picture') {
+      const _sTicketId = randomUUID();
+      arrived.push({ kind, name, bytes, given: [_sTicketId] });
+      return say({ _sFile, _sTicketId, _sCaption: '' });
+    }
+    const [_idFileRow, _sUploadReceiptId] = [1_700_001 + arrived.length, randomUUID()];
+    arrived.push({ kind, name, bytes, given: [String(_idFileRow), _sUploadReceiptId] });
+    say({ _sFile, _idFileRow, _sUploadReceiptId, _nFilesize: bytes.length, _tsDateAdded: Math.floor(Date.now() / 1000) });
+  }
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, SITE);
-    let body = '';
-    for await (const chunk of req) body += chunk;
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    const body = bytes.toString();
     const isData = url.pathname.startsWith('/apiv13/');
     const [, server] = /^(\w+\.localhost)(?=:|$)/.exec(req.headers.host ?? '') ?? [];
     const path = isData ? url.pathname.slice('/apiv13/'.length) : (server ?? '') + url.pathname;
@@ -146,6 +197,8 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (isData) return data(res, path, url.searchParams, method);
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
+    const uploaded = method === 'POST' && ({ '/responders/jfu': 'picture', '/responders/jfuare': 'file' } as const)[path];
+    if (uploaded) return (await sendSet(res, path, url.searchParams)) ? undefined : upload(res, uploaded, req.headers, bytes);
     // Set for the extension, which reads some pages. The visitor still gets one.
     if (replies.has(path) && req.headers['sec-fetch-dest'] !== 'document') return data(res, path, url.searchParams, method);
     if (path === '/mods/add') {
@@ -170,12 +223,15 @@ export async function startServer(port = PORT): Promise<FakeSite> {
 
   return {
     hits,
+    arrived,
     count: (path, method = 'GET') => hits.filter((h) => h.path === path && h.method === method).length,
     set: (path, reply) => void replies.set(path, reply),
     reset() {
       replies.clear();
       open.clear();
+      pieces.clear();
       hits.length = 0;
+      arrived.length = 0;
     },
     close: () =>
       new Promise((resolve) => {
