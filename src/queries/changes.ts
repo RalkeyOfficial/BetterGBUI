@@ -83,6 +83,12 @@ export const after = {
   comment: (model: string, id: number): QueryKey[] => [keys.comments(model, id), ['replies'], keys.feed('replies')],
   part: (model: string, id: number, name: string) => part(keys.post(model, id), name),
   vote: (model: string, id: number, me: number) => [...part(keys.post(model, id), 'votes'), ...part(keys.member(me), model === 'Poll' ? 'votedpolls' : 'ratedideas')],
+  /** A new post. Every list of its game counts, because one can hold all kinds. */
+  posted: (model: string, game: number | null, member: number): QueryKey[] => [
+    [...keys.feed('section'), { model }],
+    keys.member(member),
+    ...(game === null ? [] : [[...keys.feed('section'), { game }], keys.game(game)]),
+  ],
   subscriber: (them: number, me: number): QueryKey[] => [...part(keys.member(me), 'profile', 'subscribers'), keys.member(them)],
   guild: (model: string, id: number, me: number) => [...part(keys.guild(model, id), 'profile', 'members'), ...part(keys.member(me), 'profile', 'studios', 'clubs')],
 };

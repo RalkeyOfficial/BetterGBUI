@@ -1,3 +1,4 @@
+import { expect, vi } from 'vitest';
 import { cleanPage } from '../../src/form/frame';
 import { GENERIC, modForm } from '../fixtures/forms.ts';
 
@@ -13,4 +14,12 @@ export function formPage(change = (html: string) => html): Document {
   page.querySelector('body > script:last-of-type')!.remove();
   runScripts(page);
   return page;
+}
+
+export const frames = () => [...document.querySelectorAll('iframe')];
+
+/** Does what the browser does with the frame of a form, which has no scripts here. */
+export async function loadFrame(frame: HTMLIFrameElement): Promise<void> {
+  await vi.waitFor(() => expect(frame.contentDocument?.querySelector('form.MainForm')).toBeTruthy());
+  runScripts(frame.contentDocument!, frame);
 }

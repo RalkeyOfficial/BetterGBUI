@@ -3,13 +3,15 @@ import { effectScope } from 'vue';
 import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src/fallback';
 import { openForm } from '../src/form/frame';
 import { prepare } from '../src/form/picture';
+import { sendPost } from '../src/form/send';
+import type { Uploaded } from '../src/form/write';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
 import { listenToTabs } from '../src/queries/tabs';
 import { replacePage } from '../src/replace';
-import { cachedAccount } from '../src/session';
+import { cachedAccount, loadAccount } from '../src/session';
 import { account, refreshAccount, reloadAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
@@ -30,6 +32,7 @@ export default defineContentScript({
     if (import.meta.env.MODE === 'test') {
       openFormsForTests();
       uploadForTests();
+      sendForTests();
     }
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
@@ -64,6 +67,19 @@ function uploadForTests() {
       return { note: ready.note, given: Object.values(done.pictures.get(String(i)) ?? done.files.get(String(i))!) };
     });
     document.documentElement.dataset.testUpload = JSON.stringify(await Promise.all(ends.map((end) => end.catch((error) => ({ error: error.message })))));
+  });
+}
+
+/** Only in the test build, until the button Post is there. Sends the values that stand on the page, and leaves the outcome there. A second event stops it. */
+function sendForTests() {
+  const control = new AbortController();
+  document.addEventListener('bgbui:test-stop', () => control.abort());
+  document.addEventListener('bgbui:test-send', async () => {
+    const { account, values, uploads } = JSON.parse(document.documentElement.dataset.testSend!);
+    const done = async () => ({ pictures: new Map(uploads.pictures), files: new Map(uploads.files) }) as Uploaded;
+    const who = async () => (await loadAccount(location.pathname)).id;
+    const sent = await sendPost({ model: 'Mod', slug: 'mods', game: 19567, account, who, values, done }, control.signal).catch(String);
+    document.documentElement.dataset.testSent = JSON.stringify(sent);
   });
 }
 

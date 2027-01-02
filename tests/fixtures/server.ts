@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { DETECTOR, GENERIC, modForm, refusal, UPLOAD_TOKENS } from './forms.ts';
+import { DETECTOR, GENERIC, mistakesIn, modForm, refusal, refusedForm, UPLOAD_TOKENS } from './forms.ts';
 import { answerGuild, guildMenu } from './guilds.ts';
 import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
-import { answerPost } from './posts.ts';
+import { answerPost, answerPosted, type Posted } from './posts.ts';
 
 export const PORT = 17200;
 export const SITE = `http://localhost:${PORT}`;
@@ -18,6 +18,8 @@ export interface Reply {
   /** An object is sent as JSON, a string as a web page. */
   body?: unknown;
   delayMs?: number;
+  /** Takes the request as usual, and breaks the connection instead of answering. */
+  drop?: boolean;
 }
 export interface Hit {
   method: string;
@@ -27,6 +29,7 @@ export interface Hit {
   body: string;
   /** Whether the login cookie came along. */
   loggedIn: boolean;
+  headers: IncomingHttpHeaders;
 }
 /** A picture or a file that arrived whole. */
 export interface Arrived {
@@ -39,9 +42,11 @@ export interface Arrived {
 export interface FakeSite {
   hits: Hit[];
   arrived: Arrived[];
+  /** What was posted with the form, with everything that was sent for it. */
+  posted: Posted[];
   count(path: string, method?: string): number;
   /** `/style-1.css` for a file on a file server. A function can answer by what is asked for, and gives nothing to leave it to the usual answer. */
-  set(path: string, reply: Reply | ((query: URLSearchParams) => Reply | undefined)): void;
+  set(path: string, reply: Reply | ((query: URLSearchParams, method: string) => Reply | undefined)): void;
   reset(): void;
   close(): Promise<void>;
 }
@@ -101,6 +106,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   /** The forms that are open. Each can be sent once. */
   const open = new Set<string>();
   const arrived: Arrived[] = [];
+  const posted: Posted[] = [];
   /** The files of which not all pieces are there, by name. */
   const pieces = new Map<string, Buffer>();
 
@@ -114,10 +120,11 @@ export async function startServer(port = PORT): Promise<FakeSite> {
       .end(body);
 
   /** Gives the answer a test has set, and tells whether there was one. */
-  async function sendSet(res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
+  async function sendSet(res: ServerResponse, path: string, query: URLSearchParams, method: string): Promise<boolean> {
     const set = replies.get(path);
-    const reply = typeof set === 'function' ? set(query) : set;
+    const reply = typeof set === 'function' ? set(query, method) : set;
     if (reply?.delayMs) await sleep(reply.delayMs);
+    if (reply?.drop) res.writeHead = () => res.destroy();
     if (typeof reply?.body === 'string') send(res, reply.status ?? 200, 'text/html', reply.body);
     else if (reply?.body !== undefined) send(res, reply.status ?? 200, 'application/json', JSON.stringify(reply.body));
     else if (reply?.status && reply.status >= 400) send(res, reply.status, 'application/json', '{"_sErrorCode":"FAILED"}');
@@ -126,8 +133,8 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   }
 
   async function data(res: ServerResponse, path: string, query: URLSearchParams, method: string) {
-    if (await sendSet(res, path, query)) return;
-    const made = answer(path, query, method) ?? answerMember(path, query, method) ?? answerGuild(path, query, method) ?? answerPost(path, query, method);
+    if (await sendSet(res, path, query, method)) return;
+    const made = answerPosted(path, query, posted) ?? answer(path, query, method) ?? answerMember(path, query, method) ?? answerGuild(path, query, method) ?? answerPost(path, query, method);
     if (made !== undefined) return send(res, 200, 'application/json', JSON.stringify(made));
     if (method !== 'GET') return send(res, 200, 'application/json', '{}');
     const file = join(API, `${path}.json`);
@@ -182,6 +189,23 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     say({ _sFile, _idFileRow, _sUploadReceiptId, _nFilesize: bytes.length, _tsDateAdded: Math.floor(Date.now() / 1000) });
   }
 
+  /** Gives the form for a mod, or takes it once and goes to the new post. With a mistake the form comes back. */
+  function modPage(res: ServerResponse, method: string, game: number, type: string | undefined, body: string) {
+    const token = randomUUID();
+    const give = (html: string) => {
+      open.add(token);
+      send(res, 200, 'text/html; charset=utf-8', html);
+    };
+    if (method !== 'POST') return give(modForm(game, token));
+    const entries = type === 'application/x-www-form-urlencoded' ? [...new URLSearchParams(body)] : [];
+    const isOpen = open.delete(entries.find(([name]) => name === 'FormName')?.[1] ?? '');
+    const mistakes = mistakesIn(entries);
+    if (!isOpen || Object.keys(mistakes).length) return give(refusedForm(game, token, mistakes));
+    const id = 900_001 + posted.length;
+    posted.push({ id, game, at: Math.floor(Date.now() / 1000), entries });
+    res.writeHead(302, { location: `/mods/${id}` }).end();
+  }
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, SITE);
     const chunks: Buffer[] = [];
@@ -194,21 +218,16 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     const method = req.method!;
     if (path === '/favicon.ico') return void res.writeHead(204).end();
     if (path === '/late.js') return send(res, 200, 'text/javascript', 'document.documentElement.dataset.late = "1"');
-    hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? '') });
+    hits.push({ method, path, query: url.search, body, loggedIn: /\blogin=yes\b/.test(req.headers.cookie ?? ''), headers: req.headers });
     if (server) return file(res, server, url.pathname, url.search);
     if (isData) return data(res, path, url.searchParams, method);
     if (path.startsWith('/pictures/')) return send(res, 200, 'image/svg+xml', PICTURE);
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
     const uploaded = method === 'POST' && ({ '/responders/jfu': 'picture', '/responders/jfuare': 'file' } as const)[path];
-    if (uploaded) return (await sendSet(res, path, url.searchParams)) ? undefined : upload(res, uploaded, req.headers, bytes);
+    if (uploaded) return (await sendSet(res, path, url.searchParams, method)) ? undefined : upload(res, uploaded, req.headers, bytes);
     // Set for the extension, which reads some pages. The visitor still gets one.
-    if (replies.has(path) && req.headers['sec-fetch-dest'] !== 'document') return data(res, path, url.searchParams, method);
-    if (path === '/mods/add') {
-      if (method === 'POST' && open.delete(new URLSearchParams(body).get('FormName') ?? '')) return void res.writeHead(303, { location: '/mods/900001' }).end();
-      const token = randomUUID();
-      open.add(token);
-      return send(res, 200, 'text/html; charset=utf-8', modForm(Number(url.searchParams.get('gameid')), token));
-    }
+    if (req.headers['sec-fetch-dest'] !== 'document' && (await sendSet(res, path, url.searchParams, method))) return;
+    if (path === '/mods/add') return modPage(res, method, Number(url.searchParams.get('gameid')), req.headers['content-type'], body);
     if (path === '/requests/add') return send(res, 200, 'text/html; charset=utf-8', refusal('Add Request', "You don't have enough points (50) to make a Request!"));
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
@@ -226,6 +245,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   return {
     hits,
     arrived,
+    posted,
     count: (path, method = 'GET') => hits.filter((h) => h.path === path && h.method === method).length,
     set: (path, reply) => void replies.set(path, reply),
     reset() {
@@ -234,6 +254,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
       pieces.clear();
       hits.length = 0;
       arrived.length = 0;
+      posted.length = 0;
     },
     close: () =>
       new Promise((resolve) => {

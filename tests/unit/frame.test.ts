@@ -2,18 +2,12 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanPage, FormGone, FormRefused, openForm } from '../../src/form/frame';
 import { modForm, nameOf, refusal } from '../fixtures/forms.ts';
 import { stubFetch } from './fetch';
-import { runScripts } from './forms';
+import { frames, loadFrame as load } from './forms';
 
-const frames = () => [...document.querySelectorAll('iframe')];
 const html = (page: string) => () => new Response(page);
 const stay = () => new AbortController().signal;
 const parse = (page: string) => new DOMParser().parseFromString(page, 'text/html');
 
-/** Does what the browser does with the frame, which has no scripts here. */
-async function load(frame: HTMLIFrameElement) {
-  await vi.waitFor(() => expect(frame.contentDocument?.querySelector('form.MainForm')).toBeTruthy());
-  runScripts(frame.contentDocument!, frame);
-}
 const appears = (count = 1) => vi.waitFor(() => expect(frames()).toHaveLength(count));
 
 afterEach(() => {

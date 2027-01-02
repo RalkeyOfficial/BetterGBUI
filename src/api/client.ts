@@ -23,10 +23,13 @@ function reasonOf(body: any): string {
 
 const codeOf = (body: any): string => (typeof body?._sErrorCode === 'string' ? body._sErrorCode : '');
 
-async function request(path: string, init: RequestInit, timeoutMs: number, root = '/apiv13/', cancel?: AbortSignal): Promise<Response> {
-  let response: Response;
+/** In Firefox the `fetch` of an extension cannot go to sites it has no permission for, and does not say which page asks. That of the page can, and does. */
+export const pageFetch: typeof fetch = (...request) => ((globalThis as { content?: { fetch: typeof fetch } }).content ?? globalThis).fetch(...request);
+
+/** Asks once and gives whatever comes back. */
+async function answerTo(path: string, init: RequestInit, timeoutMs: number, root = '/apiv13/', cancel?: AbortSignal, get = fetch): Promise<Response> {
   try {
-    response = await fetch(gb(root + path), {
+    return await get(gb(root + path), {
       ...init,
       credentials: 'include',
       signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(cancel ? [cancel] : [])]),
@@ -35,6 +38,10 @@ async function request(path: string, init: RequestInit, timeoutMs: number, root 
     cancel?.throwIfAborted();
     throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
   }
+}
+
+async function request(...ask: Parameters<typeof answerTo>): Promise<Response> {
+  const response = await answerTo(...ask);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new ApiError('http', response.status, reasonOf(body), codeOf(body));
@@ -114,6 +121,12 @@ export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: stri
 /** Sends a file, or a piece of one, to an address outside the data feed, as GameBanana's own page does with jQuery. */
 export async function fileSend<T>(path: string, form: FormData, { timeoutMs = 60_000, signal }: Ask, headers?: Record<string, string>): Promise<T> {
   return read(await request(path, { method: 'POST', body: form, headers: { ...headers, 'X-Requested-With': 'XMLHttpRequest' } }, timeoutMs, '/', signal), signal);
+}
+
+/** Sends a form to one of GameBanana's own pages, as a browser does, and follows a redirect. Gives the answer as it is, because where it ended can say more than its status. */
+export function formSend(path: string, entries: [string, string][], { timeoutMs = 60_000, signal }: Ask = {}): Promise<Response> {
+  const body = new URLSearchParams(entries.map((entry) => entry.map((one) => one.replace(/\r\n?|\n/g, '\r\n')))).toString();
+  return answerTo(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }, timeoutMs, '', signal, pageFetch);
 }
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {

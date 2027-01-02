@@ -49,6 +49,17 @@ test('each change says what else shows it', () => {
   expect(after.follow('Studio', 7, 5)).toEqual([[...studio, 'subscribers'], [...me, 'subscriptions']]);
 });
 
+test('a new post makes the lists of its section, its game and its member old, and leaves the rest', async () => {
+  const list = (model: string, game?: number) => [...keys.feed('section'), { model, game, category: undefined, submitter: undefined, studio: undefined }, 'new'];
+  // The list of a game can hold every kind, also under the name of another one.
+  const old = [list('Mod'), list('Mod', 7), list('Sound', 7), [...keys.game(7), 'best'], [...keys.member(5), 'submissions', 'udate'], [...keys.member(5), 'latest']];
+  const fresh = [list('Sound'), keys.game(8), keys.member(9), keys.feed('games')];
+  for (const key of [...old, ...fresh]) queryClient.setQueryData(key, 1);
+  await madeOld(after.posted('Mod', 7, 5));
+  expect([...old, ...fresh].map(isOld)).toEqual([...old.map(() => true), ...fresh.map(() => false)]);
+  expect(after.posted('Mod', null, 5)).toEqual([[...keys.feed('section'), { model: 'Mod' }], keys.member(5)]);
+});
+
 test('what is on screen stays as it is, and is asked for again the next time it shows', async () => {
   const first = show(['member', 5, 'likes']);
   first.asked[0]!('before');

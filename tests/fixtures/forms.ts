@@ -204,3 +204,33 @@ export const brokenForm = (): string => modForm(19567).replace('var g_sInputName
 
 /** A form with a text that starts with an empty line. */
 export const textForm = (): string => modForm(19567).replace(`name="${nameOf('Article')}"></textarea>`, `name="${nameOf('Article')}">\n\nAfter an empty line</textarea>`);
+
+/** The form as it comes back when something is wrong, with what GameBanana says at each of these parts. */
+export const refusedForm = (game: number, token: string, mistakes: Record<string, string>): string => {
+  const said = '<ul class="LogMessages">\n  <li class="RedColor">Woops - something went wrong. Please check the form</li>\n </ul>';
+  return Object.entries(mistakes).reduce(
+    (html, [id, message]) => html.replace(new RegExp(`(<fieldset id="${id}" class=")([^]*?)(<div class="InputWrapper)`), (_, start, top, end) => `${start}InputHasError ${top}<p class="InputError RedColor">${message}</p>\n${end}`),
+    modForm(game, token).replace('<div class="Content">', `${said}\n$&`),
+  );
+};
+
+/** What GameBanana says about what it got, by the id of the part. Nothing when it takes it. */
+export function mistakesIn(entries: [string, string][]): Record<string, string> {
+  const all = (id: string, ending = '') => entries.filter(([name]) => name === nameOf(id) + ending).map(([, value]) => value);
+  const first = (id: string, ending = '') => all(id, ending)[0]?.trim() ?? '';
+  const uploads = (id: string) => (first(id).match(id === 'Files' ? /"_sUploadReceiptId"/g : /"_sTicketId"/g) ?? []).length;
+  const article = first('Article').length;
+  const isNamed = entries.some(([name, value]) => name.startsWith(nameOf('SubmissionAuthors')) && name.endsWith('[author_names][]') && value.trim());
+  const BLANK = 'Field was blank';
+  return Object.fromEntries((([
+    ['Name', first('Name') === '', BLANK],
+    ['Category', !Number(first('Category', '_chld')), 'Category was invalid'],
+    ['Article', article < 5 || article > 50_000, 'Value must be between 5 and 50000 characters'],
+    ['Ported', first('Ported') === '', BLANK],
+    ['WhoIsTheCreator', first('WhoIsTheCreator') === '', BLANK],
+    ['SubmissionAuthors', !isNamed, 'No authors were specified!'],
+    ['Screenshots', uploads('Screenshots') < 2, 'At least 2 files are required'],
+    ['Files', uploads('Files') < 1, 'At least 1 file is required'],
+    ['AiUsage', AREAS.some((area) => !LEVELS.includes(first('AiUsage', `[${area}]`))), 'Please select an AI usage level for every mod area.'],
+  ]) as [string, boolean, string][]).filter(([, isWrong]) => isWrong).map(([id, , message]) => [id, message]));
+}

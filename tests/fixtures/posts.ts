@@ -1,4 +1,6 @@
 // Made-up posts, in the shape of GameBanana's `ProfilePage`.
+import { nameOf } from './forms.ts';
+import { record } from './lists.ts';
 
 const SITE = 'http://localhost:17200';
 const NOW = Math.floor(Date.now() / 1000);
@@ -208,4 +210,31 @@ export function answerPost(path: string, query: URLSearchParams, method: string)
   if (part === 'Config') return { _aAccess: { Like_Add: true, Like_Trash: true, Thank_Add: true, Post_Add: true } };
   if (part === 'DownloadPage')
     return { _sSubmitterInstructions: '<p>Put it in the mods folder.</p>', _aSupportedModManagers: { Hedge: { _sInstallerName: 'HedgeModManager', _sInstallerUrl: `${SITE}/tools/1` } } };
+}
+
+/** A mod that was posted with the made-up form. */
+export interface Posted {
+  id: number;
+  game: number;
+  /** In seconds. */
+  at: number;
+  entries: [string, string][];
+}
+/** GameBanana gives the titles in HTML. */
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+/** The answer about a mod that was posted with the form, or about the latest posts of the visitor. Private ones are not in those. */
+export function answerPosted(path: string, query: URLSearchParams, posted: Posted[]): unknown {
+  const fact = (one: Posted, id: string) => one.entries.find(([name]) => name === nameOf(id))?.[1] ?? '';
+  const isPrivate = (one: Posted) => fact(one, 'Status') === '2';
+  const about = (one: Posted) => ({ _sName: escape(fact(one, 'Name')), _tsDateAdded: one.at, _tsDateUpdated: 0, _aSubmitter: maker(ME, { _sName: 'Sam' }), _aGame: { _idRow: one.game, _sName: `Game ${one.game}`, _sProfileUrl: `${SITE}/games/${one.game}` } });
+  if (path === `Member/${ME}/SubFeed` || path === `Member/${ME}/Submissions/Sublog`) {
+    const shown = posted.filter((one) => !isPrivate(one)).reverse();
+    return pageOf(shown.length, (n) => record('Mod', shown[n - 1]!.id, about(shown[n - 1]!)))(query).body;
+  }
+  const [, number, part] = /^Mod\/(\d+)\/(\w+)$/.exec(path) ?? [];
+  const one = posted.find(({ id }) => id === Number(number));
+  if (!one) return undefined;
+  if (part === 'ProfilePage') return bare(one.id, { ...about(one), _sProfileUrl: `${SITE}/mods/${one.id}`, _sText: fact(one, 'Article'), _bIsPrivate: isPrivate(one), _bAccessorIsSubmitter: true });
+  return answerPost(`Mod/1/${part}`, query, 'GET');
 }

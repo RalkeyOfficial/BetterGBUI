@@ -146,7 +146,9 @@ How many each kind has: Mod 39, Tool 36, Sound 35, Script 23, Spray 34, Model 39
 
 ## The answer
 
-How an accepted form is answered is not known yet.
+How an accepted form is answered is not known yet. `src/form/send.ts` only says that something was posted when it ends at the address of a post, such as `/mods/123`. What is neither that nor a refused form can have been posted.
+
+When a connection breaks without an answer, Chromium and Firefox can send the form again by themselves, and only the token, which works once, should keep it from being posted twice. The answer to that second one is a form without a message at any part, so that means that it is unclear and never that it was refused.
 
 A refused form comes back with status 200 at the same address, without a redirect, as the whole form with a new token. Above it stands `ul.LogMessages li` with "Woops - something went wrong. Please check the form". Each part with a mistake has the class `InputHasError`, and its message in `p.InputError`. An empty form for a mod gives:
 

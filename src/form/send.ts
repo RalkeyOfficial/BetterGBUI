@@ -1,0 +1,145 @@
+import { formSend } from '../api/client';
+import { sublog } from '../api/profileLists';
+import { plainName, plainText } from '../nav/html';
+import { ORIGIN } from '../origin';
+import { FormGone, FormRefused, openForm, saysGuest } from './frame';
+import { licenseText } from './licenses';
+import type { PostValues } from './values';
+import { NoPlace, strange, type Uploaded, write } from './write';
+
+// The only place that makes a post. Until the request begins nothing is sent, and after that only a clear answer counts.
+
+export type Sent =
+  | { is: 'posted'; id: number }
+  /** GameBanana said no, or something has no place on its form and nothing was sent. Messages by the id of the part, and the others. */
+  | { is: 'refused'; parts: Record<string, string>; rest: string[] }
+  /** It may have worked. `said` is what GameBanana says, if anything. */
+  | { is: 'unclear'; said: string }
+  /** Nothing was posted. `said` is for people, and empty when `why` says enough. */
+  | { is: 'stopped'; why: 'login' | 'account' | 'strange' | 'failed'; said: string };
+
+interface Ask {
+  model: string;
+  slug: string;
+  game: number | null;
+  account: number;
+  /** Who is logged in now, asked anew. */
+  who: () => Promise<number | null>;
+  values: PostValues;
+  /** Waits for the uploads. */
+  done: () => Promise<Uploaded>;
+}
+
+/** What GameBanana says above a form with mistakes, wherever they are. */
+const GENERAL = /^Woops\b/;
+/** In seconds. */
+const CLOCK_IS_OFF = 300;
+
+/** Ends the sending before the request, with this as the outcome. */
+class NotSent extends Error {
+  constructor(readonly outcome: Sent) {
+    super('Nothing was sent.');
+  }
+}
+const stopped = (why: (Sent & { is: 'stopped' })['why'], said = ''): Sent => ({ is: 'stopped', why, said });
+const unclear = (said = ''): Sent => ({ is: 'unclear', said });
+const failed = (said: string) => new NotSent(stopped('failed', said));
+
+/** Our own reasons are plain errors with a sentence. Those of the browser are not for people. */
+const reasonIn = (error: unknown): string => (error instanceof Error && error.constructor === Error ? error.message : 'Something went wrong before it was sent. Try again.');
+
+/** Waits for this, but no longer than the signal lasts. When it fails, `otherwise` says what stops the sending. */
+function wait<T>(work: () => Promise<T>, signal: AbortSignal, otherwise: (error: unknown) => NotSent): Promise<T> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    work().then(resolve, (error) => reject(otherwise(error)));
+  });
+}
+
+function whyNoForm(error: unknown): NotSent {
+  if (error instanceof FormRefused) return failed(error.said);
+  if (error instanceof FormGone && error.reason === 'login') return new NotSent(stopped('login'));
+  return failed('GameBanana did not open its form. Try again in a moment.');
+}
+
+/** Everything up to the request: the address, and what to send. */
+async function fillIn({ slug, game, account, who, values, done }: Ask, signal: AbortSignal): Promise<{ action: URL; entries: [string, string][] }> {
+  const uploaded = await wait(done, signal, (error) => failed(reasonIn(error)));
+  const copy = await wait(() => openForm(slug, game, signal), signal, whyNoForm);
+  const action = new URL(copy.action);
+  if (strange(copy).length || action.origin !== ORIGIN) throw new NotSent(stopped('strange'));
+  const { id, name } = values.license;
+  const license = id ? await wait(() => licenseText(id, name, new Date().getFullYear()), signal, () => failed('The text of the license could not be loaded. Try again in a moment.')) : '';
+  // As late as possible, because a post in the name of someone else cannot be taken back.
+  const now = await wait(who, signal, () => failed('GameBanana did not say who is logged in. Try again in a moment.'));
+  if (now !== account) throw new NotSent(stopped(now === null ? 'login' : 'account'));
+  return { action, entries: write(copy, values, { license }, uploaded) };
+}
+
+/** What GameBanana says on a form that came back. */
+function messagesOn(page: Document): Sent {
+  const sets = [...page.querySelectorAll('form.MainForm fieldset[id]')];
+  const parts: Record<string, string> = {};
+  const rest: string[] = [];
+  for (const one of page.querySelectorAll('form.MainForm p.InputError')) {
+    const said = plainText(one.innerHTML);
+    const id = sets.find((set) => set.contains(one))?.id;
+    if (!said) continue;
+    if (id) parts[id] = [parts[id], said].filter(Boolean).join(' ');
+    else rest.push(said);
+  }
+  rest.push(...[...page.querySelectorAll('ul.LogMessages li')].map((one) => plainText(one.innerHTML)).filter(Boolean));
+  // The browser sends a form again when its connection breaks. This is then the answer to the second one, whose token was used.
+  if (!Object.keys(parts).length) return unclear(rest.join(' '));
+  return { is: 'refused', parts, rest: rest.filter((said) => !GENERAL.test(said)) };
+}
+
+/** The number of the post this is the address of, or 0. */
+function postAt(address: string, slug: string): number {
+  const { origin, pathname } = new URL(address);
+  const [, section, id] = /^\/(\w+)\/(\d+)$/.exec(pathname) ?? [];
+  return origin === ORIGIN && section === slug ? Number(id) : 0;
+}
+
+/** What the answer means. */
+async function read(response: Response, slug: string): Promise<Sent> {
+  const id = postAt(response.url, slug);
+  if (id) return { is: 'posted', id };
+  if (!response.ok) return unclear();
+  const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+  const hasForm = page.querySelector('form.MainForm') !== null;
+  // GameBanana takes no posts from guests.
+  if (saysGuest(page)) return hasForm ? unclear() : stopped('login');
+  // A refused form stays at its own address.
+  return hasForm && !response.redirected ? messagesOn(page) : unclear();
+}
+
+/** Sends a new post, at most once. Rejects with the reason of the signal when that stops before the request began. */
+export async function sendPost(ask: Ask, signal: AbortSignal): Promise<Sent> {
+  let form: Awaited<ReturnType<typeof fillIn>>;
+  try {
+    form = await fillIn(ask, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof NotSent) return error.outcome;
+    if (error instanceof NoPlace) return { is: 'refused', parts: error.parts, rest: [] };
+    return stopped('failed', reasonIn(error));
+  }
+  signal.throwIfAborted();
+  try {
+    return await read(await formSend(form.action.pathname + form.action.search, form.entries, { signal }), ask.slug);
+  } catch {
+    return unclear();
+  }
+}
+
+const inOneLine = (title: string) => title.replace(/\s+/g, ' ').trim();
+
+/** A new post of this member with this title, posted after `since` in seconds. GameBanana may leave private ones out, so null does not say that there is none. */
+export async function findPost(account: number, model: string, title: string, since: number): Promise<number | null> {
+  const titles = [title, plainName(title)].map(inOneLine);
+  const { items } = await sublog(account, { sort: 'date', down: true, name: '' })(1);
+  const found = items.find((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && titles.includes(inOneLine(one.name)));
+  return found?.id ?? null;
+}

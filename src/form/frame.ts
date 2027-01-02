@@ -63,8 +63,9 @@ export function cleanPage(html: string): string {
   return `<!DOCTYPE html>${page.documentElement.outerHTML}`;
 }
 
-const isForGuest = (page: Document): boolean =>
-  page.querySelector('input[type="password"]') !== null || [...page.querySelectorAll('script:not([src])')].some((one) => /\bg_bIsGuest\s*=\s*true/.test(one.textContent ?? ''));
+/** Whether GameBanana made this page for a guest. */
+export const saysGuest = (page: Document): boolean => [...page.querySelectorAll('script:not([src])')].some((one) => /\bg_bIsGuest\s*=\s*true/.test(one.textContent ?? ''));
+const isForGuest = (page: Document): boolean => page.querySelector('input[type="password"]') !== null || saysGuest(page);
 
 function refusalOn(page: Document): Error {
   const content = page.querySelector('#MainContent');
