@@ -33,11 +33,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(given: typeof LIMITS | null = LIMITS) {
+function setup(given: typeof LIMITS | null = LIMITS, freshen = async () => Date.now()) {
   const limits = shallowRef(given);
   const scope = effectScope();
   scopes.push(scope);
-  return { limits, leave: () => scope.stop(), ...scope.run(() => useUploads(() => limits.value))! };
+  return { limits, leave: () => scope.stop(), ...scope.run(() => useUploads(() => limits.value, freshen))! };
 }
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
 const names = () => asked.map((one) => one.name);
@@ -48,14 +48,14 @@ async function ticket(id: string) {
 }
 
 test('pictures go one after the other, whatever happens to one of them', async () => {
-  const { add, remove, again, stateOf, settle, busy } = setup();
+  const { add, remove, again, stateOf, settle } = setup();
   add('picture', 'a', file('slow.png'));
   add('picture', 'b', file('removed.png'));
   add('picture', 'c', file('fails.png'));
   add('picture', 'd', file('last.png'));
   await flushPromises();
   expect(names()).toEqual(['slow.png']);
-  expect([stateOf('a'), stateOf('b'), busy.value]).toEqual([{ at: 'busy', part: 0 }, { at: 'waiting' }, true]);
+  expect([stateOf('a'), stateOf('b')]).toEqual([{ at: 'busy', part: 0 }, { at: 'waiting' }]);
   remove('b');
   await ticket('t-a');
   expect(stateOf('a')).toEqual({ at: 'done' });
@@ -65,7 +65,7 @@ test('pictures go one after the other, whatever happens to one of them', async (
   expect(stateOf('c')).toEqual({ at: 'failed', why: 'GameBanana did not take it: Too strange' });
   expect(last().name).toBe('last.png');
   await ticket('t-d');
-  expect(busy.value).toBe(false);
+  expect(stateOf('d')).toEqual({ at: 'done' });
   again('c');
   await flushPromises();
   expect(stateOf('c')).toEqual({ at: 'busy', part: 0 });
@@ -137,10 +137,10 @@ test('an empty file is refused, and the next one goes on', async () => {
 });
 
 test('nothing is sent until the form of GameBanana is there', async () => {
-  const { add, limits, stateOf, busy } = setup(null);
+  const { add, limits, stateOf } = setup(null);
   add('picture', 'a', file('a.png'));
   await flushPromises();
-  expect([asked.length, stateOf('a'), busy.value]).toEqual([0, { at: 'waiting' }, true]);
+  expect([asked.length, stateOf('a')]).toEqual([0, { at: 'waiting' }]);
   limits.value = LIMITS;
   await nextTick();
   await flushPromises();
@@ -205,4 +205,61 @@ test('leaving the page stops everything', async () => {
   await waiting;
   await flushPromises();
   expect([asked.length, last().signal.aborted]).toEqual([1, true]);
+});
+
+test('each upload begins with a form that is not too old, and fails when there is none', async () => {
+  const freshen = vi.fn(async () => Date.now());
+  const { add, again, remove, limits, stateOf } = setup(LIMITS, freshen);
+  let give!: (at: number) => void;
+  freshen.mockImplementationOnce(() => new Promise((done) => (give = done)));
+  add('picture', 'a', file('a.png'));
+  await flushPromises();
+  expect([asked.length, stateOf('a')]).toEqual([0, { at: 'busy', part: 0 }]);
+  limits.value = { ...LIMITS, pictures: limit('newer') };
+  give(Date.now());
+  await flushPromises();
+  expect(last()).toMatchObject({ name: 'a.png', token: 'newer' });
+  freshen.mockRejectedValueOnce(new Error('No form.'));
+  for (const name of ['b', 'c', 'd']) add('picture', name, file(`${name}.png`));
+  await ticket('t-a');
+  // The others do not each ask for it in vain.
+  expect([asked.length, stateOf('b'), stateOf('c'), freshen.mock.calls.length]).toEqual([1, { at: 'failed', why: 'No form.' }, { at: 'waiting' }, 2]);
+  freshen.mockRejectedValueOnce(new Error('No form.'));
+  remove('b');
+  await flushPromises();
+  expect([asked.length, stateOf('c'), stateOf('d')]).toEqual([1, { at: 'failed', why: 'No form.' }, { at: 'waiting' }]);
+  // What was taken out meanwhile is not sent.
+  freshen.mockImplementationOnce(() => new Promise((done) => (give = done)));
+  again('c');
+  remove('c');
+  give(Date.now());
+  await flushPromises();
+  await ticket('t-d');
+  expect([names(), stateOf('d')]).toEqual([['a.png', 'd.png'], { at: 'done' }]);
+});
+
+test('only what was uploaded with a form that is too old by now goes again', async () => {
+  const start = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const { add, renew, settle, stateOf } = setup();
+  add('picture', 'a', file('a.png'));
+  await flushPromises();
+  await ticket('old');
+  clock.mockReturnValue(start + 20 * 60_000);
+  add('picture', 'b', file('b.png'));
+  await flushPromises();
+  await ticket('t-b');
+  renew('picture');
+  await flushPromises();
+  expect(asked).toHaveLength(2);
+  clock.mockReturnValue(start + 31 * 60_000);
+  renew('file');
+  await flushPromises();
+  expect(asked).toHaveLength(2);
+  renew('picture');
+  await flushPromises();
+  expect([names(), stateOf('a'), stateOf('b')]).toEqual([['a.png', 'b.png', 'a.png'], { at: 'busy', part: 0 }, { at: 'done' }]);
+  await ticket('new');
+  expect((await settle(['a', 'b'])).pictures).toEqual(new Map([['a', { ticket: 'new' }], ['b', { ticket: 't-b' }]]));
+  clock.mockRestore();
 });

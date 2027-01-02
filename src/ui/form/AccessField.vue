@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef, watch } from 'vue';
-import { ACCESS, accessOf, PRIVATE, PUBLIC } from './steps';
+import { ACCESS, accessField, accessOf, PRIVATE, PUBLIC } from './steps';
 import { useForm } from './useForm';
 
 /** Who can see the post. Only says what GameBanana's form offers, and keeps nothing until someone chooses. */
 const { copy, values, target } = useForm();
 const CHOICES = [[PUBLIC, 'Everyone can see it'], [PRIVATE, 'Only I can see it for now']] as const;
 
-const field = computed(() => {
-  const part = copy.value?.parts.find(({ id }) => id === ACCESS);
-  const [one, ...more] = part && !part.locked ? part.fields : [];
-  return one && !more.length && CHOICES.every(([value]) => one.options.some(([other]) => other === value)) ? one : null;
-});
+const field = computed(() => accessField(copy.value));
 const chosen = computed({
   get: () => accessOf(values.value, copy.value),
   set: (to) => (values.value.plain[ACCESS] = to),

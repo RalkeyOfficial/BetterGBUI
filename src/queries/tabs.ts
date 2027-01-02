@@ -10,7 +10,10 @@ const PAUSE = 100;
 function read(message: string): QueryKey[] | null {
   try {
     const all: unknown = JSON.parse(message);
-    const ours = (key: unknown) => Array.isArray(key) && Object.hasOwn(keys, key[0]) && key.every((part) => typeof part === 'string' || typeof part === 'number');
+    const isPlain = (part: unknown) => typeof part === 'string' || typeof part === 'number';
+    // What a list is of stands in its key as an object.
+    const isFlat = (part: unknown) => typeof part === 'object' && part !== null && !Array.isArray(part) && Object.values(part).every(isPlain);
+    const ours = (key: unknown) => Array.isArray(key) && Object.hasOwn(keys, key[0]) && key.every((part) => isPlain(part) || isFlat(part));
     return Array.isArray(all) && all.every(ours) ? all : null;
   } catch {
     return null;

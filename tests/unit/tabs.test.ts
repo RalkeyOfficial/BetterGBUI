@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { QueryObserver } from '@tanstack/vue-query';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { write } from '../../src/queries/changes';
+import { after, write } from '../../src/queries/changes';
 import { queryClient } from '../../src/queries/client';
 import { listenToTabs, tellTabs } from '../../src/queries/tabs';
 
@@ -36,7 +36,7 @@ function look(state: 'visible' | 'hidden') {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 /** Something on screen in this tab. */
-function onScreen(queryKey: (string | number)[]) {
+function onScreen(queryKey: (string | number | object)[]) {
   const queryFn = vi.fn(async () => 'answer');
   const leave = new QueryObserver(queryClient, { queryKey, queryFn }).subscribe(() => {});
   return { queryFn, leave };
@@ -78,6 +78,17 @@ test('what is not on screen is only marked old', async () => {
   await settle();
   expect(queryFn).toHaveBeenCalledTimes(1);
   expect(queryClient.getQueryState(['member', 5, 'likes'])!.isInvalidated).toBe(true);
+});
+
+test('a new post is told to the lists it can be in, and to no others', async () => {
+  const lists = [{ model: 'Mod', game: 3 }, { model: 'Mod', game: 4 }, { model: 'Tool', game: 3 }, { model: 'Tool', game: 4 }].map((of) => onScreen(['feed', 'section', of]));
+  await settle();
+  const sent = watchSent();
+  tellTabs(after.posted('Mod', 3, 1));
+  receive(sent[0]!);
+  await settle();
+  expect(lists.map(({ queryFn }) => queryFn.mock.calls.length)).toEqual([2, 2, 2, 1]);
+  lists.forEach(({ leave }) => leave());
 });
 
 test('a hidden tab waits until it is looked at, and then asks once', async () => {

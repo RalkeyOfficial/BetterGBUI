@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { type Form, startForm } from '../../src/ui/form/useForm';
-import { readCopy } from '../../src/form/copy';
+import { type FormCopy, readCopy } from '../../src/form/copy';
 import { formPage } from './forms';
 
 const store = vi.hoisted(() => ({ isFull: false, kept: [] as { title: string }[], most: Infinity, files: [] as string[] }));
@@ -17,7 +17,12 @@ vi.mock('../../src/form/unfinished', () => ({
   keepFile: async (_account: number, _draft: string, _id: string, { name, size }: File) => size <= store.most && store.files.push(name) > 0,
   dropFile: async () => true,
 }));
-vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: () => new Promise(() => {}) }));
+/** GameBanana's form each time it was asked for, until the test answers. */
+const opens = vi.hoisted(() => [] as { done: (copy: FormCopy) => void; fail: (why: Error) => void }[]);
+vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: (_slug: string, _game: number, signal: AbortSignal) => new Promise((done, fail) => {
+  opens.push({ done, fail });
+  signal.addEventListener('abort', () => fail(signal.reason));
+}) }));
 vi.mock('../../src/ui/account', async () => ({ account: (await import('vue')).shallowRef({ id: 1 }), reloadAccount: async () => {} }));
 
 /** Pictures that are on their way, until the test answers. */
@@ -31,6 +36,7 @@ beforeEach(() => {
   store.kept = [];
   store.most = Infinity;
   store.files = [];
+  opens.length = 0;
   const begin = { model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game: { id: 3, name: 'Celeste', icon: '' }, isOwn: true, found: null };
   page = mount({ setup: () => ((form = startForm(begin)), () => null) });
 });
@@ -279,4 +285,45 @@ test('what GameBanana said stays in the list until that part changes, and does n
   form.values.value.title = 'Ellen 2';
   await nextTick();
   expect(why('title')).toBeUndefined();
+});
+
+test('a form that is there for more than half an hour is opened anew before something is uploaded', async () => {
+  const start = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const tokens: string[] = [];
+  vi.stubGlobal('fetch', async (_: string, { body }: RequestInit) => (tokens.push(String((body as FormData).get('sdpid'))), new Response(JSON.stringify({ files: [{ _idFileRow: tokens.length, _sUploadReceiptId: `r${tokens.length}` }] }))));
+  const copyWith = (token: string): FormCopy => {
+    const copy = readCopy(formPage());
+    return { ...copy, files: { ...copy.files!, token } };
+  };
+  const choose = async (name: string) => (form.attached.choose('file', [new File(['x'], name)]), await flushPromises());
+  const stateOf = (name: string) => form.attached.stateOf(form.values.value.files.find((one) => one.name === name)!.id);
+  opens[0]!.done(copyWith('first'));
+  await flushPromises();
+  clock.mockReturnValue(start + 29 * 60_000);
+  await choose('a.zip');
+  expect([tokens, opens.length]).toEqual([['first'], 1]);
+
+  clock.mockReturnValue(start + 31 * 60_000);
+  form.values.value.title = 'Ellen';
+  await choose('b.zip');
+  expect([tokens.length, opens.length, form.copy.value !== null]).toEqual([1, 2, true]);
+  opens[1]!.fail(new Error('down'));
+  await flushPromises();
+  expect([tokens.length, stateOf('b.zip')]).toEqual([1, { at: 'failed', why: "GameBanana's form could not be loaded again. Try again in a moment." }]);
+  form.attached.again(form.values.value.files[1]!.id);
+  await flushPromises();
+  expect([tokens.length, opens.length]).toEqual([1, 3]);
+  // Someone can press the button for that too.
+  form.reopen();
+  await flushPromises();
+  expect([tokens.length, opens.length]).toEqual([1, 4]);
+  opens[3]!.done(copyWith('second'));
+  await flushPromises();
+  expect([tokens, stateOf('b.zip'), stateOf('a.zip')]).toEqual([['first', 'second'], { at: 'done' }, { at: 'done' }]);
+  expect([form.values.value.title, form.opening.value]).toEqual(['Ellen', { is: 'ready' }]);
+  await choose('c.zip');
+  expect([tokens, opens.length]).toEqual([['first', 'second', 'second'], 4]);
+  clock.mockRestore();
+  vi.unstubAllGlobals();
 });

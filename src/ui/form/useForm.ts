@@ -19,7 +19,7 @@ import { useFiles } from './useFiles';
 import { useMe } from './useMe';
 import { usePictures } from './usePictures';
 import { type Todo, useTodo } from './useTodo';
-import { useUploads } from './useUploads';
+import { isStale, useUploads } from './useUploads';
 
 export interface FormState {
   values: Ref<PostValues>;
@@ -137,6 +137,9 @@ function rememberOwn(draft: string, was: string): void {
 /** Whether an address with this draft, or without one, is about this post. */
 export const isAbout = (asked: string, { draft, was, isOwn }: Pick<Begin, 'draft' | 'was' | 'isOwn'>): boolean => (asked ? asked === draft || asked === was : isOwn);
 
+/** What is known of the times it went out. Of an older version of the extension that is only the last time. */
+export const wentOf = ({ went, values }: Unfinished, sentAt: number): Went | null => went ?? (sentAt ? { at: sentAt, titles: [values.title], known: [], isPrivate: false } : null);
+
 const FORM: InjectionKey<Form> = Symbol('form');
 export const useForm = (): Form => inject(FORM)!;
 
@@ -147,7 +150,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const skipped = ref(found?.post.skipped ?? []);
   const lost = ref(found?.post.missing ?? []);
   const sentAt = ref(found?.sentAt ?? 0);
-  const went = ref<Went | null>(found?.post.went ?? (sentAt.value ? { at: sentAt.value, titles: [values.value.title], known: [], isPrivate: false } : null));
+  const went = ref(found && wentOf(found.post, found.sentAt));
   const pictures = usePictures(values, found?.post.pending);
 
   const at = ref(Math.min(Math.max(found?.post.step ?? 0, 0), CHECK));
@@ -243,8 +246,12 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
 
   const copy = shallowRef<FormCopy | null>(null);
   const opening = shallowRef<Opening>({ is: 'loading' });
+  let openedAt = 0;
+  watch(copy, () => (openedAt = Date.now()), { flush: 'sync' });
   let control = new AbortController();
-  async function reopen(): Promise<void> {
+  let opened = Promise.resolve();
+  const reopen = () => void (opened = loadForm());
+  async function loadForm(): Promise<void> {
     control.abort();
     const { signal } = (control = new AbortController());
     opening.value = { is: 'loading' };
@@ -261,9 +268,16 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
       if (opening.value.is === 'login') void reloadAccount();
     }
   }
-  void reopen();
+  reopen();
+  /** What GameBanana gives with its form does not stay good, and someone can be busy for hours. */
+  async function freshen(): Promise<number> {
+    if (isStale(openedAt) && opening.value.is !== 'loading') reopen();
+    while (opening.value.is === 'loading' && !isOver) await opened;
+    if (!copy.value || isStale(openedAt)) throw new Error("GameBanana's form could not be loaded again. Try again in a moment.");
+    return openedAt;
+  }
   // What the form offers belongs to who is logged in.
-  watch(() => account.value?.id === me, (isMe) => isMe && void reopen());
+  watch(() => account.value?.id === me, (isMe) => isMe && reopen());
 
   const MINUTE = 60_000;
   /** Someone can log out or change to another account in another tab, where we do not see it. */
@@ -296,7 +310,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
 
   const self = useMe(me, values, () => ['Credits', 'License'].includes(STEPS[at.value]!.title) || values.value.credits.some(({ people }) => people.some((one) => one.me && !one.name)));
   const limits = () => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null);
-  const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, isLoading: () => opening.value.is === 'loading', uploads: useUploads(limits) });
+  const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, isLoading: () => opening.value.is === 'loading', uploads: useUploads(limits, freshen) });
   /** What it looks at has to be reactive, because the browser is only told when the answer changes. */
   function whyStay(): string {
     if (isOver || isFree) return '';

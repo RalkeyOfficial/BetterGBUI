@@ -340,5 +340,5 @@ export function useFiles({ account, draft, values, lost, found, limits, isLoadin
     for (const id of [...urls.keys()]) hide(id);
   });
 
-  return { choose, paste, drop, replace, remove, again: uploads.again, sortPictures, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
+  return { choose, paste, drop, replace, remove, again: uploads.again, renew: uploads.renew, sortPictures, stateOf, urlOf: (id: string) => urls.get(id) ?? '', refused, went, guessed, stuck, unkept, isBusy, uploaded, stop };
 }

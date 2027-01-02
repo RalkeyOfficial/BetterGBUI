@@ -1,4 +1,4 @@
-import type { FormCopy } from '../../form/copy';
+import type { FormCopy, FormField } from '../../form/copy';
 import { emptyValues, type PostValues } from '../../form/values';
 import { isRequired, type PartKey, PARTS, STEPS } from './parts';
 
@@ -12,6 +12,13 @@ export const PRIVATE = '2';
 
 /** What is chosen for that, or what GameBanana's form starts with. Empty when that is not known. */
 export const accessOf = ({ plain }: PostValues, copy: FormCopy | null): string => plain[ACCESS] ?? copy?.parts.find(({ id }) => id === ACCESS)?.fields[0]?.value ?? '';
+
+/** The list to choose that in. Not there when GameBanana's form does not offer these two. */
+export function accessField(copy: FormCopy | null): FormField | null {
+  const part = copy?.parts.find(({ id }) => id === ACCESS);
+  const [one, ...more] = part && !part.locked ? part.fields : [];
+  return one && !more.length && [PUBLIC, PRIVATE].every((value) => one.options.some(([other]) => other === value)) ? one : null;
+}
 
 export const isOurs = (id: string): id is PartKey => Object.hasOwn(PARTS, id);
 const SETTINGS = STEPS.findIndex(({ title }) => title === 'Settings');

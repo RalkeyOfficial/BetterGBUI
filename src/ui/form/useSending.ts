@@ -5,14 +5,15 @@ import { LONG_TEXTS } from '../../form/values';
 import { viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { after, madeOld } from '../../queries/changes';
+import { tellTabs } from '../../queries/tabs';
 import { whoNow } from '../../session';
 import { reloadAccount } from '../account';
 import { now } from '../format';
 import { say } from '../post/toast';
 import { goTo } from '../views/router';
 import { PARTS, type PartKey, STEPS } from './parts';
-import { ACCESS, accessOf, isOurs, PRIVATE } from './steps';
-import type { Form } from './useForm';
+import { ACCESS, accessField, accessOf, isOurs, PRIVATE } from './steps';
+import { type Form, wentOf } from './useForm';
 import { othersIn } from './useTodo';
 
 // The button Post. One click sends one post at most, and nothing here sends without a click.
@@ -120,13 +121,19 @@ export function useSending(form: Form): Sending {
     return why ? { is: 'unready', said: why } : null;
   }
 
-  /** Another tab can only have it in a browser without locks. */
+  /** Another tab can only have it in a browser without locks. What that one noted down about sending it counts here too from then on. */
   async function isChangedElsewhere(): Promise<boolean> {
     if (!(await form.settled()) || !kept.value) return false;
     const all = await readUnfinished(me).catch(() => null);
     if (!all) return false;
     const mine = all.find(({ id }) => id === draft);
-    return !mine || mine.sent !== sentAt.value > 0 || (mine.post.went !== undefined && JSON.stringify(mine.post.went) !== JSON.stringify(went.value));
+    if (!mine) return true;
+    const isSame = mine.sent === sentAt.value > 0 && (mine.post.went === undefined || JSON.stringify(mine.post.went) === JSON.stringify(went.value));
+    if (!isSame) {
+      if (mine.sent) sentAt.value = mine.at;
+      went.value = wentOf(mine.post, sentAt.value) ?? went.value;
+    }
+    return !isSame;
   }
 
   /** Null when GameBanana shows no such post. Only one from `from` on, in seconds, can be surely this one. */
@@ -141,10 +148,16 @@ export function useSending(form: Form): Sending {
     }
   }
 
+  /** Every list that can have it, also in other tabs. */
+  async function tell(): Promise<void> {
+    const old = after.posted(model, game.id, me);
+    await madeOld(old);
+    tellTabs(old);
+  }
   async function finish(id: number): Promise<void> {
     isPosted = true;
     await form.forget();
-    void madeOld(after.posted(model, game.id, me));
+    void tell();
     if (isLeft) return;
     goTo(viewHref({ name: 'post', model, id, tab: 'overview' }));
     say('Posted');
@@ -156,7 +169,7 @@ export function useSending(form: Form): Sending {
       await finish(sent.id);
       return null;
     }
-    if (sent.is === 'unclear') void madeOld(after.posted(model, game.id, me));
+    if (sent.is === 'unclear') void tell();
     // Whoever left does not see it, so the mark stays and it is looked up when the draft is opened again.
     if (isLeft) return null;
     if (sent.is === 'unclear') {
@@ -171,8 +184,10 @@ export function useSending(form: Form): Sending {
     sentAt.value = before.sentAt;
     if (sent.is === 'refused') {
       said.value = { ...sent.parts };
+      if ('Screenshots' in sent.parts) form.attached.renew('picture');
+      if ('Files' in sent.parts) form.attached.renew('file');
       const there = othersIn(values.value, copy.value, '').map(({ id }) => id);
-      toPart = inOrder(Object.keys(sent.parts).map(partBehind)).find((id) => isOurs(id) || id === ACCESS || there.includes(id)) ?? '';
+      toPart = inOrder(Object.keys(sent.parts).map(partBehind)).find((id) => isOurs(id) || (id === ACCESS && accessField(copy.value)) || there.includes(id)) ?? '';
       return { is: 'refused', parts: Object.keys(sent.parts), rest: sent.rest, at: toPart };
     }
     // Only this can be the answer of GameBanana. It takes nothing from guests, but the browser can have sent it twice.
@@ -242,7 +257,7 @@ export function useSending(form: Form): Sending {
         click = null;
         phase.value = '';
         outcome.value = end;
-        if (end && ['unclear', 'unseen', 'found'].includes(end.is)) isTold = true;
+        if (end && ['unclear', 'unseen', 'found', 'elsewhere'].includes(end.is)) isTold = true;
         goThere();
       }
     }

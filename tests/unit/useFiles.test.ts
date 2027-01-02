@@ -50,7 +50,7 @@ function setup({ limits: given = LIMITS, pictures = [], files = [], lost: names 
   const lost = ref(names);
   const scope = effectScope();
   scopes.push(scope);
-  const all = scope.run(() => useFiles({ account: 1, draft: 'aaaaaaaa', values, lost, found: new Map(Object.entries(found)), limits: () => limits.value, isLoading: () => isLoading.value, uploads: useUploads(() => limits.value) }))!;
+  const all = scope.run(() => useFiles({ account: 1, draft: 'aaaaaaaa', values, lost, found: new Map(Object.entries(found)), limits: () => limits.value, isLoading: () => isLoading.value, uploads: useUploads(() => limits.value, async () => Date.now()) }))!;
   const namesIn = (kind: 'pictures' | 'files') => values.value[kind].map((one) => one.name);
   return { ...all, limits, isLoading, values, lost, leave: () => scope.stop(), names: namesIn, idOf: (name: string) => [...values.value.pictures, ...values.value.files].find((one) => one.name === name)!.id };
 }

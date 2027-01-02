@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Sent, sendPost as realSend } from '../../src/form/send';
 import type { Unfinished } from '../../src/form/unfinished';
 import { readCopy } from '../../src/form/copy';
+import { after } from '../../src/queries/changes';
 import { type Form, startForm } from '../../src/ui/form/useForm';
 import { type Sending, useSending } from '../../src/ui/form/useSending';
 import { LEAST } from '../fixtures/filled.ts';
@@ -13,9 +14,9 @@ type Row = { id: string; at: number; sent: boolean; post: Unfinished };
 /** What the browser keeps, and what GameBanana answers once the test says so. */
 const now = vi.hoisted(() => ({
   rows: new Map<string, unknown>(), isFull: false, isUnread: false,
-  asks: [] as { values: string; rows: string }[], answer: [] as ((sent: unknown) => void)[], stop: [] as ((why: unknown) => void)[], signals: [] as AbortSignal[],
+  asks: [] as { values: string; rows: string; done: () => Promise<unknown> }[], opens: [] as ((copy: unknown) => void)[], answer: [] as ((sent: unknown) => void)[], stop: [] as ((why: unknown) => void)[], signals: [] as AbortSignal[],
   looks: [] as unknown[][], found: (() => null) as () => unknown,
-  went: [] as string[], said: [] as string[], old: 0,
+  went: [] as string[], said: [] as string[], old: 0, told: [] as unknown[][],
 }));
 vi.mock('../../src/form/unfinished', () => ({
   keepUnfinished: async (_: number, id: string, post: unknown, at: number) => {
@@ -34,15 +35,16 @@ vi.mock('../../src/form/unfinished', () => ({
 }));
 vi.mock('../../src/form/send', () => ({
   sendPost: (ask: Ask, signal: AbortSignal) => {
-    now.asks.push({ values: JSON.stringify(ask.values), rows: JSON.stringify([...now.rows.values()]) });
+    now.asks.push({ values: JSON.stringify(ask.values), rows: JSON.stringify([...now.rows.values()]), done: ask.done });
     now.signals.push(signal);
     return new Promise((done, fail) => (now.answer.push(done), now.stop.push(fail)));
   },
   findPost: async (...given: unknown[]) => (now.looks.push(JSON.parse(JSON.stringify(given))), now.found()),
 }));
-vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: () => new Promise(() => {}) }));
+vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: () => new Promise((done) => now.opens.push(done)) }));
 vi.mock('../../src/ui/account', async () => ({ account: (await import('vue')).shallowRef({ id: 1 }), reloadAccount: async () => {} }));
 vi.mock('../../src/queries/changes', async (original) => ({ ...(await original<object>()), madeOld: async () => void now.old++ }));
+vi.mock('../../src/queries/tabs', async (original) => ({ ...(await original<object>()), tellTabs: (old: unknown[][]) => now.told.push(old.map(([name]) => name)) }));
 vi.mock('../../src/ui/post/toast', () => ({ say: (what: string) => now.said.push(what) }));
 vi.mock('../../src/ui/views/router', async () => {
   const { shallowRef } = await import('vue');
@@ -77,7 +79,7 @@ vi.mock('../../src/ui/form/parts', async (original) => {
 
 beforeEach(() => {
   now.rows.clear();
-  Object.assign(now, { isFull: false, isUnread: false, asks: [], answer: [], stop: [], signals: [], looks: [], found: () => null, went: [], said: [], old: 0 });
+  Object.assign(now, { isFull: false, isUnread: false, asks: [], opens: [], answer: [], stop: [], signals: [], looks: [], found: () => null, went: [], said: [], old: 0, told: [] });
 });
 afterEach(() => page.unmount());
 
@@ -94,6 +96,8 @@ test('a post goes out once, marked before that, and then opens', async () => {
   expect(now.looks).toEqual([]);
   await answer({ is: 'posted', id: 9 });
   expect([row(), now.went, now.said, now.old]).toEqual([undefined, ['https://gamebanana.com/mods/9'], ['Posted'], 1]);
+  // Other tabs have lists with it too.
+  expect(now.told).toEqual([after.posted('Mod', 3, 1).map(([name]) => name)]);
   await click();
   expect(now.asks).toHaveLength(1);
 });
@@ -355,6 +359,35 @@ test('who can see it opens when only that was refused', async () => {
   expect(form.target.value).toEqual({ part: 'Status' });
 });
 
+test('without a choice of who can see it, the message about that gets the focus', async () => {
+  await open();
+  const all = form.copy.value!;
+  form.copy.value = { ...all, parts: all.parts.map((one) => (one.id === 'Status' ? { ...one, locked: true } : one)) };
+  await click();
+  await answer({ is: 'refused', parts: { Status: 'Not yet.' }, rest: [] });
+  expect([sending.outcome.value, form.target.value]).toEqual([{ is: 'refused', parts: ['Status'], rest: [], at: '' }, null]);
+});
+
+test('what another tab noted down about sending it stays, also when this one posts it anyway', async () => {
+  await open();
+  const went = { at: 50, titles: ['Ellen', 'Her'], known: [4], isPrivate: true };
+  now.rows.set(DRAFT, { ...row()!, at: 60, sent: true, post: { ...row()!.post, went } });
+  await click();
+  expect([now.asks.length, sending.outcome.value, form.sentAt.value, form.went.value]).toEqual([0, { is: 'elsewhere' }, 60, went]);
+  await form.settled();
+  expect([row()!.sent, row()!.at, row()!.post.went]).toEqual([true, 60, went]);
+  // It can be there by now.
+  now.found = () => ({ id: 7, sure: true });
+  await sending.postAnyway();
+  expect([now.looks, now.asks.length, sending.outcome.value]).toEqual([[[1, 'Mod', ['Ellen', 'Her'], 50, [4], null]], 0, { is: 'found', id: 7, isBefore: true }]);
+  now.found = () => null;
+  void sending.isAnother(7);
+  await flushPromises();
+  await answer({ is: 'refused', parts: { Name: 'Too rude.' }, rest: [] });
+  await form.settled();
+  expect([now.asks.length, row()!.sent, row()!.at, row()!.post.went]).toEqual([1, true, 60, { ...went, known: [4, 7] }]);
+});
+
 test('a draft that another tab posted or removed is not sent without a click', async () => {
   await open();
   now.rows.delete(DRAFT);
@@ -397,4 +430,36 @@ test('whether it ever went out as private is kept', async () => {
   form.values.value.plain = {};
   await click();
   expect(form.went.value!.isPrivate).toBe(true);
+});
+
+test('files that GameBanana refused are uploaded again when they are from a form of long ago, and nothing is posted by that', async () => {
+  const start = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const given: number[] = [];
+  vi.stubGlobal('fetch', async () => (given.push(given.length + 1), new Response(JSON.stringify({ files: [{ _idFileRow: given.length, _sUploadReceiptId: `r${given.length}` }] }))));
+  await open();
+  form.attached.choose('file', [new File(['x'], 'mod.zip')]);
+  await flushPromises();
+  const { id } = form.values.value.files[0]!;
+  const receipts = async () => JSON.parse(JSON.stringify([...((await now.asks.at(-1)!.done()) as { files: Map<string, object> }).files.values()]));
+  await click();
+  expect(await receipts()).toEqual([{ row: '1', receipt: 'r1' }]);
+  // Nothing is uploaded again for another reason.
+  await answer({ is: 'refused', parts: { Files: 'Too many.' }, rest: [] });
+  expect([given.length, form.attached.stateOf(id)]).toEqual([1, { at: 'done' }]);
+  await click();
+  clock.mockReturnValue(start + 31 * 60_000);
+  await answer({ is: 'refused', parts: { Name: 'Too rude.' }, rest: [] });
+  expect(given).toHaveLength(1);
+  await click();
+  await answer({ is: 'refused', parts: { Files: 'The receipt is not valid.' }, rest: [] });
+  expect([now.opens.length, form.attached.stateOf(id).at, sending.phase.value]).toEqual([2, 'busy', '']);
+  now.opens[1]!(readCopy(formPage()));
+  await flushPromises();
+  expect([given.length, form.attached.stateOf(id), now.asks.length, sending.phase.value]).toEqual([2, { at: 'done' }, 3, '']);
+  await click();
+  expect(now.asks).toHaveLength(4);
+  expect(await receipts()).toEqual([{ row: '2', receipt: 'r2' }]);
+  clock.mockRestore();
+  vi.unstubAllGlobals();
 });
