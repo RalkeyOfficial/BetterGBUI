@@ -376,3 +376,17 @@ test('someone who posted a lot since then is looked through up to that time, and
   await expect(findPost(5, 'Mod', 'Green', NOW)).rejects.toThrow();
   expect(endless.mock.calls.length).toBeLessThanOrEqual(10);
 });
+
+test('one that was found is not lost when a later page fails, or when there are too many', async () => {
+  const fetch = vi.fn(async (url: string) => (new URL(url).searchParams.get('_nPage') === '1'
+    ? new Response(JSON.stringify({ _aMetadata: { _nRecordCount: 99, _bIsComplete: false }, _aRecords: [mine(9, 'x', NOW + 9), mine(8, 'Green', NOW + 5)] }))
+    : new Response('{}', { status: 500 })));
+  vi.stubGlobal('fetch', fetch);
+  // Nothing is surely this one, so there is nothing more to look for.
+  expect(await findPost(5, 'Mod', 'Green', NOW, [], Infinity)).toEqual({ id: 8, sure: false });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await findPost(5, 'Mod', 'Green', NOW, [], NOW + 20)).toEqual({ id: 8, sure: false });
+  expect(fetch.mock.calls.length).toBeGreaterThan(1);
+  pages([mine(8, 'Green', NOW + 5)], ...Array.from({ length: 50 }, (_, i) => [mine(1000 - i, 'x', NOW + 5)]));
+  expect(await findPost(5, 'Mod', 'Green', NOW, [], NOW + 20)).toEqual({ id: 8, sure: false });
+});

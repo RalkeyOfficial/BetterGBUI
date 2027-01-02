@@ -144,19 +144,24 @@ const MOST_PAGES = 10;
 
 /**
  * A new post of this member with this title, or one of these, from `since` on and a few minutes before that, because the clock can be off. Both times are in seconds. `sure` is false when it is older than `from`, and can be an earlier post.
- * Passes over those of which the number is known already. GameBanana may leave private ones out, so null does not say that there is none. Rejects when it could not look at all of them.
+ * Passes over those of which the number is known already. GameBanana may leave private ones out, so null does not say that there is none. Rejects when it could not look at all of them and found none.
  */
 export async function findPost(account: number, model: string, title: string | string[], since: number, known: number[] = [], from = since): Promise<{ id: number; sure: boolean } | null> {
   const titles = [title].flat().flatMap((one) => [one, plainName(one)]).map(inOneLine);
   const isSure = (one: { added: number }) => one.added >= from;
-  let older: { id: number } | undefined;
+  let older: { id: number; sure: false } | null = null;
   for (let page = 1; page <= MOST_PAGES; page++) {
-    const { items, done } = await sublog(account, { sort: 'date', down: true, name: '' })(page);
+    const list = await sublog(account, { sort: 'date', down: true, name: '' })(page).catch((error) => {
+      if (!older) throw error;
+    });
+    if (!list) return older;
+    const { items, done } = list;
     const same = items.filter((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && !known.includes(one.id) && titles.includes(inOneLine(one.name)));
     const sure = same.find(isSure);
     if (sure) return { id: sure.id, sure: true };
-    older ??= same[0];
-    if (done || items.some((one) => one.added < since - CLOCK_IS_OFF)) return older ? { id: older.id, sure: false } : null;
+    if (same[0]) older ??= { id: same[0].id, sure: false };
+    if (done || (older && from === Infinity) || items.some((one) => one.added < since - CLOCK_IS_OFF)) return older;
   }
+  if (older) return older;
   throw new Error('There are too many posts to look through.');
 }
