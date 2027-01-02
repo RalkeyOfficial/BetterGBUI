@@ -488,3 +488,16 @@ test('a long request to those who comment keeps the field in sight', async ({ pa
   await write(page);
   expect((await comments(page).locator('.asks').boundingBox())!.height).toBeLessThanOrEqual(200);
 });
+
+test('the second click of a double click takes no other picture out', async ({ page, server }) => {
+  unlock(server, 'post_images');
+  await write(page);
+  const out = comments(page).getByRole('button', { name: 'Remove picture' });
+  for (const [i, name] of ['a.png', 'b.png', 'c.png'].entries()) {
+    server.set('Post/ImageUpload', { body: { _sFile: name, _sBaseUrl: `${SITE}/pictures` } });
+    await comments(page).locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(name) });
+    await expect(out).toHaveCount(i + 1);
+  }
+  await out.first().dblclick();
+  await expect(out).toHaveCount(2);
+});

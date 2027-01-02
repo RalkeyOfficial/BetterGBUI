@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { type Picture, type Said, uploadPicture } from '../../api/writing';
 import { account } from '../account';
 import { full } from '../format';
+import { isFirst } from '../firstClick';
 import Icon from '../Icon.vue';
 import ConfirmButton from '../post/ConfirmButton.vue';
 import RichText from '../post/RichText.vue';
@@ -108,7 +109,7 @@ function close(): void {
       <div v-if="asks" class="asks"><p class="muted">{{ asker }} asks you to read this first</p><RichText :html="asks" /></div>
     </TextPad>
     <div v-if="mayPicture" class="pictures">
-      <span v-for="picture in pictures" :key="picture.file"><img :src="picture.url" alt="Picture to go with this" /><button type="button" aria-label="Remove picture" :disabled="locked" @click="drop(picture)"><Icon name="x" /></button></span>
+      <span v-for="picture in pictures" :key="picture.file"><img :src="picture.url" alt="Picture to go with this" /><button type="button" aria-label="Remove picture" :disabled="locked" @click="isFirst($event) && drop(picture)"><Icon name="x" /></button></span>
       <label class="btn"><Icon name="image" />Add pictures<input type="file" accept="image/*" multiple :disabled="locked" @change="choose" /></label>
       <small v-if="uploads" role="status">Uploading {{ uploads }}…</small>
     </div>
