@@ -206,8 +206,8 @@ export type Sent =
   | { is: 'refused'; parts: Record<string, string>; rest: string[] }
   /** It may have worked. `said` is a message that belongs to no part. */ | { is: 'unclear'; said: string }
   | { is: 'stopped'; why: 'login' | 'account' | 'strange' | 'failed'; said: string };
-export function sendPost(ask: { model: string; slug: string; game: number | null; account: number; /** Who is logged in now, asked anew. */ who: () => Promise<number | null>; values: PostValues; done: () => Promise<Uploaded> }, signal: AbortSignal): Promise<Sent>;
-export function findPost(account: number, model: string, title: string, since: number): Promise<number | null>;
+export function sendPost(ask: { slug: string; game: number | null; account: number; /** Who is logged in now, asked anew. */ who: () => Promise<number | null>; values: PostValues; done: () => Promise<Uploaded> }, signal: AbortSignal): Promise<Sent>;
+export function findPost(account: number, model: string, title: string, since: number): Promise<{ id: number; /** Not older than `since`. Up to five minutes older is found too, for a clock that is off. */ sure: boolean } | null>;
 ```
 
 - [ ] `sendPost` waits for the uploads, opens a new copy of the form each time, because a token works once and the page can be hours old, checks with `who` that the same account is still logged in, and that nothing in the form is strange, then sends it as `application/x-www-form-urlencoded`. It is `posted` only when the answer is the page of a new post, which is an address of `/{slug}/{number}`. It is `refused` when the form comes back with a message at one or more parts. Without one it is `unclear`, because a browser repeats a request by itself when a connection breaks, and the answer can be that of the repeated one. Everything after the request began that is neither is `unclear`, also a page we do not know. Everything before that is `stopped`, except `NoPlace`, which gives its reasons as `refused`. Line breaks go out as CRLF, as a browser sends them.
@@ -336,7 +336,7 @@ export function useForm(): FormState;
 | --- | --- |
 | `posted` | The draft is removed, `after.posted`, and the new post opens with "Posted" |
 | `refused` | Each message stands at its part, the others at the top, and the first one opens |
-| `unclear` | `findPost`. When it is there, as `posted`. When not, "GameBanana gave no answer, so it may be posted" with a link to the submissions of the member and "Try again", which is a click of the user |
+| `unclear` | `findPost`. When it is there and sure, as `posted`. When it is not sure, the page shows it and asks whether this is the one. When there is none, "GameBanana gave no answer, so it may be posted" with a link to the submissions of the member and "Try again", which is a click of the user |
 | `login`, `account` | It says who was logged in and who is now, with a way to log in in another tab. Nothing was sent |
 | `strange`, `failed` | It says why, and links to GameBanana's own form |
 
