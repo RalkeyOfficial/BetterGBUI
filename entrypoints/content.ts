@@ -1,14 +1,12 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src/fallback';
-import { sendPost } from '../src/form/send';
-import type { Uploaded } from '../src/form/write';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
 import { ORIGIN } from '../src/origin';
 import { listenToTabs } from '../src/queries/tabs';
 import { replacePage } from '../src/replace';
-import { cachedAccount, whoNow } from '../src/session';
+import { cachedAccount } from '../src/session';
 import { account, refreshAccount, reloadAccount } from '../src/ui/account';
 import { mountUi } from '../src/ui/mount';
 import TopBar from '../src/ui/bar/TopBar.vue';
@@ -25,7 +23,6 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   main(ctx) {
     if (document.contentType !== 'text/html') return;
-    if (import.meta.env.MODE === 'test') sendForTests();
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
     if (mode.kind !== 'original') listenToTabs(reloadAccount);
@@ -34,18 +31,6 @@ export default defineContentScript({
     return original(ctx, mode.failed);
   },
 });
-
-/** Only in the test build, until the button Post is there. Sends the values that stand on the page, and leaves the outcome there. A second event stops it. */
-function sendForTests() {
-  const control = new AbortController();
-  document.addEventListener('bgbui:test-stop', () => control.abort());
-  document.addEventListener('bgbui:test-send', async () => {
-    const { account, values, uploads } = JSON.parse(document.documentElement.dataset.testSend!);
-    const done = async () => ({ pictures: new Map(uploads.pictures), files: new Map(uploads.files) }) as Uploaded;
-    const sent = await sendPost({ slug: 'mods', game: 19567, account, who: whoNow, values, done }, control.signal).catch(String);
-    document.documentElement.dataset.testSent = JSON.stringify(sent);
-  });
-}
 
 async function replaced(ctx: ContentScriptContext, view: View) {
   replacePage(titleOf(view));

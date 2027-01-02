@@ -210,7 +210,7 @@ export const formWithoutFile = (): string => modForm(19567).replace('</body>', `
 export const brokenForm = (): string => modForm(19567).replace('var g_sInputName', 'vNotThere(); $&');
 
 /** A form with a text that starts with an empty line. */
-export const textForm = (): string => modForm(19567).replace(`name="${nameOf('Article')}"></textarea>`, `name="${nameOf('Article')}">\n\nAfter an empty line</textarea>`);
+export const textForm = (): string => modForm(3).replace(`name="${nameOf('DevNotes')}"></textarea>`, `name="${nameOf('DevNotes')}">\n\nAfter an empty line</textarea>`);
 
 /** The form as it comes back when something is wrong, with what GameBanana says at each of these parts. */
 export const refusedForm = (game: number, token: string, mistakes: Record<string, string>): string => {

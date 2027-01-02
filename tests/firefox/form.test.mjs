@@ -50,8 +50,8 @@ test('a form of which a script stops halfway is not trusted, and can be tried ag
 });
 
 test('leaving asks first when Firefox keeps nothing', async () => {
-  await ff.open('/games');
-  await ff.open(FORM);
+  await ff.open('/add?gameid=3');
+  await (await inForm('.add-kinds a')).click();
   await inForm('[aria-label="Version"]');
   await ff.driver.executeAsyncScript((done) => {
     const asked = indexedDB.open('bgbui', 99);
@@ -59,15 +59,19 @@ test('leaving asks first when Firefox keeps nothing', async () => {
   });
   await (await inForm('[aria-label="Version"]')).sendKeys('1.0');
   await textOf('.add-unkept', 'This browser keeps nothing for GameBanana');
-  const leave = async () => {
-    await (await inForm('.add-for a')).click();
-    return ff.driver.switchTo().alert();
-  };
-  const question = await leave();
-  assert.match(await question.getText(), /gone when you leave\. Leave anyway\?$/);
-  await question.dismiss();
+  const leave = async () => (await inForm('.add-for a')).click();
+  await leave();
+  await textOf('.add-leave', 'Stay here');
+  await (await inForm('.add-leave .main')).click();
+  await waitFor(() => !document.querySelector('bgbui-view').shadowRoot.querySelector('.add-leave'), 'the question did not close');
   assert.equal(await (await inForm('[aria-label="Version"]')).getAttribute('value'), '1.0');
-  await (await leave()).accept();
+  // Back asks the same.
+  await ff.driver.executeScript(() => history.back());
+  await (await inForm('.add-leave .main')).click();
+  assert.match(await ff.driver.getCurrentUrl(), /\/mods\/add/);
+  assert.equal(await (await inForm('[aria-label="Version"]')).getAttribute('value'), '1.0');
+  await leave();
+  await (await inForm('.add-leave .btn:not(.main)')).click();
   await inForm('.add-kinds, .add-games');
   await ff.driver.executeAsyncScript((done) => {
     const asked = indexedDB.deleteDatabase('bgbui');

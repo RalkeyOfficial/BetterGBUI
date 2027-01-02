@@ -87,32 +87,33 @@ test('what GameBanana said about a part goes away when that part changes, and on
 test('leaving is only a problem when something was filled in that is not kept', async () => {
   const LOST = 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.';
   const isStopped = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
-  const ask = vi.fn(() => false);
-  vi.stubGlobal('confirm', ask);
-  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual(['', false, true]);
+  const go = vi.fn();
+  expect([form.whyStay(), isStopped(), form.mayLeave(go)]).toEqual(['', false, true]);
   form.values.value.title = 'One';
   await form.settled();
   await nextTick();
-  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual(['', false, true]);
-  expect(ask).not.toHaveBeenCalled();
+  expect([form.whyStay(), isStopped(), form.mayLeave(go), form.leaving.value]).toEqual(['', false, true, null]);
   store.isFull = true;
   form.values.value.title = 'Two';
   await form.settled();
   await nextTick();
-  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual([LOST, true, false]);
-  expect(ask).toHaveBeenCalledWith(`${LOST} Leave anyway?`);
-  ask.mockReturnValue(true);
-  expect(form.mayLeave()).toBe(true);
+  expect([form.whyStay(), isStopped(), form.mayLeave(go)]).toEqual([LOST, true, false]);
+  expect(form.leaving.value).toMatchObject({ why: LOST });
+  form.leaving.value = null;
+  expect([go.mock.calls.length, isStopped()]).toEqual([0, true]);
   form.values.value.title = '';
   await nextTick();
   expect([form.whyStay(), isStopped()]).toEqual(['', false]);
   form.values.value.title = 'Three';
   await nextTick();
   expect(isStopped()).toBe(true);
+  // After a yes nothing asks again, not even the browser.
+  form.mayLeave(() => go(form.whyStay(), isStopped(), form.mayLeave(go)));
+  form.leaveNow();
+  expect([go.mock.calls, form.leaving.value]).toEqual([[['', false, true]], null]);
   page.unmount();
   await flushPromises();
   expect(isStopped()).toBe(false);
-  vi.unstubAllGlobals();
 });
 
 test('a picture goes to the text that is on screen when it arrives, or else at the end of what was written', async () => {
@@ -216,4 +217,66 @@ test('a category of which the way is not known gets its name from GameBanana', a
   await flushPromises();
   expect(form.shown('category')).toBe('Chosen');
   vi.unstubAllGlobals();
+});
+
+const todo = () => form.todo.value.map(({ id, step, must }) => [id, step, must]);
+const why = (id: string) => form.todo.value.find((one) => one.id === id)?.why;
+
+test('one list has what is needed first and then what makes it better, each once and with its step', async () => {
+  expect(form.todo.value.filter(({ must }) => must).map(({ need }) => need)).toEqual(['a file', '2 pictures', 'a title', 'a category', 'a text', 'who made it', 'whether it is a port', 'AI use']);
+  expect(todo().slice(-6)).toEqual([['version', 0, false], ['reqs', 1, false], ['install', 1, false], ['subtitle', 3, false], ['ratings', 3, false], ['license', 5, false]]);
+  // What was left out is still there.
+  form.skipped.value = ['subtitle'];
+  expect(todo()).toContainEqual(['subtitle', 3, false]);
+});
+
+test('the list knows a setting that GameBanana no longer has, also one we do not know and who can see it', () => {
+  form.copy.value = readCopy(formPage());
+  form.values.value.plain = { Status: '1', Mood: '3', Jam: '99' };
+  const all = form.todo.value.filter(({ id }) => ['Status', 'Mood', 'jam'].includes(id));
+  expect(all.map(({ id, title, step, must }) => [id, title, step, must])).toEqual([['jam', 'Jam', 6, true], ['Mood', 'Mood', 6, true], ['Status', 'Who can see it', 7, true]]);
+  expect(why('Mood')).toBe('GameBanana has no place for this on its form right now.');
+  form.values.value.plain = { Status: '2' };
+  expect(todo().filter(([id]) => ['Status', 'Mood', 'jam'].includes(id as string))).toEqual([]);
+});
+
+test('the list knows a tag that was typed and not added, and a picture that is not in a text, and neither stops the post', async () => {
+  form.values.value.typedTag = ' blue ';
+  expect(form.todo.value.find(({ id }) => id === 'tags')).toMatchObject({ must: false, step: 3, title: 'Tags', why: '"blue" is not added yet, so it is not in your post.' });
+  void form.pictures.add('notes', [new File(['x'], 'd.png')]);
+  sent.shift()!.fail(new Error('down'));
+  await flushPromises();
+  expect(form.todo.value.find(({ id }) => id === 'notes')).toMatchObject({ must: false, why: 'd.png was not added. Try again in a moment.' });
+});
+
+test('a picture for a text that was on its way when the page was closed is named', async () => {
+  void form.pictures.add('body', [new File(['x'], 'a.png'), new File(['x'], 'b.png')]);
+  expect({ ...form.pictures.waiting.value }).toEqual({ body: ['a.png', 'b.png'] });
+  sent.shift()!.done({ url: '1' });
+  await flushPromises();
+  expect({ ...form.pictures.waiting.value }).toEqual({ body: ['b.png'] });
+  page.unmount();
+  const game = { id: 3, name: 'Celeste', icon: '' };
+  const begin = { model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game, isOwn: true, found: { post: { model: 'Mod', game, step: 0, values: JSON.parse(JSON.stringify(form.values.value)), skipped: [], missing: [], pending: { body: ['b.png'] } }, sentAt: 0, files: new Map() } };
+  page = mount({ setup: () => ((form = startForm(begin)), () => null) });
+  expect(why('body')).toContain('b.png was not added, because the page was closed before it was there.');
+});
+
+test('the list knows a category that is gone', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+  form.values.value.category = 21;
+  await vi.waitFor(() => expect(form.todo.value.find(({ id }) => id === 'category')).toMatchObject({ must: true, need: 'Category', why: 'GameBanana no longer has this category. Choose another one.' }));
+  form.category.choose(way('Skins'));
+  expect(why('category')).toBeUndefined();
+  vi.unstubAllGlobals();
+});
+
+test('what GameBanana said stays in the list until that part changes, and does not stop the next try', async () => {
+  form.copy.value = readCopy(formPage());
+  form.values.value.title = 'Ellen';
+  form.said.value = { Name: 'Too rude.', CommentsMode: 'No.' };
+  expect(form.todo.value.filter(({ id }) => ['title', 'comments'].includes(id))).toMatchObject([{ id: 'title', must: false, why: 'Too rude.' }, { id: 'comments', step: 6, must: false, why: 'No.' }]);
+  form.values.value.title = 'Ellen 2';
+  await nextTick();
+  expect(why('title')).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue';
 import type { FormPart } from '../../form/copy';
 import { refusal } from '../../form/write';
 import ConfirmButton from '../post/ConfirmButton.vue';
@@ -20,8 +20,8 @@ const props = defineProps<{
   /** As in `PartRow`. */
   whenGone: () => void;
 }>();
-const { values, copy, said } = useForm();
-const open = ref(false);
+const { values, copy, said, unfolded, target } = useForm();
+const open = computed({ get: () => unfolded.has(props.id), set: (to) => void (to ? unfolded.add(props.id) : unfolded.delete(props.id)) });
 
 const title = computed(() => props.part?.title || props.id);
 const field = computed(() => props.part?.fields[0]);
@@ -37,6 +37,9 @@ const own = useId();
 provideHelp(computed(() => ({ 'aria-describedby': [said.value[props.id] && `${own}-said`, why.value && `${own}-why`].filter(Boolean).join(' ') || undefined })));
 
 const row = useTemplateRef('row');
+const meet = () => target.value?.part === props.id && row.value?.focus();
+onMounted(meet);
+watch(target, meet, { flush: 'post' });
 async function takeOut(): Promise<void> {
   delete values.value.plain[props.id];
   await nextTick();

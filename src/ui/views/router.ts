@@ -14,6 +14,10 @@ const view = shallowRef<View | null>(null);
 const address = shallowRef(new URL(location.href));
 let pages = 1;
 let back: Spot | null = null;
+/** The place in the history of what is on screen, counted from where this tab began. Each entry keeps its own. */
+let at = 0;
+/** Where the browser is. That is another place for a moment, when Back was pressed and the page on screen stays. */
+const atNow = (): number => history.state?.at ?? at;
 let stopReturning = () => {};
 
 const SITE = 'GameBanana';
@@ -70,8 +74,9 @@ export function rememberPages(count: number): void {
 }
 
 function saveSpot(): void {
-  history.replaceState({ y: Math.round(window.scrollY), pages } satisfies Spot, '');
+  if (atNow() === at) history.replaceState({ at, y: Math.round(window.scrollY), pages }, '');
 }
+const spotHere = (): Spot | null => (typeof history.state?.y === 'number' ? history.state : null);
 
 const LONGEST = 30_000;
 const FILLING = 4000;
@@ -109,41 +114,72 @@ function show(next: View, url: URL): void {
 export function startRouter(first: View): void {
   show(first, new URL(location.href));
   history.scrollRestoration = 'manual';
-  returnTo(history.state as Spot | null);
+  at = atNow();
+  history.replaceState({ ...history.state, at }, '');
+  returnTo(spotHere());
   window.addEventListener('pagehide', saveSpot);
-  window.addEventListener('popstate', () => {
-    const url = new URL(location.href);
-    const next = parseView(url);
-    if (!next) return location.reload();
-    // The browser went there already, so the page on screen gets its address back.
-    if (!mayLeave(url)) return history.pushState(null, '', address.value);
-    returnTo(history.state as Spot | null);
-    pages = 1;
-    show(next, url);
-    if (!back?.y) window.scrollTo(0, 0);
-  });
+  window.addEventListener('popstate', follow);
 }
 
-const always = () => true;
-/** Whether the page on screen can make place for this address, which it can ask the visitor. */
-let mayLeave: (to: URL) => boolean = always;
+let returning: ReturnType<typeof setTimeout> | undefined;
+/** Shows what the browser went to. */
+function follow(): void {
+  clearTimeout(returning);
+  // Someone typed another `#` behind the address, which is a new place.
+  const isNew = typeof history.state?.at !== 'number';
+  const to = isNew ? at + 1 : atNow();
+  if (isNew) history.replaceState({ ...history.state, at: to }, '');
+  // Back from a page that did not get its turn.
+  if (to === at) {
+    if (location.href !== address.value.href) setAddress(address.value);
+    return;
+  }
+  const url = new URL(location.href);
+  const next = parseView(url);
+  if (!next) return location.reload();
+  const go = () => {
+    clearTimeout(returning);
+    if (atNow() === to) follow();
+    else history.go(to - atNow());
+  };
+  if (!mayLeave(url, go)) {
+    // The browser went there already. It waits a moment, because Back can be pressed twice.
+    returning = setTimeout(() => history.go(at - atNow()), 30);
+    return;
+  }
+  at = to;
+  returnTo(spotHere());
+  pages = 1;
+  show(next, url);
+  if (!back?.y) window.scrollTo(0, 0);
+}
+
+/** Whether the page on screen makes place for this address, or for a page that is not ours when it is null. After a no it can still do it later, with `go`. */
+type Guard = (to: URL | null, go: () => void) => boolean;
+const always: Guard = () => true;
+let mayLeave = always;
 /** Only one page can guard at a time. Gives what stops it. */
-export function guardLeaving(ask: (to: URL) => boolean): () => void {
+export function guardLeaving(ask: Guard): () => void {
   mayLeave = ask;
   return () => {
     if (mayLeave === ask) mayLeave = always;
   };
+}
+/** Does what takes the visitor away from our pages, once the page on screen agrees. */
+export function leave(go: () => void): void {
+  if (mayLeave(null, go)) go();
 }
 
 /** Opens one of our own pages without loading a new one. */
 export function goTo(href: string): void {
   const url = new URL(href);
   const next = parseView(url);
-  if (!next) return location.assign(href);
-  if (!mayLeave(url)) return;
+  if (!next) return leave(() => location.assign(href));
+  if (!mayLeave(url, () => goTo(href))) return;
   if (url.href !== location.href) {
     saveSpot();
-    history.pushState(null, '', url);
+    at = atNow() + 1;
+    history.pushState({ at }, '', url);
   }
   stopReturning();
   back = null;
@@ -162,14 +198,15 @@ export function setQuery(change: Record<string, string | null>): void {
   stopReturning();
   back = null;
   pages = 1;
-  history.replaceState(null, '', url);
+  history.replaceState({ at }, '', url);
   address.value = url;
 }
 
 /** Completes the address of what is on screen. Its place in the history and where the visitor was on the page stay. */
 export function setAddress(url: URL): void {
-  history.replaceState(history.state, '', url);
   address.value = url;
+  // On its way back, the address follows once it is there.
+  if (atNow() === at) history.replaceState(history.state, '', url);
 }
 
 /** Lets plain clicks on links to our views skip loading a page. New tabs and other links stay as they are. */

@@ -16,17 +16,21 @@ const props = defineProps<{
   part: PartKey;
   /** When it is taken out, and with that also gone from the page. That is too late for an event. */
   whenGone: () => void;
+  /** On its own in a box, so never as one line. */
+  boxed?: boolean;
 }>();
 const form = useForm();
-const { values, copy, said, open, advice, whyOf, tried, unfolded, target, game, shown } = form;
+const { values, copy, said, open, advice, whyOf, todo, tried, unfolded, target, game, shown } = form;
 
 const info = PARTS[props.part];
 const field = FIELDS[props.part];
-const isOpen = computed(() => isMain(props.part, copy.value));
+const isOpen = computed(() => props.boxed || isMain(props.part, copy.value));
 const isMissing = computed(() => open.value.includes(props.part));
 const better = computed(() => advice.value.find(({ part }) => part === props.part)?.why ?? '');
 const isFilled = computed(() => info.filled(values.value));
-const mark = computed(() => (isMissing.value ? 'needed' : better.value ? 'wanted' : 'done'));
+/** Something else is open here, such as what GameBanana said. */
+const isOpenStill = computed(() => todo.value.some(({ id }) => id === props.part));
+const mark = computed(() => (isMissing.value ? 'needed' : better.value ? 'wanted' : isOpenStill.value || (props.boxed && !isFilled.value) ? undefined : 'done'));
 
 /** These say something about what is being typed. The others only matter to who goes on without them. */
 const LIVE: PartKey[] = ['title', 'body', 'install', 'reqs'];

@@ -41,6 +41,10 @@ export type Right = 'yes' | 'no' | 'ask' | 'only_if_same';
 export type Area = 'art' | 'code' | 'audio' | 'concept' | 'profile';
 export type AiLevel = 'na' | 'no' | 'mi' | 'mo' | 'ma';
 
+/** The values that are a long text. */
+export const LONG_TEXTS = ['body', 'notes', 'install', 'asks'] as const;
+export type LongText = (typeof LONG_TEXTS)[number];
+
 export interface PostValues {
   title: string;
   category: number;

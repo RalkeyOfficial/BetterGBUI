@@ -1,0 +1,78 @@
+import { computed, type ComputedRef, type Ref } from 'vue';
+import type { FormCopy, FormPart } from '../../form/copy';
+import { LONG_TEXTS, type LongText, type PostValues } from '../../form/values';
+import { refusal, unknown } from '../../form/write';
+import { missing, type PartKey, PARTS, STEPS, stopped, wanted } from './parts';
+import { ACCESS, isOurs, stepOf } from './steps';
+
+/** Something that is still open, in a part of ours or in one of GameBanana. */
+export interface Todo {
+  /** The key of our part, or else the id of GameBanana. */
+  id: string;
+  title: string;
+  why: string;
+  /** What it still needs in a few words, such as "a title". */
+  need: string;
+  step: number;
+  /** Whether it stops the post. */
+  must: boolean;
+}
+
+interface Given {
+  values: Ref<PostValues>;
+  copy: Ref<FormCopy | null>;
+  /** What GameBanana said, by its own ids. */
+  said: Ref<Record<string, string>>;
+  /** Why a part cannot be sent for a reason that is not in the values, or empty. */
+  stuckIn: (part: PartKey) => string;
+  /** Pictures that did not get in a text. */
+  refused: (of: LongText) => string[];
+}
+
+const keyOf = (id: string) => (Object.keys(PARTS) as PartKey[]).find((key) => PARTS[key].ids.includes(id));
+/** What GameBanana calls a part of its own. */
+export const nameOfPart = (id: string, copy: FormCopy | null): string => (id === ACCESS ? 'Who can see it' : copy?.parts.find((one) => one.id === id)?.title || id);
+
+/** Parts of GameBanana we do not know: with a field here, only with one on its `original` form, and filled in but gone from there. */
+export function othersIn(values: PostValues, copy: FormCopy | null, original: string): { id: string; part?: FormPart; original?: string }[] {
+  if (!copy) return [];
+  const { simple, other } = unknown(copy);
+  const there = new Set([...simple, ...other].map(({ id }) => id));
+  const gone = Object.keys(values.plain).filter((id) => id !== ACCESS && !keyOf(id) && !there.has(id) && refusal(copy, values, id));
+  return [...simple.map((part) => ({ id: part.id, part })), ...other.map((part) => ({ id: part.id, part, original })), ...gone.map((id) => ({ id }))];
+}
+
+/** The one list of what is open. The bar, the steps and Check all say what is in here. */
+export function useTodo({ values, copy, said, stuckIn, refused }: Given) {
+  const open = computed(() => {
+    const empty = missing(values.value, copy.value);
+    return STEPS.flatMap(({ parts }) => parts).filter((part) => empty.includes(part) || stuckIn(part));
+  });
+  const advice = computed(() => wanted(values.value, [], copy.value).filter(({ part }) => !open.value.includes(part)));
+  const needOf = (part: PartKey) => (stuckIn(part) ? '' : PARTS[part].need) || PARTS[part].title;
+  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${needOf(part)}.`;
+
+  /** What is worth a look without stopping anything, by part. */
+  const remarks = computed(() => {
+    const all = new Map<string, string[]>();
+    const add = (id: string, why: string) => all.set(id, [...(all.get(id) ?? []), why]);
+    for (const [id, why] of Object.entries(said.value)) add(keyOf(id) ?? id, why);
+    const tag = values.value.typedTag.trim();
+    if (tag) add('tags', `"${tag}" is not added yet, so it is not in your post.`);
+    for (const of of LONG_TEXTS) for (const why of refused(of)) add(of, why);
+    for (const { part, why } of advice.value) add(part, why);
+    return all;
+  });
+  const row = (id: string, why: string, must: boolean): Todo => (isOurs(id) ? { id, title: PARTS[id].title, why, need: needOf(id), step: stepOf(id), must } : { id, title: nameOfPart(id, copy.value), why, need: nameOfPart(id, copy.value), step: stepOf(id), must });
+  const todo: ComputedRef<Todo[]> = computed(() => {
+    const form = copy.value;
+    // What is not in a part of ours, and has no place on the form.
+    const strays = form ? Object.keys(values.value.plain).filter((id) => !keyOf(id) && refusal(form, values.value, id)) : [];
+    const stops = [...open.value.map((part) => row(part, whyOf(part), true)), ...strays.map((id) => row(id, refusal(form!, values.value, id), true))];
+    const rest = [...remarks.value].filter(([id]) => !stops.some((one) => one.id === id)).map(([id, whys]) => row(id, whys.join(' '), false));
+    const place = ({ id }: Todo) => STEPS.flatMap(({ parts }) => parts).indexOf(id as PartKey);
+    const inOrder = (a: Todo, b: Todo) => a.step - b.step || (isOurs(a.id) && isOurs(b.id) ? place(a) - place(b) : Number(isOurs(b.id)) - Number(isOurs(a.id)));
+    return [...stops.sort(inOrder), ...rest.sort(inOrder)];
+  });
+  return { open, advice, whyOf, todo };
+}

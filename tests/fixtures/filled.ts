@@ -49,7 +49,7 @@ const AS_IT_OPENS: [id: string, entries: Entries][] = [
   ['OCMMSupport', []],
 ];
 /** Everything but the token, when these parts were filled in. */
-const sentWith = (parts: Record<string, Entries>): Entries => AS_IT_OPENS.flatMap(([id, entries]) => (id ? rows(id, parts[id] ?? entries) : entries));
+export const sentWith = (parts: Record<string, Entries>): Entries => AS_IT_OPENS.flatMap(([id, entries]) => (id ? rows(id, parts[id] ?? entries) : entries));
 const json = (...fields: Entries) => fields.map(([name, value]) => ({ name, value }));
 
 export const UPLOADS = {

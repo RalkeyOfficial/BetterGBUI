@@ -151,6 +151,8 @@ How an accepted form is answered is not known yet. `src/form/send.ts` only says 
 
 When a connection breaks without an answer, Chromium and Firefox can send the form again by themselves, and only the token, which works once, should keep it from being posted twice. What the answer to that second one looks like is not known. It can be a form without a message at any part, so such a form means that it is unclear and not that it was refused.
 
+So the button Post in `src/ui/form/useSending.ts` is the only thing that sends a post, once for each click. It first keeps with the draft that it went out. A draft that went out before is looked up among the member's submissions before it can go out again, whatever the answer was.
+
 A refused form comes back with status 200 at the same address, without a redirect, as the whole form with a new token. Above it stands `ul.LogMessages li` with "Woops - something went wrong. Please check the form". Each part with a mistake has the class `InputHasError`, and its message in `p.InputError`. An empty form for a mod gives:
 
 | Part | Message |

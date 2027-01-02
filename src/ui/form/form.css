@@ -1994,3 +1994,415 @@
     padding: 0 7px;
   }
 }
+
+/* Check: what is open, the post as it will look, and what came of posting it */
+.add-page:has(.add-check) {
+  max-width: 1192px;
+}
+
+.add-page:has(.add-check) .add-steps {
+  max-width: 940px;
+  margin-inline: auto;
+}
+
+.add-check {
+  &:focus {
+    outline: none;
+  }
+
+  > :is(.add-open, .add-complete, .add-hidden) {
+    margin-bottom: 26px;
+  }
+
+  > .upd-optional {
+    margin-top: 32px;
+  }
+
+  .upd-fold > button > .icon,
+  .upd-fold > button > .icon svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.add-hidden {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.add-instead {
+  margin-top: 22px;
+}
+
+.add-pre-head {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.add-pre-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.add-pre-way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  color: var(--muted);
+
+  .icon,
+  .icon svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.add-pre-title {
+  font-size: 31.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.add-pre-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 24px 36px;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+.add-slot {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius);
+  background: var(--card);
+
+  > button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    padding: 14px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  > button:hover {
+    border-color: #5a5a5a;
+  }
+
+  > button > span:not(.icon, .add-pen, .sr) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    color: var(--muted);
+    white-space: normal;
+  }
+
+  &.empty {
+    background: none;
+    color: var(--muted);
+
+    > button {
+      border: 1.5px dashed #4a4a4a;
+    }
+  }
+
+  &.needs > button {
+    border: 1.5px dashed #8d7a2c;
+  }
+
+  &.needs.empty {
+    color: var(--text);
+
+    > button > .icon {
+      color: var(--accent);
+    }
+  }
+
+  &.empty.big > button {
+    min-height: 340px;
+    justify-content: center;
+  }
+
+  &.empty.mid > button {
+    min-height: 120px;
+    justify-content: center;
+  }
+
+  &.empty:is(.big, .mid) > button > span:not(.icon) {
+    flex: 0 1 auto;
+  }
+
+  &.slim > button {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  &.slim:not(.empty) {
+    background: none;
+
+    > button {
+      padding-right: 46px;
+      padding-left: 0;
+    }
+  }
+
+  &.slim.empty small {
+    display: none;
+  }
+
+  /* A text has links and lists of its own, so the button lies over it. */
+  &:has(> .add-behind) {
+    min-height: 60px;
+
+    > button {
+      position: absolute;
+      inset: 0;
+    }
+  }
+}
+
+.add-behind {
+  padding: 18px 20px;
+  overflow: hidden;
+
+  .prose {
+    overflow-wrap: anywhere;
+  }
+}
+
+.add-pen {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  opacity: 0;
+
+  .icon,
+  .icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .add-slot > button:is(:hover, :focus-visible) > & {
+    opacity: 1;
+  }
+
+  .slim & {
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.add-slot > button:has(> .add-shots) {
+  padding: 0;
+}
+
+.add-shots {
+  display: grid;
+  gap: 8px;
+
+  > small {
+    padding: 0 12px 10px;
+  }
+
+  > .add-shot + small {
+    padding-top: 2px;
+  }
+}
+
+.add-shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  background: #111;
+  object-fit: contain;
+}
+
+span.add-shot {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.add-minis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+
+  img,
+  > span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 4px;
+    background: #111;
+    color: var(--muted);
+    object-fit: cover;
+  }
+
+  small {
+    text-align: center;
+  }
+}
+
+.add-pre-credits > span {
+  display: block;
+  margin-top: 8px;
+
+  > small {
+    margin-bottom: 2px;
+  }
+
+  > span {
+    display: block;
+  }
+}
+
+.add-pre-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > span {
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    font-size: 13.5px;
+  }
+}
+
+.add-sent {
+  scroll-margin: 90px;
+
+  &:focus {
+    outline: none;
+  }
+
+  > div {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  li {
+    overflow-wrap: anywhere;
+  }
+}
+
+.add-lacks p {
+  flex: 1;
+  min-width: 0;
+}
+
+.browse select.add-access {
+  flex: none;
+  width: auto;
+}
+
+p.add-access {
+  max-width: 260px;
+  font-size: 13.5px;
+}
+
+.add-bar .btn:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.add-needed.add-waits .icon {
+  color: var(--accent);
+}
+
+.add-leave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* While it is sent. */
+.add-form [inert]:not(.add-behind) {
+  opacity: 0.6;
+}
+
+@media (max-width: 900px) {
+  .add-pre-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-pre-title {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 759px) {
+  .browse select.add-access,
+  p.add-access {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+
+  .add-slot.empty.big > button {
+    min-height: 200px;
+  }
+
+  .add-open li {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+
+    > span {
+      flex: 1 1 60%;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .add-sent .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .add-lacks {
+    align-items: flex-start;
+  }
+}

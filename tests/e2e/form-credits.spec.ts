@@ -6,6 +6,7 @@ import { png } from '../fixtures/pictures.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { expect, faint, quiet, SITE, test } from './extension';
+import { postAndGoOn as post, postButton } from './posting';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const part = (page: Page, name: string) => view(page).getByRole('region', { name, exact: true });
@@ -84,17 +85,6 @@ const kept = (page: Page) => page.evaluate(([me, place]) => new Promise<PostValu
   };
 }), [ME, `New/${DRAFT}`] as const);
 
-const press = (page: Page) => page.evaluate(() => {
-  delete document.documentElement.dataset.testSent;
-  document.dispatchEvent(new Event('bgbui:test-post'));
-});
-/** Posts what is on screen, and gives what GameBanana got for a part. */
-async function post(page: Page, server: FakeSite): Promise<(id: string) => [string, string][]> {
-  await press(page);
-  await expect(page.locator('html')).toHaveAttribute('data-test-sent', /"is":"posted"/);
-  const { entries } = server.posted.at(-1)!;
-  return (id) => entries.flatMap(([name, value]): [string, string][] => (name.startsWith(nameOf(id)) ? [[name.slice(32), value]] : []));
-}
 /** A heading as GameBanana gets it. */
 const group = (at: number, name: string, ...people: [id: string, name: string, url: string, role: string][]): [string, string][] => [
   [`[${at}][group_name]`, name],
@@ -190,12 +180,14 @@ test('who made it puts the user in or out, with what they typed', async ({ page,
   await who(page, 'Someone else made it').check();
   await expect(who(page, 'Someone else made it')).toBeFocused();
   expect(await shown(page)).toEqual([['Key Authors', 'Ann']]);
-  const sent = await post(page, server);
-  expect([sent('WhoIsTheCreator'), sent('SubmissionAuthors')]).toEqual([[['', 'false']], group(1, 'Key Authors', ['', 'Ann', '', 'Models'])]);
   await page.keyboard.press('ArrowUp');
   await expect(who(page, 'I made it with others')).toBeChecked();
   await expect(crew(page, 'Key Authors').first().getByLabel('What they made or did')).toHaveValue('Code');
   expect((await post(page, server))('SubmissionAuthors')).toEqual(group(1, 'Key Authors', [String(ME), 'Sam', '', 'Code'], ['', 'Ann', '', 'Models']));
+  await who(page, 'Someone else made it').check();
+  const sent = await post(page, server);
+  expect([sent('WhoIsTheCreator'), sent('SubmissionAuthors')]).toEqual([[['', 'false']], group(1, 'Key Authors', ['', 'Ann', '', 'Models'])]);
+  await who(page, 'I made it with others').check();
 
   // Without the heading they were under, they can come back.
   await inside(head(page, 'Key Authors'), 'Remove Key Authors').click();
@@ -218,8 +210,10 @@ test('without the name of the account the credits say so, and it can be tried ag
   await goOn(page, 'credits', NOBODY);
   await who(page, 'I made it').check();
   await expect(authors(page).getByText('Your own name could not be loaded')).toBeVisible();
-  await press(page);
-  await expect(page.locator('html')).toHaveAttribute('data-test-sent', /Your own name was not loaded yet/);
+  await toStep(page, 'Check');
+  await postButton(page).click();
+  await expect(authors(page)).toContainText('Your own name was not loaded yet.');
+  expect(server.posted).toHaveLength(0);
   server.set(`Member/${ME}/ProfilePage`, { body: { _idRow: ME, _sName: 'Sam &amp; I' } });
   await inside(authors(page), 'Try again').click();
   await expect(authors(page).getByText('Your own name could not be loaded')).toHaveCount(0);
@@ -377,8 +371,9 @@ test('a pasted list shows how it is understood before it goes in, and is never l
   await expect(list).toHaveValue(LIST);
   await next(page).click();
   await expect(authors(page).getByText('Add the list you pasted, or close it.')).toBeVisible();
-  await press(page);
-  await expect(page.locator('html')).toHaveAttribute('data-test-sent', /Add the list you pasted/);
+  await toStep(page, 'Check');
+  await postButton(page).click();
+  await expect(authors(page)).toContainText('Add the list you pasted, or close it.');
   expect(server.posted).toHaveLength(0);
   await inside(works, 'Close').click();
   await expect(inside(works, 'Throw this list away?')).toBeVisible();
@@ -613,8 +608,9 @@ test('a license whose text does not load says so, can be tried again, and is nev
   await goOn(page, 'license');
   await choose(page, 'GPL 3.0');
   await expect(license(page).getByText('The text of GPL 3.0 could not be loaded. Without it you cannot post with this license.')).toBeVisible();
-  await press(page);
-  await expect(page.locator('html')).toHaveAttribute('data-test-sent', /"is":"stopped".*The text of the license could not be loaded/);
+  await toStep(page, 'Check');
+  await postButton(page).click();
+  await expect(view(page).locator('.add-lacks')).toHaveText(/It still needs License\./);
   expect(server.posted).toHaveLength(0);
   await session.send('Network.setBlockedURLs', { urls: [] });
   await inside(license(page), 'Try again').click();

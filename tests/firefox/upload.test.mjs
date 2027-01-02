@@ -6,7 +6,7 @@ import { modForm, nameOf } from '../fixtures/forms.ts';
 import { halves, heavy, look, moving, MOVING_WEBP, png, WEBP } from '../fixtures/pictures.ts';
 import { ME } from '../fixtures/posts.ts';
 import { startServer } from '../fixtures/server.ts';
-import { choose, forget } from './files.mjs';
+import { choose, forget, post } from './files.mjs';
 import { startFirefox } from './firefox.mjs';
 
 let site;
@@ -74,7 +74,7 @@ test('pictures and files keep their order, names and captions over a reload, and
   const files = { 'extra 1.5.zip': randomBytes(50), '試作 "v2".zip': randomBytes(3_000_000) };
   // Everything else is filled in.
   await ff.open('/apps/123');
-  const post = { model: 'Mod', game: { id: 3, name: 'Celeste', icon: '' }, step: 0, values: { ...LEAST, pictures: [], files: [] }, skipped: [], missing: [] };
+  const kept = { model: 'Mod', game: { id: 3, name: 'Celeste', icon: '' }, step: 0, values: { ...LEAST, pictures: [], files: [] }, skipped: [], missing: [] };
   await ff.driver.executeAsyncScript((post, me, done) => {
     const asked = indexedDB.open('bgbui', 1);
     asked.onupgradeneeded = () => asked.result.createObjectStore('drafts');
@@ -83,7 +83,7 @@ test('pictures and files keep their order, names and captions over a reload, and
       work.objectStore('drafts').put({ at: Math.floor(Date.now() / 1000), sent: false, value: post }, [me, 'New/aaaaaaaa']);
       work.oncomplete = () => (asked.result.close(), done());
     };
-  }, post, ME);
+  }, kept, ME);
 
   await ff.open('/mods/add?gameid=3&draft=aaaaaaaa#pictures');
   const names = (ends) => ends.map(([name]) => name);
@@ -107,9 +107,7 @@ test('pictures and files keep their order, names and captions over a reload, and
   await toStep(1);
   assert.deepEqual(names(await settled(2)), ['試作 "v2".zip', 'extra 1.5.zip']);
 
-  await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-post')));
-  const sent = await ff.driver.wait(() => ff.driver.executeScript(() => document.documentElement.dataset.testSent ?? null), 10_000, 'nothing was posted');
-  assert.equal(JSON.parse(sent).is, 'posted');
+  await post(ff, site);
   const entries = new Map(site.posted[0].entries);
   const valuesOf = (list, name) => list.flat().filter((one) => one.name === name).map((one) => one.value);
   const nameFor = (given) => site.arrived.find((one) => one.given.includes(given))?.name;

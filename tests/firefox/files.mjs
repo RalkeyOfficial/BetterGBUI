@@ -1,6 +1,7 @@
 import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { nameOf } from '../fixtures/forms.ts';
 import { png } from '../fixtures/pictures.ts';
 import { ME } from '../fixtures/posts.ts';
 
@@ -16,6 +17,19 @@ export async function choose(field, files, until) {
     made.forEach((file) => unlinkSync(file));
     rmdirSync(folder);
   }
+}
+
+/** Goes to Check, and clicks on Post. */
+export async function press(ff) {
+  await (await ff.inShadow('bgbui-view', '.add-steps li:last-child button')).click();
+  await (await ff.inShadow('bgbui-view', '.add-post')).click();
+}
+/** Posts what is on screen, waits for the new post, and gives what GameBanana got for a part. */
+export async function post(ff, site) {
+  await press(ff);
+  await ff.driver.wait(async () => /\/mods\/9\d{5}$/.test(await ff.driver.getCurrentUrl()), 15_000, 'the new post did not open');
+  const { entries } = site.posted.at(-1);
+  return (id) => entries.flatMap(([name, value]) => (name.startsWith(nameOf(id)) ? [[name.slice(nameOf(id).length), value]] : []));
 }
 
 /** Keeps a post with everything that is needed, as if someone stopped halfway. */

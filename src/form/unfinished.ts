@@ -1,6 +1,6 @@
 import { type Draft, draftsOf, dropDraft, keepDraft, readDrafts } from '../drafts';
 import { now } from '../ui/format';
-import { emptyValues, type PostValues } from './values';
+import { emptyValues, LONG_TEXTS, type LongText, type PostValues } from './values';
 
 /** A new post that was not sent yet. */
 export interface Unfinished {
@@ -13,6 +13,21 @@ export interface Unfinished {
   skipped: string[];
   /** Names of pictures and files that are not kept. */
   missing: string[];
+  /** Names of pictures for a text that were still on their way. */
+  pending?: Partial<Record<LongText, string[]>>;
+  /** Not there when it never went to GameBanana. */
+  went?: Went;
+}
+/** What is known of the times it went to GameBanana, to find out whether it is there. It stays, whatever the answer was. */
+export interface Went {
+  /** The first time, in seconds. */
+  at: number;
+  /** Every title it went out with. */
+  titles: string[];
+  /** Posts with such a title of which the user said they are another one. */
+  known: number[];
+  /** Whether it ever went out as private. */
+  isPrivate: boolean;
 }
 
 /** All files of one post together. */
@@ -38,9 +53,15 @@ const copied = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 /** Another version of the extension can have kept it, with more or less in it. Null when it is no post. */
 function read(value: unknown): Unfinished | null {
   if (!isObject(value) || typeof value.model !== 'string' || !isObject(value.game) || !isObject(value.values)) return null;
-  const { model, step, skipped, missing } = value;
+  const { model, step, skipped, missing, pending, went } = value;
   const game = filled(value.game, { id: 0, name: '', icon: '' });
-  return game.id ? copied({ model, game, step: filled(step, 0), values: filled(value.values, emptyValues()), skipped: textsIn(skipped), missing: textsIn(missing) }) : null;
+  return game.id
+    ? copied({
+        model, game, step: filled(step, 0), values: filled(value.values, emptyValues()), skipped: textsIn(skipped), missing: textsIn(missing),
+        ...(isObject(pending) && { pending: Object.fromEntries(LONG_TEXTS.flatMap((of) => (textsIn(pending[of]).length ? [[of, textsIn(pending[of])]] : []))) }),
+        ...(isObject(went) && { went: { at: filled(went.at, 0), titles: textsIn(went.titles), known: Array.isArray(went.known) ? went.known.filter((one) => typeof one === 'number') : [], isPrivate: went.isPrivate === true } }),
+      })
+    : null;
 }
 
 /** With the time it went to GameBanana without an answer, or 0. False when the browser keeps nothing. */

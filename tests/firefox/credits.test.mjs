@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { Key } from 'selenium-webdriver';
 import { LEAST } from '../fixtures/filled.ts';
-import { nameOf } from '../fixtures/forms.ts';
 import { ME } from '../fixtures/posts.ts';
 import { startServer } from '../fixtures/server.ts';
-import { begin, forget } from './files.mjs';
+import { begin, forget, post } from './files.mjs';
 import { startFirefox } from './firefox.mjs';
 
 let site;
@@ -41,13 +40,6 @@ const SAM = person('p', 'Sam', { member: ME, me: true });
 /** Every heading with its people, as they are on screen. */
 const shown = () => ff.driver.executeScript(() => [...document.querySelector('bgbui-view').shadowRoot.querySelectorAll('.add-heads > section')].map((one) => [one.ariaLabel, ...[...one.querySelectorAll('.add-crew > li')].map((each) => each.ariaLabel)]));
 
-/** Posts what is on screen, and gives what GameBanana got for a part. */
-async function post() {
-  await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-post')));
-  assert.equal(JSON.parse(await until(() => document.documentElement.dataset.testSent ?? null, 'nothing came of it')).is, 'posted');
-  const { entries } = site.posted.at(-1);
-  return (id) => entries.flatMap(([name, value]) => (name.startsWith(nameOf(id)) ? [[name.slice(nameOf(id).length), value]] : []));
-}
 const group = (at, name, ...people) => [
   [`[${at}][group_name]`, name],
   ...people.flatMap(([id, name, url, role]) => [[`[${at}][author_userids][]`, id], [`[${at}][author_names][]`, name], [`[${at}][author_offsite_urls][]`, url], [`[${at}][author_roles][]`, role]]),
@@ -79,7 +71,7 @@ test('the credits of a whole post and the long text of a license arrive as they 
   await until(() => document.querySelector('bgbui-view').shadowRoot.querySelector('.add-license-text')?.textContent.includes('END OF TERMS AND CONDITIONS'), 'the text of the license did not come');
   await click(await inForm('.add-rights li:nth-child(6) input[value="no"]'));
 
-  const sent = await post();
+  const sent = await post(ff, site);
   assert.deepEqual(sent('WhoIsTheCreator'), [['', 'true']]);
   assert.deepEqual(sent('SubmissionAuthors'), [
     ...group(1, 'Key Authors', [String(ME), 'Sam', '', 'Code'], ['502', 'MikaRigs <3', '', '']),
@@ -115,6 +107,6 @@ test('people are dragged with the mouse, also to another heading', async () => {
   // That made a new row of it, and after that another one can be dragged.
   await drag('Cy', 'Di');
   assert.deepEqual(await shown(), [['Key Authors', 'yourself', 'Bo'], ['Contributors', 'Ann', 'Di', 'Cy']]);
-  const sent = await post();
+  const sent = await post(ff, site);
   assert.deepEqual(sent('SubmissionAuthors').filter(([ending]) => /group|names/.test(ending)).map(([, value]) => value), ['Key Authors', 'Sam', 'Bo', 'Contributors', 'Ann', 'Di', 'Cy']);
 });

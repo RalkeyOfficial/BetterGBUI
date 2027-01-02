@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Key } from 'selenium-webdriver';
 import { LEAST } from '../fixtures/filled.ts';
-import { nameOf } from '../fixtures/forms.ts';
 import { startServer } from '../fixtures/server.ts';
-import { begin, forget } from './files.mjs';
+import { begin, forget, post } from './files.mjs';
 import { startFirefox } from './firefox.mjs';
 
 let site;
@@ -47,11 +46,7 @@ test('a requirement, a category and a tag arrive as they were filled in', async 
   // One that is clicked while another was not added yet.
   await (await button('.upd-chips', 'Blender')).click();
   await button('.add-chosen-tags', 'Remove Software Used: Blender');
-  await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-post')));
-  assert.deepEqual(JSON.parse(await until(() => document.documentElement.dataset.testSent ?? null, 'nothing came of it')), { is: 'posted', id: 900001 });
-
-  const { entries } = site.posted[0];
-  const of = (id) => entries.flatMap(([name, value]) => (name.startsWith(nameOf(id)) ? [[name.slice(nameOf(id).length), value]] : []));
+  const of = await post(ff, site);
   assert.deepEqual(of('Requirements'), [['[_aDescriptions][]', 'Loader'], ['[_aUrls][]', 'https://loader.example/get'], ['[_aActions][]', '2'], ['[_aActionRecommendations][]', '1']]);
   assert.deepEqual(of('Tags'), [['[]', 'Software Used: My Own Little Program'], ['[]', 'Software Used: Blender']]);
   assert.deepEqual(of('Category'), [['', '3'], ['_chld', '20']]);

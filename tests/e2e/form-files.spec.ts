@@ -9,6 +9,7 @@ import { png, WEBP } from '../fixtures/pictures.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { expect, faint, SITE, test } from './extension';
+import { isPosted, press } from './posting';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const part = (page: Page, name: string) => view(page).getByRole('region', { name, exact: true });
@@ -78,14 +79,11 @@ function postedOf(server: FakeSite) {
     }),
   };
 }
-async function post(page: Page): Promise<object> {
-  await page.evaluate(() => {
-    delete document.documentElement.dataset.testSent;
-    document.dispatchEvent(new Event('bgbui:test-post'));
-  });
-  await page.waitForFunction(() => document.documentElement.dataset.testSent);
-  return page.evaluate(() => JSON.parse(document.documentElement.dataset.testSent!));
+async function post(page: Page): Promise<void> {
+  await press(page);
+  await isPosted(page);
 }
+const leaving = (page: Page) => view(page).getByRole('dialog', { name: 'Leave this page?' });
 const slowly = (server: FakeSite, ms: number) => ['/responders/jfu', '/responders/jfuare'].forEach((path) => server.set(path, { delayMs: ms }));
 /** What the browser asks the visitor, which gets this answer. */
 function answering(page: Page, yes: boolean): string[] {
@@ -146,7 +144,7 @@ test('ten pictures of which the last one on screen arrives first are posted as t
   await toStep(page, 'Files');
   await zone(page).setInputFiles(zip('mod-1.2.zip'));
   // Before all of it is there.
-  expect(await post(page)).toEqual({ is: 'posted', id: 900001 });
+  await post(page);
   expect(server.arrived.filter(({ kind }) => kind === 'picture').map(({ name }) => name)).toEqual(names);
   expect(postedOf(server)).toEqual({ pictures: turned.map((name) => [name, `Caption ${parseInt(name)}`]), files: [['mod-1.2.zip', '', '1.2']] });
 });
@@ -169,13 +167,14 @@ test('pictures are moved, removed and added while others upload, and two have th
   expect(onScreen).toEqual(['The first b', 'The second b', '']);
   await toStep(page, 'Files');
   await zone(page).setInputFiles([zip('mod.zip')]);
-  expect(await post(page)).toMatchObject({ is: 'posted' });
+  await expect.poll(() => keptFiles(page)).toEqual(['b.png', 'b.png', 'd.png', 'mod.zip']);
+  await post(page);
+  expect(await keptFiles(page)).toEqual([]);
   expect(postedOf(server).pictures).toEqual([['b.png', 'The first b'], ['b.png', 'The second b'], ['d.png', '']]);
   // The names are the same, so look at what is in them.
   const tickets = JSON.parse(new Map(server.posted[0]!.entries).get(nameOf('Screenshots'))!).filter((one: { name: string }) => one.name === '_sTicketId').map((one: { value: string }) => one.value);
   const bytesOf = (ticket: string) => server.arrived.find(({ given }) => given[0] === ticket)!.bytes;
   expect([2, 5, 4].map((at, i) => bytesOf(tickets[i]).equals(shot('', at).buffer))).toEqual([true, true, true]);
-  expect(await keptFiles(page)).toEqual(['b.png', 'b.png', 'd.png', 'mod.zip']);
 });
 
 test('a reload in between keeps the order, the names and what was typed, and uploads again', async ({ page, server }) => {
@@ -200,7 +199,7 @@ test('a reload in between keeps the order, the names and what was typed, and upl
   server.arrived.length = 0;
   await toStep(page, 'Files');
   await expect(fileNames(page)).toHaveText(['試作 "v2".zip', 'extra 1.5.zip']);
-  expect(await post(page)).toMatchObject({ is: 'posted' });
+  await post(page);
   expect(postedOf(server)).toEqual({ pictures: [['before.png', ''], ['after.png', 'After "it"']], files: [['試作 "v2".zip', 'Everything', '2'], ['extra 1.5.zip', '', '1.5']] });
   const big = server.arrived.find(({ name }) => name.startsWith('試作'))!;
   expect(big.bytes.equals(zip('試作 "v2".zip', 3_000_000).buffer)).toBe(true);
@@ -228,7 +227,7 @@ test('what was not kept is named, and keeps its place, caption and description w
   await expect(row(page, 'mod-1.2.zip')).toContainText('40 B');
   await expect(row(page, 'mod-1.2.zip')).toBeFocused();
   await expect(foot(page)).toContainText('Everything that is needed is there');
-  expect(await post(page)).toMatchObject({ is: 'posted' });
+  await post(page);
   expect(postedOf(server)).toEqual({ pictures: [['new large.png', 'Close by'], ['other.png', 'Far away'], ['another.png', '']], files: [['mod-1.2.zip', 'Without the hat', '1.2']] });
 });
 
@@ -460,15 +459,16 @@ test('leaving during an upload asks first, and not after it', async ({ page, ser
   const questions = answering(page, false);
   const leave = () => view(page).getByRole('link', { name: 'Change game' }).click();
   await leave();
-  expect(questions).toEqual(['Your files are still being uploaded, and that starts again when you come back. Leave anyway?']);
+  await expect(leaving(page)).toContainText('Your files are still being uploaded, and that starts again when you come back.');
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
   await expect(page).toHaveURL(/#files$/);
   await page.evaluate(() => setTimeout(() => location.reload()));
-  await expect.poll(() => questions.length).toBe(2);
-  expect(questions[1]).toBe('beforeunload');
+  await expect.poll(() => questions.length).toBe(1);
+  expect(questions[0]).toBe('beforeunload');
   await settled(page);
   await leave();
   await expect(page).toHaveURL(`${SITE}/add`);
-  expect(questions).toHaveLength(2);
+  expect(questions).toHaveLength(1);
 });
 
 test('links get what is missing in front, and what is no address says so', async ({ page, server }) => {
@@ -502,7 +502,7 @@ test('links get what is missing in front, and what is no address says so', async
   expect([places.length, places[1]![0]! - places[0]![0]!]).toEqual([2, 0]);
   expect(places[1]![1]).toBeGreaterThan(places[0]![1]!);
   await zone(page).setInputFiles([zip('a.zip')]);
-  expect(await post(page)).toMatchObject({ is: 'posted' });
+  await post(page);
   const sent = server.posted[0]!.entries.filter(([name]) => name.startsWith(nameOf('AlternateFileSources')) || name.startsWith(nameOf('EmbeddedMedia'))).map(([, value]) => value);
   expect(sent).toEqual(['https://youtu.be/acY0lgw8T2E', 'https://github.com/someone/mod', 'GitHub']);
 });
@@ -517,10 +517,10 @@ test('a file that is too large to keep says so, and leaving asks', async ({ page
   await page.route('**/responders/jfuare', () => {});
   await zone(page).setInputFiles([path]);
   await expect(part(page, 'Files')).toContainText('There is no room in this browser to keep huge.zip with your post.');
-  const questions = answering(page, true);
   await view(page).getByRole('link', { name: 'Change game' }).click();
+  await expect(leaving(page)).toContainText('There is no room in this browser to keep huge.zip, so you have to choose it again when you come back.');
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(`${SITE}/add`);
-  expect(questions).toEqual(['There is no room in this browser to keep huge.zip, so you have to choose it again when you come back. Leave anyway?']);
   await view(page).getByRole('link', { name: /^Go on/ }).click();
   await expect(row(page, 'huge.zip')).toContainText('Your browser did not keep this one.');
 });

@@ -81,6 +81,15 @@ test('each account only sees its own, the newest first', async () => {
   expect(await names(OTHER, 'aaaaaaaa')).toEqual([]);
 });
 
+test('when it went out and what was still on its way is kept with it', async () => {
+  const went = { at: 7, titles: ['Ellen'], known: [3], isPrivate: true };
+  const all = { ...post('Ellen 2'), went, pending: { body: ['a.png'] } };
+  await keepUnfinished(MAKER, 'aaaaaaaa', all);
+  expect((await listUnfinished(MAKER))[0]!.post).toEqual(all);
+  await keep(MAKER, 'aaaaaaaa', { ...post(), went: { at: 7, titles: 'Ellen', known: [3, 'x'] }, pending: { body: 'a.png', mood: ['x'] } });
+  expect((await listUnfinished(MAKER))[0]!.post).toEqual({ ...post(), went: { at: 7, titles: [], known: [3], isPrivate: false }, pending: {} });
+});
+
 test('one from another version gets what it lacks, and keeps what is new in it', async () => {
   await keep(MAKER, 'aaaaaaaa', { model: 'Mod', game: { id: 7 }, values: { title: 'Later', tags: 'none', license: { id: 'gpl3' }, ai: { art: 'no' }, mood: 'good' } });
   const [found] = await listUnfinished(MAKER);

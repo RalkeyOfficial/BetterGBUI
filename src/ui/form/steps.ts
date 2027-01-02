@@ -6,8 +6,14 @@ import { isRequired, type PartKey, PARTS, STEPS } from './parts';
 export const CHECK = STEPS.length - 1;
 /** Who can see the post. It belongs to Check and not to a part of its own. */
 export const ACCESS = 'Status';
+/** The values of GameBanana for that. */
+export const PUBLIC = '0';
+export const PRIVATE = '2';
 
-export const stepOf = (part: PartKey): number => STEPS.findIndex(({ parts }) => parts.includes(part));
+export const isOurs = (id: string): id is PartKey => Object.hasOwn(PARTS, id);
+const SETTINGS = STEPS.findIndex(({ title }) => title === 'Settings');
+/** Of a part of ours, or of one of GameBanana by its id. Those we do not know are in Settings. */
+export const stepOf = (id: string): number => (isOurs(id) ? STEPS.findIndex(({ parts }) => parts.includes(id)) : id === ACCESS ? CHECK : SETTINGS);
 export const hashOf = (step: number): string => `#${STEPS[step]!.title.toLowerCase()}`;
 
 /** What stands behind the `#` of an address: a step, or the id of a part of GameBanana, such as `#Requirements`. */

@@ -1,7 +1,8 @@
 import { computed, type ComputedRef, inject, type InjectionKey, onMounted, onScopeDispose, provide, reactive, ref, type Ref, shallowRef, type ShallowRef, watch } from 'vue';
 import type { FormCopy } from '../../form/copy';
 import { FormGone, FormRefused, openForm } from '../../form/frame';
-import { dropUnfinished, keepUnfinished, type Unfinished } from '../../form/unfinished';
+import { licenseOf, licenseText } from '../../form/licenses';
+import { dropUnfinished, keepUnfinished, type Unfinished, type Went } from '../../form/unfinished';
 import { emptyValues, type PostValues } from '../../form/values';
 import { strange, type Uploaded } from '../../form/write';
 import { parseView, viewHref } from '../../mode';
@@ -9,13 +10,15 @@ import { sectionOf } from '../../nav/sections';
 import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import { account, reloadAccount } from '../account';
+import { useLoad } from '../browse/useLoad';
 import { goTo, guardLeaving, setAddress, useAddress } from '../views/router';
-import { answerOf, missing, PARTS, type PartKey, STEPS, stopped, wanted } from './parts';
+import { answerOf, PARTS, type PartKey, STEPS } from './parts';
 import { CHECK, hashOf, isEmpty, placeAt, stepOf } from './steps';
 import { nameOfWay, useCategory } from './useCategory';
 import { useFiles } from './useFiles';
 import { useMe } from './useMe';
 import { usePictures } from './usePictures';
+import { type Todo, useTodo } from './useTodo';
 import { useUploads } from './useUploads';
 
 export interface FormState {
@@ -41,8 +44,8 @@ export interface FormState {
   self: ReturnType<typeof useMe>;
   /** What is filled in for a part, in one line. */
   shown(part: PartKey): string;
-  /** Opens a part, wherever it is. */
-  go(part: PartKey): void;
+  /** Opens a part of ours, or one of GameBanana by its id, wherever it is. */
+  go(id: string): void;
 }
 
 /** What came of opening GameBanana's form. */
@@ -54,6 +57,8 @@ export interface Form extends FormState {
   draft: string;
   /** When it went to GameBanana without an answer, or 0. */
   sentAt: Ref<number>;
+  /** Every time it went there, whatever the answer was, or null. */
+  went: Ref<Went | null>;
   /** Names of pictures and files that could not be kept. */
   lost: Ref<string[]>;
   opening: ShallowRef<Opening>;
@@ -65,15 +70,15 @@ export interface Form extends FormState {
   advice: ComputedRef<{ part: PartKey; why: string }[]>;
   /** Why a part in `open` is there. */
   whyOf(part: PartKey): string;
-  /** What a part in `open` still needs in a few words, such as "a title". */
-  needOf(part: PartKey): string;
+  /** Everything that is open, also what is not in a part of ours. What stops the post comes first. */
+  todo: ComputedRef<Todo[]>;
   /** Steps that were on screen, and those someone wanted to go on from. */
   seen: Set<number>;
   tried: Set<number>;
   /** Parts of one line that are open. */
   unfolded: Set<string>;
   /** The part to go to. Another object each time, so that it can be the same one again. */
-  target: ShallowRef<{ part: PartKey } | null>;
+  target: ShallowRef<{ part: string } | null>;
   /** Whether "Before you go on" is there. */
   asking: Ref<boolean>;
   /** Whether the browser has all of it. Null as long as there is nothing to keep. */
@@ -84,8 +89,14 @@ export interface Form extends FormState {
   uploaded(): Promise<Uploaded>;
   /** Why leaving the page now is a problem, in a sentence, or empty. */
   whyStay(): string;
-  /** Asks the visitor when it is a problem. */
-  mayLeave(): boolean;
+  /** Whether the page can be left now. If not, the visitor is asked, and `go` comes after a yes. */
+  mayLeave(go: () => void): boolean;
+  /** The question on screen about leaving. */
+  leaving: ShallowRef<{ why: string; go: () => void } | null>;
+  /** The yes to that. */
+  leaveNow(): void;
+  /** Gives the reasons to stay that come before all others, or an empty one. */
+  staying: ShallowRef<() => string>;
   /** Removes what is kept. Nothing is kept after that. */
   forget(): Promise<boolean>;
 }
@@ -134,13 +145,15 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const skipped = ref(found?.post.skipped ?? []);
   const lost = ref(found?.post.missing ?? []);
   const sentAt = ref(found?.sentAt ?? 0);
+  const went = ref<Went | null>(found?.post.went ?? (sentAt.value ? { at: sentAt.value, titles: [values.value.title], known: [], isPrivate: false } : null));
+  const pictures = usePictures(values, found?.post.pending);
 
   const at = ref(Math.min(Math.max(found?.post.step ?? 0, 0), CHECK));
   const seen = reactive(new Set(found ? Array.from({ length: at.value + 1 }, (_, i) => i) : []));
   const tried = reactive(new Set<number>());
   // What was not done yet has to be in sight.
   const unfolded = reactive(new Set<string>(values.value.typedTag ? ['tags'] : []));
-  const target = shallowRef<{ part: PartKey } | null>(null);
+  const target = shallowRef<{ part: string } | null>(null);
   const asking = ref(false);
 
   const kept = ref<boolean | null>(found ? true : null);
@@ -154,7 +167,8 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     isDirty = false;
     hasBegun ||= !isEmpty(values.value);
     if (!hasBegun) return;
-    const post = { model, game, step: at.value, values: values.value, skipped: skipped.value, missing: lost.value };
+    const pending = pictures.waiting.value;
+    const post: Unfinished = { model, game, step: at.value, values: values.value, skipped: skipped.value, missing: lost.value, ...(Object.keys(pending).length && { pending }), ...(went.value && { went: went.value }) };
     keeping = keepUnfinished(me, draft, post, sentAt.value).then((worked) => {
       if (isOver) return worked;
       kept.value = worked;
@@ -175,7 +189,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     if (!isDirty) queueMicrotask(keep);
     isDirty = true;
   }
-  watch([values, skipped, lost, sentAt, game], change, { deep: true, flush: 'sync' });
+  watch([values, skipped, lost, sentAt, went, pictures.waiting, game], change, { deep: true, flush: 'sync' });
   watch(at, change, { flush: 'sync' });
   function forget(): Promise<boolean> {
     isOver = true;
@@ -196,7 +210,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     const url = placeOf(at.value);
     if (isHere(address.value) && url.href !== address.value.href) setAddress(url);
   }
-  function unfold(part: PartKey): void {
+  function unfold(part: string): void {
     unfolded.add(part);
     target.value = { part };
   }
@@ -215,7 +229,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     seen.add(step);
   }, { immediate: true });
   const step = computed({ get: () => at.value, set: (to) => goTo(placeOf(to).href) });
-  function go(part: PartKey): void {
+  function go(part: string): void {
     asking.value = false;
     unfold(part);
     if (stepOf(part) !== at.value) step.value = stepOf(part);
@@ -277,12 +291,13 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const shown = (part: PartKey) => (part === 'category' && nameOfWay(category.path.value)) || PARTS[part].shown(values.value, copy.value);
 
   const self = useMe(me, values, () => ['Credits', 'License'].includes(STEPS[at.value]!.title) || values.value.credits.some(({ people }) => people.some((one) => one.me && !one.name)));
-  const pictures = usePictures(values);
   const limits = () => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null);
   const attached = useFiles({ account: me, draft, values, lost, found: found?.files ?? new Map(), limits, isLoading: () => opening.value.is === 'loading', uploads: useUploads(limits) });
   /** What it looks at has to be reactive, because the browser is only told when the answer changes. */
   function whyStay(): string {
-    if (isOver) return '';
+    if (isOver || isFree) return '';
+    const first = staying.value();
+    if (first) return first;
     if (kept.value === false && !isEmpty(values.value)) return 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.';
     if (pictures.isBusy()) return 'A picture for your text is still being uploaded, so it is gone when you leave.';
     const unkept = [...attached.unkept('file'), ...attached.unkept('picture')];
@@ -290,11 +305,23 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     if (attached.isBusy.value) return 'Your files are still being uploaded, and that starts again when you come back.';
     return '';
   }
-  function mayLeave(): boolean {
+  const staying = shallowRef(() => '');
+  /** The visitor wants to go, whatever is lost. */
+  let isFree = false;
+  const leaving = shallowRef<{ why: string; go: () => void } | null>(null);
+  function mayLeave(go: () => void): boolean {
     const why = whyStay();
-    return !why || confirm(`${why} Leave anyway?`);
+    if (why) leaving.value = { why, go };
+    return !why;
   }
-  const unguard = guardLeaving((to) => isHere(to) || mayLeave());
+  function leaveNow(): void {
+    const go = leaving.value?.go;
+    leaving.value = null;
+    isFree = true;
+    window.removeEventListener('beforeunload', stopClosing);
+    go?.();
+  }
+  const unguard = guardLeaving((to, go) => (to !== null && isHere(to)) || mayLeave(go));
   function stopClosing(event: BeforeUnloadEvent): void {
     event.preventDefault();
     // Chrome before 119 only looks at this.
@@ -313,16 +340,21 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, stay, true);
   });
 
-  const stuckIn = (part: PartKey) => (part === 'files' ? attached.stuck('file') : part === 'pics' ? attached.stuck('picture') : '');
-  const open = computed(() => {
-    const empty = missing(values.value, copy.value);
-    return STEPS.flatMap(({ parts }) => parts).filter((part) => empty.includes(part) || stuckIn(part));
-  });
-  const advice = computed(() => wanted(values.value, [], copy.value).filter(({ part }) => !open.value.includes(part)));
-  const needOf = (part: PartKey) => (stuckIn(part) ? '' : PARTS[part].need) || PARTS[part].title;
-  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${needOf(part)}.`;
+  const year = new Date().getFullYear();
+  /** The same one as in the field of the license. */
+  const long = useLoad(() => licenseText(values.value.license.id, '', year), () => keys.kept('license', values.value.license.id), () => licenseOf(values.value.license.id)?.text === null);
+  /** The license without its text. Trying again does not make it better until the text is there. */
+  const textless = ref('');
+  watch(long.failed, (has) => has && (textless.value = values.value.license.id), { immediate: true });
+  function stuckIn(part: PartKey): string {
+    if (part === 'files') return attached.stuck('file');
+    if (part === 'pics') return attached.stuck('picture');
+    if (part === 'category' && category.isLost.value) return 'GameBanana no longer has this category. Choose another one.';
+    return part === 'license' && textless.value === values.value.license.id && textless.value && !long.data.value ? 'The text of this license could not be loaded. Try again there, or choose another one.' : '';
+  }
+  const { open, advice, whyOf, todo } = useTodo({ values, copy, said, stuckIn, refused: (of) => pictures.states[of].refused });
 
-  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, copy, opening, reopen, step, said, attached, pictures, category, self, shown, go, open, advice, whyOf, needOf, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, forget };
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, went, copy, opening, reopen, step, said, attached, pictures, category, self, shown, go, open, advice, whyOf, todo, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, leaving, leaveNow, staying, forget };
   provide(FORM, form);
   return form;
 }

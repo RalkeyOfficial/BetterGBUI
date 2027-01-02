@@ -341,3 +341,31 @@ test('looking for it that fails is not the same as finding nothing', async () =>
   stubFetch({ 'Member/5/Submissions/Sublog': json({}, 500) });
   await expect(findPost(5, 'Mod', 'Green', NOW)).rejects.toMatchObject({ kind: 'http', status: 500 });
 });
+
+test('it is found by any title it went out with, and what is known to be another post is passed over', async () => {
+  list(mine(9, 'Later'), mine(8, 'Green'), mine(7, 'First'));
+  expect(await findPost(5, 'Mod', ['First', 'Green'], NOW)).toEqual({ id: 8, sure: true });
+  expect(await findPost(5, 'Mod', ['First', 'Green'], NOW, [8])).toEqual({ id: 7, sure: true });
+  expect(await findPost(5, 'Mod', ['First', 'Green'], NOW, [8, 7])).toBeNull();
+});
+
+/** A list of several pages, of which every one is full. */
+const pages = (...all: object[][]) => {
+  const fetch = vi.fn(async (url: string) => {
+    const page = Number(new URL(url).searchParams.get('_nPage'));
+    return new Response(JSON.stringify({ _aMetadata: { _nRecordCount: 99, _bIsComplete: page >= all.length }, _aRecords: all[page - 1] ?? [] }));
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+};
+test('someone who posted a lot since then is looked through up to that time, and no further', async () => {
+  const day = 86_400;
+  const fetch = pages([mine(9, 'a', NOW + 3 * day), mine(8, 'b', NOW + 2 * day)], [mine(7, 'c', NOW + day), mine(6, 'Green', NOW + 1)], [mine(5, 'd', NOW - day)]);
+  expect(await findPost(5, 'Mod', 'Green', NOW)).toEqual({ id: 6, sure: true });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await findPost(5, 'Mod', 'Green', NOW + 2.5 * day)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(3);
+  const endless = pages(...Array.from({ length: 50 }, (_, i) => [mine(1000 - i, 'x', NOW + day)]));
+  await expect(findPost(5, 'Mod', 'Green', NOW)).rejects.toThrow();
+  expect(endless.mock.calls.length).toBeLessThanOrEqual(10);
+});

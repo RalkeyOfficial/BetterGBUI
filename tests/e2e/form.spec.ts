@@ -91,6 +91,8 @@ function answering(page: Page, yes: boolean): string[] {
   });
   return questions;
 }
+/** Our own question before leaving. */
+const leaving = (page: Page) => view(page).getByRole('dialog', { name: 'Leave this page?' });
 /** For someone who can put pictures in a text. */
 function withPictures(server: FakeSite): void {
   const config = fixture('Member/UiConfig');
@@ -133,8 +135,10 @@ test('the page says where the mod goes, and has every step with what belongs in 
     Credits: [['Authors', 'Is this a port?', 'AI Usage'], ['Contributing Studios']],
     License: [['License'], ['Paid Content']],
     Settings: [[], ['Comments Mode', 'Comment Instructions', 'Issues', 'Donations', 'Donate Ripe Promo', 'Table Of Contents', 'Jam', 'Needs an unlock']],
-    Check: [[], []],
+    Check: [[], ['Issues', 'Donations', 'Donate Ripe Promo', 'Jam', 'Needs an unlock']],
   });
+  await expect(view(page).getByRole('button', { name: 'Post', exact: true })).toHaveCount(1);
+  await toStep(page, 'Settings');
   await expect(view(page).getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
 });
 
@@ -329,9 +333,19 @@ test('Check names all that is missing, and what would make it better', async ({ 
   const list = view(page).locator('.add-open li');
   await expect(list.locator('b')).toHaveText(['Files', 'Screenshots', 'Mod Title', 'Category', 'Body', 'Authors', 'Is this a port?', 'AI Usage', 'Version', 'Requirements', 'Installation Instructions', 'Subtitle', 'Content Ratings', 'License']);
   await expect(view(page).getByRole('heading', { name: 'Not ready yet' })).toBeVisible();
+  const box = view(page).getByRole('dialog', { name: 'Subtitle' });
   await button(page, 'Fill in Subtitle').click();
-  await expect(text(page, 'Subtitle')).toBeFocused();
-  await expect(page).toHaveURL(/#text$/);
+  await expect(box.getByRole('textbox', { name: 'Subtitle' })).toBeFocused();
+  await expect(page).toHaveURL(/#check$/);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(button(page, 'Fill in Subtitle')).toBeFocused();
+  // Without the line that opened it, the focus goes to the same part of the post.
+  await button(page, 'Fill in Subtitle').click();
+  await page.keyboard.type('In her work clothes');
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect(list.locator('b').filter({ hasText: 'Subtitle' })).toHaveCount(0);
+  await expect(button(page, 'Change Subtitle: In her work clothes')).toBeFocused();
 });
 
 test('someone types before the form of GameBanana is there, and nothing moves under their hands', async ({ page, server }) => {
@@ -689,7 +703,6 @@ test('a field says by itself what its part says about it', async ({ page }) => {
 });
 
 test('leaving asks first when the browser keeps nothing', async ({ page }) => {
-  const LOST = 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave. Leave anyway?';
   await page.goto('/games', { waitUntil: 'commit' });
   await open(page);
   await expect(version(page)).toBeVisible();
@@ -698,7 +711,7 @@ test('leaving asks first when the browser keeps nothing', async ({ page }) => {
   await page.goBack({ waitUntil: 'commit' });
   await expect(version(page)).toBeVisible();
   await keepNothing(page);
-  let asked = answering(page, false);
+  const asked = answering(page, false);
   await version(page).fill('1.0');
   await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana');
 
@@ -706,42 +719,95 @@ test('leaving asks first when the browser keeps nothing', async ({ page }) => {
   await toStep(page, 'Text');
   await page.goBack({ waitUntil: 'commit' });
   await expect(version(page)).toHaveValue('1.0');
-  expect(asked).toEqual([]);
+  await expect(leaving(page)).toHaveCount(0);
 
   await link(page, 'Change game').click();
-  expect(asked).toEqual([LOST]);
+  await expect(leaving(page)).toContainText('This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.');
+  await expect(leaving(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+  await expect(leaving(page)).toHaveCount(0);
   await expect(version(page)).toHaveValue('1.0');
   await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+  // Closing or reloading the tab is for the browser to ask.
+  expect(asked).toEqual([]);
   await page.evaluate(() => location.reload()).catch(() => {});
-  await expect.poll(() => asked).toEqual([LOST, 'beforeunload']);
+  await expect.poll(() => asked).toEqual(['beforeunload']);
   await expect(version(page)).toHaveValue('1.0');
 
-  asked = answering(page, true);
   await link(page, 'Change game').click();
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
   await expect(version(page)).toHaveCount(0);
   await expect(page).toHaveURL(`${SITE}/add`);
-  expect(asked).toEqual([LOST]);
   // Nothing is asked once the form is gone.
   await page.reload({ waitUntil: 'commit' });
-  expect(asked).toEqual([LOST]);
+  expect(asked).toEqual(['beforeunload']);
 });
 
-test('Back to another page of ours asks too, and the form keeps its address when the answer is no', async ({ page }) => {
-  await page.goto('/add?gameid=3', { waitUntil: 'commit' });
+/** The form between two other pages of ours, with something in it that is gone after leaving. */
+async function between(page: Page): Promise<void> {
+  await page.goto('/add', { waitUntil: 'commit' });
+  await view(page).locator('.add-games a').filter({ hasText: 'Celeste' }).first().click();
+  await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
   await view(page).getByRole('link', { name: /^Mod / }).click();
+  await expect(version(page)).toBeVisible();
+  await link(page, 'Change game').click();
+  await expect(page).toHaveURL(`${SITE}/add`);
+  await page.evaluate(() => history.back());
   await expect(version(page)).toBeVisible();
   await keepNothing(page);
   await version(page).fill('1.0');
   await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana');
-  const asked = answering(page, false);
-  await page.goBack({ waitUntil: 'commit' });
-  await expect.poll(() => asked.length).toBe(1);
-  await expect(version(page)).toHaveValue('1.0');
+}
+
+test('Back and Forward ask too, and nothing in the history is lost when the answer is no', async ({ page }) => {
+  await between(page);
+  const places = await page.evaluate(() => history.length);
+  for (const way of ['forward', 'back'] as const) {
+    await page.evaluate((way) => history[way](), way);
+    await expect(leaving(page)).toBeVisible();
+    await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+    await page.keyboard.press('Escape');
+    await expect(leaving(page)).toHaveCount(0);
+    await expect(version(page)).toHaveValue('1.0');
+  }
+  expect(await page.evaluate(() => history.length)).toBe(places);
+  // Twice in a row is still one question.
+  await page.evaluate(() => (history.back(), setTimeout(() => history.back(), 20)));
+  await expect(leaving(page)).toHaveCount(1);
   await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
-  answering(page, true);
-  await page.goBack({ waitUntil: 'commit' });
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+
+  await page.evaluate(() => history.forward());
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
+  await expect(version(page)).toHaveCount(0);
+  await expect(page).toHaveURL(`${SITE}/add`);
+  await page.evaluate(() => history.back());
+  await expect(version(page)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
+});
+
+test('leaving with Back after a yes goes to the page that was asked for', async ({ page }) => {
+  await between(page);
+  await page.evaluate(() => history.back());
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
   await expect(version(page)).toHaveCount(0);
   await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
+  await page.evaluate(() => history.go(2));
+  await expect(page).toHaveURL(`${SITE}/add`);
+});
+
+test("GameBanana's own page is only chosen once someone really leaves", async ({ page }) => {
+  await between(page);
+  const original = async () => {
+    await page.locator('bgbui-bar').getByRole('button', { name: /^Your account/ }).click();
+    await page.locator('bgbui-bar').getByRole('button', { name: 'View original page' }).click();
+  };
+  await original();
+  await expect(leaving(page)).toBeVisible();
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+  await expect(version(page)).toHaveValue('1.0');
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('original');
 });
 
 test('a browser that keeps nothing says so, and typing goes on', async ({ page }) => {
@@ -820,7 +886,7 @@ test('on a narrow phone nothing sticks out, and everything can be read', async (
     await expect(heading(page, name)).toBeVisible();
     await expect(steps(page).locator('[aria-current="step"]')).toBeInViewport({ ratio: 0.99 });
     if (name === 'Settings') await expect(row(page, 'Jam')).toBeVisible();
-    for (const fold of await view(page).locator('.upd-fold > button').all()) await fold.click();
+    if (name !== 'Check') for (const fold of await view(page).locator('.upd-fold > button').all()) await fold.click();
     await look();
     // The end of the page is not behind the bar.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

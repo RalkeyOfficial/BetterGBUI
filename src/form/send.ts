@@ -139,15 +139,24 @@ export async function sendPost(ask: Ask, signal: AbortSignal): Promise<Sent> {
 
 const inOneLine = (title: string) => title.replace(/\s+/g, ' ').trim();
 
+/** Far more than anyone posts in the time a draft is kept. */
+const MOST_PAGES = 10;
+
 /**
- * A new post of this member with this title. `sure` is false when it is a little older than `since`, which is in seconds: the clock can be off, or it is an earlier post.
- * GameBanana may leave private ones out, so null does not say that there is none.
+ * A new post of this member with this title, or one of these. `sure` is false when it is a little older than `since`, which is in seconds: the clock can be off, or it is an earlier post.
+ * Passes over those of which the number is known already. GameBanana may leave private ones out, so null does not say that there is none. Rejects when it could not look at all of them.
  */
-export async function findPost(account: number, model: string, title: string, since: number): Promise<{ id: number; sure: boolean } | null> {
-  const titles = [title, plainName(title)].map(inOneLine);
-  const { items } = await sublog(account, { sort: 'date', down: true, name: '' })(1);
-  const same = items.filter((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && titles.includes(inOneLine(one.name)));
+export async function findPost(account: number, model: string, title: string | string[], since: number, known: number[] = []): Promise<{ id: number; sure: boolean } | null> {
+  const titles = [title].flat().flatMap((one) => [one, plainName(one)]).map(inOneLine);
   const isSure = (one: { added: number }) => one.added >= since;
-  const found = same.find(isSure) ?? same[0];
-  return found ? { id: found.id, sure: isSure(found) } : null;
+  let older: { id: number } | undefined;
+  for (let page = 1; page <= MOST_PAGES; page++) {
+    const { items, done } = await sublog(account, { sort: 'date', down: true, name: '' })(page);
+    const same = items.filter((one) => one.model === model && one.added >= since - CLOCK_IS_OFF && !known.includes(one.id) && titles.includes(inOneLine(one.name)));
+    const sure = same.find(isSure);
+    if (sure) return { id: sure.id, sure: true };
+    older ??= same[0];
+    if (done || items.some((one) => one.added < since - CLOCK_IS_OFF)) return older ? { id: older.id, sure: false } : null;
+  }
+  throw new Error('There are too many posts to look through.');
 }

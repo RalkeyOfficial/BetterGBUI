@@ -7,6 +7,7 @@ import { png } from '../fixtures/pictures.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { expect, faint, quiet, SITE, test } from './extension';
+import { postAndGoOn as post } from './posting';
 
 const view = (page: Page) => page.locator('bgbui-view');
 const part = (page: Page, name: string) => view(page).getByRole('region', { name, exact: true });
@@ -47,7 +48,8 @@ const DRAFT = 'aaaaaaaa';
 /** Begins with everything filled in, and these instead. */
 async function goOn(page: Page, step: string, values: Partial<PostValues> = {}, game = 3): Promise<void> {
   await page.goto('/apps/123');
-  const post = { model: 'Mod', game: { id: game, name: 'Celeste', icon: '' }, step: 0, values: { ...LEAST, ...values }, skipped: [], missing: [] };
+  const way = values.category ? [{ id: values.category, name: 'Somewhere', inside: 0 }] : [];
+  const post = { model: 'Mod', game: { id: game, name: 'Celeste', icon: '' }, step: 0, values: { ...LEAST, way, ...values }, skipped: [], missing: [] };
   const bytes = { a: [...png(400, 100, () => [1, 2, 3, 255])], b: [...png(400, 100, () => [9, 8, 7, 255])], f: [1, 2, 3, 4, 5] };
   await page.evaluate(([post, bytes, me, place]) => new Promise<void>((done) => {
     const asked = indexedDB.open('bgbui', 1);
@@ -78,16 +80,6 @@ const kept = (page: Page) => page.evaluate(([me, place]) => new Promise<PostValu
   };
 }), [ME, `New/${DRAFT}`] as const);
 
-/** Posts what is on screen, and gives what GameBanana got for a part. */
-async function post(page: Page, server: FakeSite): Promise<(id: string) => [string, string][]> {
-  await page.evaluate(() => {
-    delete document.documentElement.dataset.testSent;
-    document.dispatchEvent(new Event('bgbui:test-post'));
-  });
-  await expect(page.locator('html')).toHaveAttribute('data-test-sent', /"is":"posted"/);
-  const { entries } = server.posted.at(-1)!;
-  return (id) => entries.flatMap(([name, value]): [string, string][] => (name.startsWith(nameOf(id)) ? [[name.slice(32), value]] : []));
-}
 /** One requirement as GameBanana gets it. */
 const need = (name: string, url: string, level: string, state: string) => [['[_aDescriptions][]', name], ['[_aUrls][]', url], ['[_aActions][]', level], ['[_aActionRecommendations][]', state]];
 
@@ -615,13 +607,12 @@ test('tags from the library and of your own, each once', async ({ page, server }
   expect((await post(page, server))('Tags')).toEqual([['[]', 'Software Used: Blender'], ['[]', '<i>odd</i>'], ['[]', 'Style: Dark']]);
 });
 
-test('a tag that is not done yet comes back, and a click lands where it was aimed', async ({ page, server }) => {
+test('a tag that is not done yet comes back, and a click lands where it was aimed', async ({ page }) => {
   await goOn(page, 'text', { category: 103 });
   await unfold(page, 'Tags');
   const own = tags(page).getByRole('textbox', { name: 'Your own tag' });
   await own.fill('cut');
   await expect.poll(async () => (await kept(page)).typedTag).toBe('cut');
-  expect((await post(page, server))('Tags')).toEqual([]);
   await page.reload({ waitUntil: 'commit' });
   await expect(own).toHaveValue('cut');
   await own.press('End');
@@ -680,6 +671,7 @@ test('1-Click Support is not chosen for anyone, and offers managers only when th
   await expect(support.getByRole('radio')).toHaveCount(2);
   await expect(support.getByRole('radio', { checked: true })).toHaveCount(0);
   expect((await post(page, server))('OCMMSupport')).toEqual([]);
+  await unfold(page, '1-Click Support');
   await support.getByRole('radio', { name: 'None' }).check();
   expect((await post(page, server))('OCMMSupport')).toEqual([['[mode]', 'disable_all']]);
 
@@ -692,6 +684,7 @@ test('1-Click Support is not chosen for anyone, and offers managers only when th
   await expect(support.getByText('Choose at least one')).toHaveCount(0);
   await expect(support.getByRole('button').first()).toContainText("JASM+, Ann's <Folder>");
   expect((await post(page, server))('OCMMSupport')).toEqual([['[mode]', 'enable_specific'], ['[managers][]', 'mm2'], ['[managers][]', 'mm3']]);
+  await unfold(page, '1-Click Support');
   await support.getByRole('radio', { name: 'All' }).check();
   await expect(inside(support, 'JASM+')).toHaveCount(0);
   expect((await post(page, server))('OCMMSupport')).toEqual([['[mode]', 'enable_all']]);
