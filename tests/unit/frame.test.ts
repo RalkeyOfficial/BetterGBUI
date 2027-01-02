@@ -43,7 +43,8 @@ test('only the scripts that the form needs are kept', () => {
   ];
   const page = parse(cleanPage(`<html><head>${gone.join('')}${kept[0]}</head><body>${kept.slice(1).join('')}</body></html>`));
   const scripts = [...page.querySelectorAll('script')].map((one) => one.outerHTML);
-  expect(scripts.slice(0, -1)).toEqual(kept);
+  expect(scripts.slice(1, -1)).toEqual(kept);
+  expect(scripts[0]).toContain("window.addEventListener('error'");
   expect(scripts.at(-1)).toContain('frameElement');
   expect(page.body.lastElementChild!.outerHTML).toBe(scripts.at(-1));
 });

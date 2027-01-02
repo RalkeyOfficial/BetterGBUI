@@ -186,3 +186,12 @@ export const modForm = (game = 0, token = 'made-up-token'): string =>
 
 /** What GameBanana says instead of a form. */
 export const refusal = (title: string, said: string): string => shell(title, said);
+
+/** A form with one file that is not there. No other script needs it, so nothing else goes wrong. */
+export const formWithoutFile = (): string => modForm(19567).replace('</body>', `<script src="${WEBFILES}/js/Missing.js"></script>$&`);
+
+/** A form of which a script inside the page stops halfway. */
+export const brokenForm = (): string => modForm(19567).replace('var g_sInputName', 'vNotThere(); $&');
+
+/** A form with a text that starts with an empty line. */
+export const textForm = (): string => modForm(19567).replace(`name="${nameOf('Article')}"></textarea>`, `name="${nameOf('Article')}">\n\nAfter an empty line</textarea>`);

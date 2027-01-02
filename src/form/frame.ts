@@ -6,6 +6,10 @@ import { type FormCopy, readCopy } from './copy';
 /** For the page and its scripts together. */
 const LONGEST = 20_000;
 const DONE = 'bgbui:form-done';
+/** Notes on the frame that a script stopped or did not load. A picture that does not load says nothing about the form. */
+const WATCH = `window.addEventListener('error', (event) => {
+  if (event.target === window || event.target.tagName === 'SCRIPT') frameElement.dataset.failed = '';
+}, true)`;
 const STATISTICS = /googletagmanager|gtag\(|dataLayer|quantserve|adshield/;
 
 /** GameBanana shows something else instead of the form. */
@@ -38,17 +42,21 @@ function isNeeded(script: HTMLScriptElement): boolean {
   return (isGameBanana(url.href) && url.pathname.startsWith('/js/')) || (url.protocol === 'https:' && url.hostname === 'ajax.googleapis.com');
 }
 
-/** The page with only what its form needs, which says when its scripts are done. */
+/** The page with only what its form needs, which says when its scripts are done and whether one failed. */
 export function cleanPage(html: string): string {
   const page = parse(html);
   for (const script of page.querySelectorAll('script')) if (!isNeeded(script)) script.remove();
   page.querySelectorAll('link, img, iframe, style, meta[http-equiv]').forEach((one) => one.remove());
   const base = page.createElement('base');
   base.href = gb('/');
-  page.head.prepend(base);
+  const first = page.createElement('script');
+  first.textContent = WATCH;
+  page.head.prepend(base, first);
   const last = page.createElement('script');
   last.textContent = `frameElement.dispatchEvent(new Event('${DONE}'))`;
   page.body.append(last);
+  // The frame reads the page once more, and each time the first line break in a text is dropped.
+  for (const text of page.querySelectorAll('textarea')) if (text.textContent?.startsWith('\n')) text.prepend('\n');
   return `<!DOCTYPE html>${page.documentElement.outerHTML}`;
 }
 
@@ -76,6 +84,8 @@ async function readInFrame(html: string, stop: AbortSignal): Promise<FormCopy> {
       stop.addEventListener('abort', () => reject(stop.reason), { once: true });
       document.documentElement.append(frame);
     });
+    // Without what that script adds, less would be sent than GameBanana's own page sends.
+    if (frame.dataset.failed !== undefined) throw new Error('A script of the form failed.');
     return readCopy(frame.contentDocument!);
   } finally {
     frame.remove();

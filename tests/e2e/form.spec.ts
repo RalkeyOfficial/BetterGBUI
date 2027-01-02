@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { FormCopy } from '../../src/form/copy';
-import { nameOf, PARTS } from '../fixtures/forms.ts';
+import { brokenForm, formWithoutFile, nameOf, PARTS, textForm } from '../fixtures/forms.ts';
 import { expect, quiet, test } from './extension';
 
 /** Lets the extension open a form on one of our own pages, and gives what it read. */
@@ -35,4 +35,22 @@ test('only the scripts of the form run in it, and no statistics, advertisements 
 
 test('what GameBanana says instead of a form is read', async ({ page }) => {
   expect(await openForm(page, 'requests')).toEqual({ error: "You don't have enough points (50) to make a Request!" });
+});
+
+test('a form is not trusted when a file with its scripts did not load', async ({ page, server }) => {
+  server.set('/mods/add', { body: formWithoutFile() });
+  expect(await openForm(page, 'mods')).toEqual({ error: 'failed' });
+  expect(server.count('webfiles.localhost/js/Missing.js')).toBe(1);
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('a form is not trusted when one of its scripts stops halfway', async ({ page, server }) => {
+  server.set('/mods/add', { body: brokenForm() });
+  expect(await openForm(page, 'mods')).toEqual({ error: 'failed' });
+});
+
+test('a text keeps the empty line it starts with', async ({ page, server }) => {
+  server.set('/mods/add', { body: textForm() });
+  const copy: FormCopy = await openForm(page, 'mods');
+  expect(copy.parts.find((one) => one.id === 'Article')!.sends).toEqual([[nameOf('Article'), '\nAfter an empty line']]);
 });
