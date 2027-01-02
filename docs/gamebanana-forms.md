@@ -153,6 +153,13 @@ When a connection breaks without an answer, Chromium and Firefox can send the fo
 
 So the button Post in `src/ui/form/useSending.ts` is the only thing that sends a post, once for each click. It first keeps with the draft that it went out. A draft that went out before is looked up among the member's submissions before it can go out again, whatever the answer was.
 
+Look at this the first time a mod is really posted from our form:
+
+- The address and status an accepted form ends with.
+- Whether `Status` with `2` makes the post private, whether a private post is in the list that `findPost` reads, how soon, and with which time.
+- Whether a title with `&`, `<` or Japanese letters comes back the same.
+- What the form says to a token that was used before or is hours old.
+
 A refused form comes back with status 200 at the same address, without a redirect, as the whole form with a new token. Above it stands `ul.LogMessages li` with "Woops - something went wrong. Please check the form". Each part with a mistake has the class `InputHasError`, and its message in `p.InputError`. An empty form for a mod gives:
 
 | Part | Message |

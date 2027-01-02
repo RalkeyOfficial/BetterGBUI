@@ -7,14 +7,16 @@ It is built in stages, see [docs/roadmap.md](docs/roadmap.md). So far it has:
 - A new top bar on every page, with clearly named menus that open on click.
 - New pages for finding things: home, games, a game with all its sections and categories, every list, search and the community.
 - New pages for mods and every other kind of post, with downloads, updates, issues, comments, stamps and everything else a member can do there. You add and change the updates and todos of your own posts there too. Comments have an editor with formatting, a source view and keyboard shortcuts.
+- A new form for posting a mod, in eight steps with an explanation at everything. It keeps your files and pictures in your own order, fills in the license you choose, and shows the post before it goes out. What you did not finish stays on your computer.
 - New pages for members, with everything they posted, their network, medals and lists. A member's own style is taken over in the new look, and can be turned off.
+- New pages for studios and clubs, with their posts, members and rules.
 - One Settings page where you can search every setting by its new or its old name.
 - My activity, My uploads, People and Account status, instead of two separate Control Centers.
 - All pages, a searchable list of everything in GameBanana's menu and footer.
 
-Studios and clubs, the pages to upload and edit, and the settings forms still have GameBanana's own look below the new bar. "View original page" in the account menu brings the untouched site back for the current tab.
+The forms for other kinds of posts and for editing a post, and the settings forms, still have GameBanana's own look below the new bar. "View original page" in the account menu brings the untouched site back for the current tab.
 
-BetterGBUI only sends your data to GameBanana. The one thing it gets elsewhere are the pictures and fonts that a member's own style uses from other sites, as GameBanana itself does. It has no analytics, and your GameBanana data stays in the tab you are using.
+BetterGBUI only sends your data to GameBanana. The one thing it gets elsewhere are the pictures and fonts that a member's own style uses from other sites, as GameBanana itself does. It has no analytics, and your GameBanana data stays in the tab you are using. What you are writing is kept on your computer, so you can finish it later.
 
 ## Installing it
 

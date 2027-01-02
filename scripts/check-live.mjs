@@ -2,11 +2,17 @@
 // node scripts/check-live.mjs            as a guest
 // node scripts/check-live.mjs posts      as a guest, only the pages of posts (or `members`, `guilds`, `cache`, or `lists` for only the rest)
 // node scripts/check-live.mjs --account  with the login in .browser/profile
+// node scripts/check-live.mjs forms --account  the forms for a new post, which only open with a login
 import { liveBrowser, SITE } from './live-browser.mjs';
+import { checkForms } from './live-forms.mjs';
 import portal from '../tests/fixtures/api/Member/1000001/SettingsPortal.json' with { type: 'json' };
 
 const withAccount = process.argv.includes('--account');
-const only = ['posts', 'members', 'guilds', 'cache', 'lists'].find((part) => process.argv.includes(part));
+const only = ['posts', 'members', 'guilds', 'cache', 'lists', 'forms'].find((part) => process.argv.includes(part));
+if (only === 'forms' && !withAccount) {
+  console.log('The forms only open with --account.');
+  process.exit(1);
+}
 
 let failed = 0;
 function check(name, passed, detail = '') {
@@ -53,7 +59,11 @@ const feed = (path, pick) =>
   );
 
 try {
-  if (withAccount) await checkAccount();
+  if (only === 'forms') {
+    await open('/?bgbui=all');
+    await checkForms(page, check);
+    check('nothing tried to change anything', writes.length === 0, writes.join(', '));
+  } else if (withAccount) await checkAccount();
   else {
     if (!only || only === 'lists') await checkGuest();
     if (!only || only === 'posts') await checkPosts();

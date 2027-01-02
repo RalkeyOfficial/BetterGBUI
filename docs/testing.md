@@ -10,7 +10,7 @@
 
 These use the normal build, so run `npm run build` first. Both only read. With `--account`, close the `browser` tools first, because only one program can use the profile at a time.
 
-- `node scripts/check-live.mjs` checks that GameBanana still answers the way the extension expects. Add `lists`, `posts`, `members`, `guilds` or `cache` to check only that part. `cache` counts what our pages ask, and fails when that is more than before or when something known is asked again.
+- `node scripts/check-live.mjs` checks that GameBanana still answers the way the extension expects. Add `lists`, `posts`, `members`, `guilds` or `cache` to check only that part. `forms --account` compares GameBanana's forms for a new post with `tests/fixtures/forms.ts` and the table in `docs/gamebanana-forms.md`. `cache` counts what our pages ask, and fails when that is more than before or when something known is asked again.
 - `node scripts/look.mjs` takes pictures of our pages, wide and on a phone, and reports errors and sideways scrolling. The pictures go to `.mockups/ours/`, which git ignores. Look at every one of them.
 
   ```

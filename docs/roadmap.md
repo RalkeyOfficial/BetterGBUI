@@ -11,14 +11,14 @@ BetterGBUI is built in stages. Every stage starts with a look at GameBanana's ow
 | | Remembering what was loaded, so known pages show at once (`docs/loading.md`) | Done |
 | 3b | Studios and clubs | Done |
 | 3c | Part 1: updates and todos, with "Add update" | Done |
-| | Part 2: the form, for a new mod | Next |
-| | Part 3: editing and New version for mods and tools, new tools, and "Copy from an earlier post" | Later |
+| | Part 2: the form, for a new mod | Done |
+| | Part 3: editing and New version for mods and tools, new tools, and "Copy from an earlier post" | Next |
 | | Part 4: all other kinds of posts | Later |
 | 4 | The settings forms and the other account pages | Later |
 
 ## Small things left for later
 
-- No real update or todo was sent from our pages yet.
+- No real update, todo or mod was sent from our pages yet. What to look at the first time is in `docs/gamebanana-forms.md`, under "The answer".
 - A playing video goes on when you switch tabs within a post.
 - Apps by others on a profile, support tickets, history, statistics and logs of a member are still GameBanana's own pages.
 - The tab Manage of a studio or club was never seen with a real leader, and no real request to join was sent yet.
