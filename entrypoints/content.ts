@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { failedWithoutStorage, openOriginalAfterFailure, watchBar } from '../src/fallback';
+import { openForm } from '../src/form/frame';
 import { hideOriginalBars, makeRoomForSections, waitForGameBananaPage } from '../src/framed';
 import { decideMode, type View } from '../src/mode';
 import { placeOfPage, SECTIONS } from '../src/nav/places';
@@ -23,6 +24,7 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   main(ctx) {
     if (document.contentType !== 'text/html') return;
+    if (import.meta.env.MODE === 'test') openFormsForTests();
     if (failedWithoutStorage()) return original(ctx, true);
     const mode = decideMode(new URL(location.href), sessionStorage);
     if (mode.kind !== 'original') listenToTabs(reloadAccount);
@@ -31,6 +33,16 @@ export default defineContentScript({
     return original(ctx, mode.failed);
   },
 });
+
+/** Only in the test build, until a page of ours opens the form. The name of the event is the section, and the answer is left on the page. */
+function openFormsForTests() {
+  for (const slug of ['mods', 'requests']) {
+    document.addEventListener(`bgbui:test-form-${slug}`, async () => {
+      const answer = await openForm(slug, 19567, new AbortController().signal).catch((error) => ({ error: error.said ?? error.reason ?? String(error) }));
+      document.documentElement.dataset.testForm = JSON.stringify(answer);
+    });
+  }
+}
 
 async function replaced(ctx: ContentScriptContext, view: View) {
   replacePage(titleOf(view));

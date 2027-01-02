@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { GENERIC, modForm, refusal } from './forms.ts';
 import { answerGuild, guildMenu } from './guilds.ts';
 import { answer, artwork } from './lists.ts';
 import { answerMember, memberMenu } from './members.ts';
@@ -87,6 +89,8 @@ function page(path: string): [string, string] {
 export async function startServer(port = PORT): Promise<FakeSite> {
   const replies = new Map<string, Parameters<FakeSite['set']>[1]>();
   const hits: Hit[] = [];
+  /** The forms that are open. Each can be sent once. */
+  const open = new Set<string>();
 
   // GameBanana lets browsers keep what it tells guests, and nothing it tells members.
   const send = (res: ServerResponse, status: number, type: string, body: string) =>
@@ -117,6 +121,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
 
   /** The files of members are passed on to another server, and only that one lets pages read them. */
   async function file(res: ServerResponse, server: string, path: string, query: string) {
+    if (path === '/js/Generic.js') return send(res, 200, 'text/javascript', GENERIC);
     if (server === 'files.localhost') return void res.writeHead(302, { location: `http://cache1.localhost:${PORT}${path}${query}` }).end();
     const reply = replies.get(path);
     if (typeof reply !== 'object') return void res.writeHead(404).end();
@@ -142,6 +147,13 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     if (/^\/sounds\/.+\.wav$/.test(path)) return void res.writeHead(200, { 'content-type': 'audio/wav' }).end(SOUND);
     // Set for the extension, which reads some pages. The visitor still gets one.
     if (replies.has(path) && req.headers['sec-fetch-dest'] !== 'document') return data(res, path, url.searchParams, method);
+    if (path === '/mods/add') {
+      if (method === 'POST' && open.delete(new URLSearchParams(body).get('FormName') ?? '')) return void res.writeHead(303, { location: '/mods/900001' }).end();
+      const token = randomUUID();
+      open.add(token);
+      return send(res, 200, 'text/html; charset=utf-8', modForm(Number(url.searchParams.get('gameid')), token));
+    }
+    if (path === '/requests/add') return send(res, 200, 'text/html; charset=utf-8', refusal('Add Request', "You don't have enough points (50) to make a Request!"));
     // The end comes later than the start, as on the real site, so a stopped page can be told apart.
     const [start, end] = page(path);
     res.writeHead(200, {
@@ -161,6 +173,7 @@ export async function startServer(port = PORT): Promise<FakeSite> {
     set: (path, reply) => void replies.set(path, reply),
     reset() {
       replies.clear();
+      open.clear();
       hits.length = 0;
     },
     close: () =>

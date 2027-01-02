@@ -319,7 +319,7 @@ export interface OwnPage {
 }
 
 export async function loadOwnPage(slug: 'members' | 'studios' | 'clubs', id: number, signal?: AbortSignal): Promise<OwnPage> {
-  const page = new DOMParser().parseFromString(await pageGet(`${slug}/${id}`, signal), 'text/html');
+  const page = new DOMParser().parseFromString(await pageGet(`${slug}/${id}`, { signal }), 'text/html');
   const css = [...page.querySelectorAll('link[rel="stylesheet"]')].map((one) => one.getAttribute('href') ?? '');
   const counts = new Map<string, SectionCount>();
   for (const a of page.querySelectorAll(`a[href*="/${slug}/submissions/"]`)) {

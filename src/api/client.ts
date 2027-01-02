@@ -99,8 +99,8 @@ export const apiGet = <T>(path: string, { timeoutMs = 10_000, signal }: Ask = {}
   inTurn(async () => read<T>(await request(path, { cache: 'no-store' }, timeoutMs, undefined, signal), signal), signal);
 
 /** One of GameBanana's own pages, for what only its HTML says. */
-export const pageGet = (path: string, signal?: AbortSignal): Promise<string> =>
-  inTurn(async () => (await request(path, { cache: 'no-store' }, 10_000, '/', signal)).text(), signal);
+export const pageGet = (path: string, { timeoutMs = 10_000, signal }: Ask = {}): Promise<string> =>
+  inTurn(async () => (await request(path, { cache: 'no-store' }, timeoutMs, '/', signal)).text(), signal);
 
 /** Changes something on the account and gives the answer. A form can hold files. */
 export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {

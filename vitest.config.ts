@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'happy-dom',
-    environmentOptions: { happyDOM: { url: 'https://gamebanana.com/' } },
+    environmentOptions: { happyDOM: { url: 'https://gamebanana.com/', settings: { handleDisabledFileLoadingAsSuccess: true } } },
   },
 });
