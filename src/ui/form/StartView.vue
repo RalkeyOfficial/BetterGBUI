@@ -4,7 +4,7 @@ import type { EntryGame } from '../../api/entries';
 import { findGames, readGame } from '../../api/games';
 import { LATEST_FIRST } from '../../api/profileLists';
 import { openLogin } from '../../fallback';
-import { claim, dropUnfinished, listUnfinished, type Unfinished } from '../../form/unfinished';
+import { claim, dropUnfinished, listUnfinished } from '../../form/unfinished';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
@@ -13,17 +13,15 @@ import { account, refreshAccount } from '../account';
 import PartFailed from '../browse/PartFailed.vue';
 import { useFirstPage } from '../browse/useList';
 import { useLoad } from '../browse/useLoad';
-import { longAgo } from '../format';
 import Icon from '../Icon.vue';
 import { submissions, submissionsKey } from '../member/submissions';
 import ConfirmButton from '../post/ConfirmButton.vue';
 import './form.css';
-import { CATEGORIES, categoryHref, formHref, GROUPS, NO_GAME, STEP_NAMES } from './kinds';
+import { aboutOf, CATEGORIES, categoryHref, type Draft, formHref, GROUPS, NO_GAME, titleOf } from './kinds';
 
 const props = defineProps<{ view: Extract<View, { name: 'start' }> }>();
 const emit = defineEmits<{ ready: []; failed: [error: unknown] }>();
 
-type Draft = Awaited<ReturnType<typeof listUnfinished>>[number];
 type Game = Pick<EntryGame, 'id' | 'name' | 'icon'>;
 
 /** What the tab remembers can be someone else by now, so this waits for GameBanana. */
@@ -51,12 +49,6 @@ watch([sure, account], () => {
 onMounted(() => document.addEventListener('visibilitychange', look));
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', look));
 
-const nameOf = ({ model, values }: Unfinished): string => values.title.trim() || `A ${sectionOf(model).one.toLowerCase()} without a title yet`;
-function aboutOf({ at, sent, post: { model, game, step } }: Draft): string {
-  const what = `${sectionOf(model).one}${game.name && ` for ${game.name}`}.`;
-  if (sent) return `${what} It was on its way ${longAgo(at)}, without an answer.`;
-  return `${what} You stopped ${longAgo(at)}${STEP_NAMES[step] ? ` at ${STEP_NAMES[step]}` : ''}.`;
-}
 async function remove({ id }: Draft): Promise<void> {
   const { of } = unfinished.value;
   const free = await claim(id);
@@ -133,12 +125,12 @@ prepare();
       <li v-for="draft in drafts" :key="draft.id">
         <Icon name="pencil" />
         <div>
-          <b>{{ nameOf(draft.post) }}</b>
+          <b>{{ titleOf(draft.post) }}</b>
           <small>{{ aboutOf(draft) }}</small>
           <p v-if="kept[draft.id]" role="alert">{{ kept[draft.id] }}</p>
         </div>
-        <a class="btn" :href="viewHref({ name: 'add', model: draft.post.model, game: draft.post.game.id, draft: draft.id })">Go on<span class="sr"> with {{ nameOf(draft.post) }}</span></a>
-        <ConfirmButton class="add-remove" title="Remove" sure="Really remove it?" @click="delete kept[draft.id]" @yes="remove(draft)"><Icon name="trash-2" /><span class="sr">Remove {{ nameOf(draft.post) }}</span></ConfirmButton>
+        <a class="btn" :href="viewHref({ name: 'add', model: draft.post.model, game: draft.post.game.id, draft: draft.id })">Go on<span class="sr"> with {{ titleOf(draft.post) }}</span></a>
+        <ConfirmButton class="add-remove" title="Remove" sure="Really remove it?" @click="delete kept[draft.id]" @yes="remove(draft)"><Icon name="trash-2" /><span class="sr">Remove {{ titleOf(draft.post) }}</span></ConfirmButton>
       </li>
     </ul>
 

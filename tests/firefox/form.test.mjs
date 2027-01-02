@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
-import { brokenForm, formWithoutFile, nameOf, textForm } from '../fixtures/forms.ts';
+import { Key } from 'selenium-webdriver';
+import { brokenForm, modForm } from '../fixtures/forms.ts';
 import { startServer } from '../fixtures/server.ts';
 import { startFirefox } from './firefox.mjs';
 
@@ -18,20 +19,19 @@ after(async () => {
 
 beforeEach(() => site.reset());
 
-/** Lets the extension open the form for a mod on one of our own pages, and gives what it read. */
-async function openForm() {
-  await ff.open('/games');
-  await ff.inShadow('bgbui-view', 'h1');
-  await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-form-mods')));
-  return JSON.parse(await ff.driver.wait(() => ff.driver.executeScript(() => document.documentElement.dataset.testForm ?? null), 5000, 'the form did not open'));
-}
+const FORM = '/mods/add?gameid=3';
+const inForm = (selector) => ff.inShadow('bgbui-view', selector);
+const waitFor = (act, what, ...given) => ff.driver.wait(() => ff.driver.executeScript(act, ...given).catch(() => null), 5000, what);
+const textOf = (selector, text) => waitFor((s, t) => document.querySelector('bgbui-view').shadowRoot.querySelector(s)?.textContent.includes(t), `${selector} never said ${text}`, selector, text);
+/** The list only comes with GameBanana's form. */
+const jam = () => waitFor(() => [...document.querySelector('bgbui-view').shadowRoot.querySelectorAll('.upd-fold b')].some((one) => one.textContent === 'Jam'), 'the lists of the form did not come');
 
-test('the hidden copy of the form is the same as in Chromium, and only its own scripts run', async () => {
-  const copy = await openForm();
-  assert.equal(copy.error, undefined);
-  assert.equal(copy.parts.length, 39);
-  assert.equal(copy.sends.flatMap((one) => one.entries).length, 62);
-  assert.equal(copy.pictures.bytes, 6_100_000);
+test('the form of GameBanana opens behind the page, and only its own scripts run', async () => {
+  // From a page of ours, so the browser itself never opens GameBanana's page.
+  await ff.open('/add?gameid=3');
+  await (await inForm('.add-kinds a')).click();
+  await (await inForm('.add-steps li:nth-child(7) button')).click();
+  await jam();
   await new Promise((done) => setTimeout(done, 500));
   const paths = site.hits.map((hit) => hit.path);
   assert.ok(paths.includes('webfiles.localhost/js/Generic.js'));
@@ -39,15 +39,41 @@ test('the hidden copy of the form is the same as in Chromium, and only its own s
   assert.equal(await ff.count('iframe'), 0);
 });
 
-test('a form is not trusted when a script did not load or stops halfway', async () => {
-  site.set('/mods/add', { body: formWithoutFile() });
-  assert.deepEqual(await openForm(), { error: 'failed' });
+test('a form of which a script stops halfway is not trusted, and can be tried again', async () => {
   site.set('/mods/add', { body: brokenForm() });
-  assert.deepEqual(await openForm(), { error: 'failed' });
+  await ff.open('/games');
+  await ff.open(`${FORM}#settings`);
+  await textOf('.upd-note', "GameBanana's form could not be loaded.");
+  site.set('/mods/add', { body: modForm(3) });
+  await (await inForm('.upd-note button')).click();
+  await jam();
 });
 
-test('a text keeps the empty line it starts with', async () => {
-  site.set('/mods/add', { body: textForm() });
-  const copy = await openForm();
-  assert.deepEqual(copy.parts.find((one) => one.id === 'Article').sends, [[nameOf('Article'), '\nAfter an empty line']]);
+test('what is filled in comes back, and only one tab can have it', async () => {
+  await ff.open(FORM);
+  await (await inForm('.upd-part input')).sendKeys('1.0');
+  await textOf('.add-kept', 'Kept on this computer');
+  await (await inForm('.add-steps li:nth-child(4) button')).click();
+  await (await inForm('[aria-label="Body"][contenteditable]')).sendKeys('Made for work');
+  await (await inForm('.add-big')).sendKeys('Ellen', Key.TAB);
+  const address = await ff.driver.getCurrentUrl();
+  assert.match(address, /\/mods\/add\?gameid=3&draft=[a-z\d]{8}#text$/);
+
+  // Away and back, because Firefox only moves to the end of an address it has open.
+  await ff.open('/games');
+  const path = address.slice(new URL(address).origin.length);
+  await ff.open(path);
+  assert.equal(await (await inForm('.add-big')).getAttribute('value'), 'Ellen');
+  assert.equal(await (await inForm('[aria-label="Body"][contenteditable]')).getText(), 'Made for work');
+
+  const first = await ff.driver.getWindowHandle();
+  await ff.driver.switchTo().newWindow('tab');
+  await ff.open(path);
+  await textOf('.upd-note', 'This post is open in another tab.');
+  const second = await ff.driver.getWindowHandle();
+  await ff.driver.switchTo().window(first);
+  await ff.driver.close();
+  await ff.driver.switchTo().window(second);
+  await (await inForm('.upd-note button')).click();
+  assert.equal(await (await inForm('.add-big')).getAttribute('value'), 'Ellen');
 });

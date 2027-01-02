@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { Sent } from '../../src/form/send';
 import type { PostValues } from '../../src/form/values';
 import { FULL_FORM, FULL_SENT, LEAST, LEAST_SENT, UPLOADS } from '../fixtures/filled.ts';
+import { nameOf, textForm } from '../fixtures/forms.ts';
 import { ME } from '../fixtures/posts.ts';
 import type { FakeSite } from '../fixtures/server.ts';
 import { asGuest, expect, quiet, SITE, test } from './extension';
@@ -34,6 +35,14 @@ test('a whole form arrives once, with every entry as GameBanana expects it', asy
 test('what was not filled in goes as the form has it', async ({ page, server }) => {
   expect(await send(page, LEAST)).toEqual({ is: 'posted', id: 900001 });
   expect(server.posted[0]!.entries.slice(0, -1)).toEqual(LEAST_SENT);
+});
+
+test('a text of the form keeps the empty line it starts with', async ({ page, server }) => {
+  server.set('/mods/add', (_, method) => (method === 'GET' ? { body: textForm() } : undefined));
+  await send(page, { ...LEAST, body: '' });
+  await quiet(server);
+  const sent = server.hits.find((hit) => hit.method === 'POST' && hit.path === '/mods/add')!;
+  expect(new URLSearchParams(sent.body).get(nameOf('Article'))).toBe('\r\nAfter an empty line');
 });
 
 test('what GameBanana refuses says why at each part, and nothing is posted', async ({ page, server }) => {

@@ -100,12 +100,18 @@ h3.upd-optional {
   margin-top: 8px;
 }
 
+.upd-needed,
 .upd-wanted {
   padding: 1px 9px;
   border-radius: 99px;
   background: var(--raised);
   color: var(--blue);
   font-size: 13px;
+}
+
+.upd-needed {
+  background: var(--tint);
+  color: var(--accent);
 }
 
 .upd-done {
@@ -288,6 +294,13 @@ h3.upd-optional {
 
   > button b {
     font-weight: 500;
+  }
+
+  > button b small {
+    display: block;
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 400;
   }
 
   > button > span:not(.icon) {

@@ -1,0 +1,30 @@
+import type { Component } from 'vue';
+import type { PartKey } from '../parts';
+import ChoiceField from './ChoiceField.vue';
+import LineField from './LineField.vue';
+import LockedField from './LockedField.vue';
+import PickField from './PickField.vue';
+import TextField from './TextField.vue';
+
+/** What fills in each part. It finds everything else with `useForm`. A part that is not in this list says that it is not here yet. */
+export const FIELDS: Partial<Record<PartKey, { is: Component; props?: Record<string, unknown> }>> = {
+  version: { is: LineField, props: { of: 'version', label: 'Version', hint: '1.0', max: 15, offer: ['1.0', '1.0, this is the first version'] } },
+  install: { is: TextField, props: { of: 'install', label: 'Installation Instructions' } },
+  title: { is: LineField, props: { of: 'title', label: 'Mod Title', hint: 'For example: Ellen in her work clothes', max: 50, big: true } },
+  subtitle: { is: LineField, props: { of: 'subtitle', label: 'Subtitle', hint: 'For example: Smaller numbers, so you can see the fight', max: 200 } },
+  body: { is: TextField, props: { of: 'body', label: 'Body' } },
+  notes: { is: TextField, props: { of: 'notes', label: 'DevNotes' } },
+  studio: { is: PickField, props: { id: 'Studio', label: 'Studio' } },
+  paid: { is: ChoiceField, props: { id: 'PaidContent', label: 'Paid Content' } },
+  comments: { is: ChoiceField, props: { id: 'CommentsMode', label: 'Comments Mode' } },
+  asks: { is: TextField, props: { of: 'asks', label: 'Comment Instructions' } },
+  issues: { is: ChoiceField, props: { id: 'IssuesToggle', label: 'Issues' } },
+  donations: { is: ChoiceField, props: { id: 'DonateToggle', label: 'Donations' } },
+  ripe: { is: ChoiceField, props: { id: 'DonateRipeToggle', label: 'Donate Ripe Promo' } },
+  toc: { is: ChoiceField, props: { id: 'TableOfContentsToggle', label: 'Table Of Contents' } },
+  jam: { is: PickField, props: { id: 'Jam', label: 'Jam' } },
+  contest: { is: PickField, props: { id: 'Contest', label: 'Contest' } },
+  wip: { is: PickField, props: { id: 'Wip', label: 'WiP' } },
+  project: { is: PickField, props: { id: 'Project', label: 'Project' } },
+  locked: { is: LockedField },
+};

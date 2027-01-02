@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, useTemplateRef, watch } from 'vue';
 import { account } from '../account';
 import Choices from '../browse/Choices.vue';
@@ -24,7 +25,7 @@ const props = defineProps<{
 }>();
 /** HTML. Exactly `start` as long as nothing changed. */
 const model = defineModel<string>({ required: true });
-defineExpose({ finish, focus: () => editor.value?.view.focus() });
+defineExpose({ finish, append, putPicture, focus: () => editor.value?.view.focus() });
 
 const styles = account.value?.prefs.unlocks.includes('inline_styles') ?? false;
 const groups = toolGroups(styles);
@@ -154,6 +155,29 @@ function useEditor(): void {
   readSource();
   mode.value = 'write';
   nextTick(() => editor.value?.view.focus());
+}
+
+/** Puts this at the end, with the cursor at the first thing to fill in below its heading. */
+function append(html: string): void {
+  if (mode.value === 'source') return void (model.value += html);
+  const made = editor.value!;
+  const { doc } = made.state;
+  // An empty line at the end is there to type on.
+  const isBare = doc.lastChild?.type.name === 'paragraph' && doc.lastChild.content.size === 0;
+  const at = doc.content.size - (isBare ? 2 : 0);
+  // To the editor an empty line is a paragraph with nothing in it.
+  const text = html.replaceAll('<li><br>', '<li><p></p>').replaceAll('<br>', '');
+  made.chain().insertContentAt({ from: at, to: doc.content.size }, text).command(({ tr }) => {
+    const heading = tr.doc.nodeAt(at);
+    if (heading) tr.setSelection(TextSelection.near(tr.doc.resolve(at + heading.nodeSize))).scrollIntoView();
+    return true;
+  }).run();
+  made.view.focus();
+}
+/** Puts a picture where the cursor is. */
+function putPicture(src: string): void {
+  if (mode.value === 'source') return void (model.value += Object.assign(document.createElement('img'), { src }).outerHTML);
+  editor.value!.chain().setImage({ src }).run();
 }
 
 /** Takes over what was typed as source, and gives the text to send. */

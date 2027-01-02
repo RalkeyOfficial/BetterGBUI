@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
+import { gb } from '../../origin';
+import Icon from '../Icon.vue';
+import ConfirmButton from '../post/ConfirmButton.vue';
+import FoldRow from '../posting/FoldRow.vue';
+import PartBox from '../posting/PartBox.vue';
+import { FIELDS } from './fields';
+import { type PartKey, PARTS, withoutGone } from './parts';
+import { isMain, stepOf } from './steps';
+import { useForm } from './useForm';
+
+/** One part of the post, with its field and everything there is to say about it. */
+const props = defineProps<{ part: PartKey }>();
+/** When it is taken out, and with that also gone from the page. */
+const emit = defineEmits<{ gone: [] }>();
+const form = useForm();
+const { values, copy, said, open, advice, whyOf, tried, unfolded, target, game } = form;
+
+const info = PARTS[props.part];
+const field = FIELDS[props.part];
+const isOpen = computed(() => isMain(props.part, copy.value));
+const isMissing = computed(() => open.value.includes(props.part));
+const better = computed(() => advice.value.find(({ part }) => part === props.part)?.why ?? '');
+const isFilled = computed(() => info.filled(values.value));
+const mark = computed(() => (isMissing.value ? 'needed' : better.value ? 'wanted' : 'done'));
+
+/** These say something about what is being typed. The others only matter to who goes on without them. */
+const LIVE: PartKey[] = ['title', 'body', 'install', 'reqs'];
+const tip = computed(() => (props.part === 'license' || tried.has(stepOf(props.part)) || (LIVE.includes(props.part) && isFilled.value) ? better.value : ''));
+
+const messages = computed(() => info.ids.map((id) => said.value[id]).filter(Boolean));
+const left = computed(() => (isMissing.value ? withoutGone(props.part, values.value, copy.value) : values.value));
+/** GameBanana has no place for what is filled in here. */
+const isGone = computed(() => left.value !== values.value);
+/** What is filled in halfway only stops who goes on with it. */
+const why = computed(() => (isGone.value || (isMissing.value && isFilled.value && tried.has(stepOf(props.part))) ? whyOf(props.part) : ''));
+
+const box = useTemplateRef('box');
+async function takeOut(): Promise<void> {
+  values.value = left.value;
+  await nextTick();
+  if (box.value) box.value.focus();
+  else emit('gone');
+}
+
+const MORE: Partial<Record<PartKey, [name: string, path: string]>> = {
+  category: ['Is the right one missing?', `/modcats/add?gameid=${game.id}`],
+  port: ['Games you may port from', '/wikis/755'],
+  paid: ['The rules for paid mods', '/wikis/2374'],
+};
+const more = MORE[props.part];
+const unfold = computed({ get: () => unfolded.has(props.part), set: (to) => void (to ? unfolded.add(props.part) : unfolded.delete(props.part)) });
+
+const meet = () => target.value?.part === props.part && box.value?.focus();
+onMounted(meet);
+watch(target, meet, { flush: 'post' });
+</script>
+
+<template>
+  <component :is="isOpen ? PartBox : FoldRow" ref="box" v-bind="isOpen ? { title: info.title, mark } : { title: info.title, value: info.shown(values, copy), quiet: !isFilled, hint: part === 'media' ? 'Recommended' : '', open: unfold, 'onUpdate:open': (to: boolean) => (unfold = to) }">
+    <template #about>{{ info.about }}<template v-if="more">{{ ' ' }}<a class="link" target="_blank" :href="gb(more[1])">{{ more[0] }}</a></template></template>
+    <p v-for="message in messages" :key="message" role="alert" class="bad add-said">{{ message }}</p>
+    <div v-if="why" role="alert" class="bad add-said">
+      {{ why }}
+      <ConfirmButton v-if="isGone" class="link" sure="Really take it out?" @yes="takeOut">Take it out</ConfirmButton>
+    </div>
+    <component :is="field.is" v-if="field" v-bind="field.props" />
+    <p v-else class="muted">This part is not here yet.</p>
+    <p v-if="tip" class="add-tip"><Icon name="lightbulb" />{{ tip }}</p>
+  </component>
+</template>

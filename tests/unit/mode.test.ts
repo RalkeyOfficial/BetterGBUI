@@ -50,6 +50,12 @@ test.each([
   ['/add?gameid=0', { name: 'start', game: 0 }],
   ['/mods/add', { name: 'start', game: 0 }],
   ['/mods/add?gameid=nonsense', { name: 'start', game: 0 }],
+  ['/mods/add?gameid=7', { name: 'add', model: 'Mod', game: 7, draft: '' }],
+  ['/mods/add/?gameid=7#Requirements', { name: 'add', model: 'Mod', game: 7, draft: '' }],
+  ['/mods/add?gameid=7&draft=k3f9x2ab#text', { name: 'add', model: 'Mod', game: 7, draft: 'k3f9x2ab' }],
+  ['/mods/add?gameid=7&draft=k3f9x2a', { name: 'add', model: 'Mod', game: 7, draft: '' }],
+  ['/mods/add?gameid=7&draft=k3f9/2ab', { name: 'add', model: 'Mod', game: 7, draft: '' }],
+  ['/mods/add?gameid=7&draft=k3f9x2ab0', { name: 'add', model: 'Mod', game: 7, draft: '' }],
 ])('%s is our view', (path, view) => expect(parseView(url(path))).toEqual(view));
 
 test.each([
@@ -58,6 +64,7 @@ test.each([
   '/add?bgbui=original',
   '/add?gameid=1&bgbui=original',
   '/mods/add?bgbui=original',
+  '/mods/add?gameid=7&bgbui=original',
   '/mods/add/1',
   '/sounds/add',
   '/sounds/add?gameid=1',

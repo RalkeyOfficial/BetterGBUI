@@ -1,5 +1,7 @@
+import type { listUnfinished, Unfinished } from '../../form/unfinished';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
+import { longAgo } from '../format';
 
 /** What someone can add to a game, by its model, with what it is for. */
 export const GROUPS: { title: string; kinds: [model: string, about: string][] }[] = [
@@ -76,3 +78,12 @@ export const formHref = (model: string, game: number): string => gb(`/${sectionO
 
 /** The form for a new category, or GameBanana's own page with all of them. */
 export const categoryHref = (slug: string | undefined, game: number): string => gb(slug ? `/${slug}/add?gameid=${game}` : `/add?gameid=${game}&bgbui=original`);
+
+export type Draft = Awaited<ReturnType<typeof listUnfinished>>[number];
+/** What an unfinished post is called in a list, and where it was left. */
+export const titleOf = ({ model, values }: Unfinished): string => values.title.trim() || `A ${sectionOf(model).one.toLowerCase()} without a title yet`;
+export function aboutOf({ at, sent, post: { model, game, step } }: Draft): string {
+  const what = `${sectionOf(model).one}${game.name && ` for ${game.name}`}.`;
+  if (sent) return `${what} It was on its way ${longAgo(at)}, without an answer.`;
+  return `${what} You stopped ${longAgo(at)}${STEP_NAMES[step] ? ` at ${STEP_NAMES[step]}` : ''}.`;
+}

@@ -152,6 +152,12 @@ export function setQuery(change: Record<string, string | null>): void {
   address.value = url;
 }
 
+/** Completes the address of what is on screen. Its place in the history and where the visitor was on the page stay. */
+export function setAddress(url: URL): void {
+  history.replaceState(history.state, '', url);
+  address.value = url;
+}
+
 /** Lets plain clicks on links to our views skip loading a page. New tabs and other links stay as they are. */
 export function followViewLinks(event: MouseEvent): void {
   const plain = event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);

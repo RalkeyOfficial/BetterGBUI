@@ -213,8 +213,8 @@ export function parseView(url: URL): View | null {
   if (second === undefined) return section.community ? { name: 'community', tab: model } : { name: 'section', model };
   if (second === 'add' && third === undefined && FORMS.includes(model)) {
     if (!game) return { name: 'start', game };
-    // The page for this form does not exist yet. Give `{ name: 'add', … }` here once it does.
-    return null;
+    // It goes back into addresses and names, so only what we make ourselves counts.
+    return { name: 'add', model, game, draft: /^[a-z\d]{8}$/i.exec(url.searchParams.get('draft') ?? '')?.[0] ?? '' };
   }
   if (second === 'featured' && third === undefined) return { name: 'featured', model };
   if (third === undefined) return !section.own && /^\d+$/.test(second) ? { name: 'post', model, id: Number(second), tab: 'overview' } : null;

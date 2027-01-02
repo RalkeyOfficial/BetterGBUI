@@ -81,8 +81,9 @@ test('from Upload in the bar to the form, by choosing a game and a kind', async 
   await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
   expect(server.count('/add')).toBe(0);
   await link(page, /^Mod /).click();
-  await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3`);
-  await expect(page.locator('form.MainForm')).toBeAttached();
+  await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+  await expect(heading(page, 'Add a mod')).toBeFocused();
+  await expect(heading(page, 'Version')).toBeVisible();
 });
 
 test('a game is chosen and changed with the keyboard', async ({ page }) => {

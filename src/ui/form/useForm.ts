@@ -1,0 +1,245 @@
+import { computed, type ComputedRef, inject, type InjectionKey, onMounted, onScopeDispose, provide, reactive, ref, type Ref, shallowRef, type ShallowRef, watch } from 'vue';
+import type { FormCopy } from '../../form/copy';
+import { FormGone, FormRefused, openForm } from '../../form/frame';
+import { dropUnfinished, keepUnfinished, type Unfinished } from '../../form/unfinished';
+import { emptyValues, type PostValues } from '../../form/values';
+import { strange } from '../../form/write';
+import { parseView, viewHref } from '../../mode';
+import { sectionOf } from '../../nav/sections';
+import { queryClient } from '../../queries/client';
+import { keys } from '../../queries/keys';
+import { account, reloadAccount } from '../account';
+import { goTo, setAddress, useAddress } from '../views/router';
+import { missing, PARTS, type PartKey, stopped, wanted } from './parts';
+import { CHECK, hashOf, isEmpty, placeAt, stepOf } from './steps';
+import { useUploads } from './useUploads';
+
+export interface FormState {
+  values: Ref<PostValues>;
+  /** GameBanana's form, or null as long as there is none that can be used. */
+  copy: ShallowRef<FormCopy | null>;
+  /** Who began the post. It is kept and sent for this account only. */
+  account: number;
+  game: { id: number; name: string; icon: string };
+  /** Counted from 0. Setting it adds a place to the history. */
+  step: Ref<number>;
+  /** Recommended parts that were left out. */
+  skipped: Ref<string[]>;
+  /** What GameBanana said about a part, by its own id for it. */
+  said: Ref<Record<string, string>>;
+  uploads: ReturnType<typeof useUploads>;
+  /** Those in the values, by their id there. */
+  files: Map<string, File>;
+  /** Opens a part, wherever it is. */
+  go(part: PartKey): void;
+}
+
+/** What came of opening GameBanana's form. */
+export type Opening = { is: 'loading' | 'ready' | 'failed' | 'login' | 'strange' } | { is: 'refused'; said: string; link: FormRefused['link'] };
+
+/** What only the page itself needs. */
+export interface Form extends FormState {
+  model: string;
+  draft: string;
+  /** When it went to GameBanana without an answer, or 0. */
+  sentAt: Ref<number>;
+  /** Names of pictures and files that could not be kept. */
+  lost: Ref<string[]>;
+  opening: ShallowRef<Opening>;
+  /** Opens GameBanana's form once more. */
+  reopen(): void;
+  /** What keeps it from being posted. */
+  open: ComputedRef<PartKey[]>;
+  /** What would make it better, also when it was left out. */
+  advice: ComputedRef<{ part: PartKey; why: string }[]>;
+  /** Why a part in `open` is there. */
+  whyOf(part: PartKey): string;
+  /** Steps that were on screen, and those someone wanted to go on from. */
+  seen: Set<number>;
+  tried: Set<number>;
+  /** Parts of one line that are open. */
+  unfolded: Set<string>;
+  /** The part to go to. Another object each time, so that it can be the same one again. */
+  target: ShallowRef<{ part: PartKey } | null>;
+  /** Whether "Before you go on" is there. */
+  asking: Ref<boolean>;
+  /** Whether the browser has all of it. Null as long as there is nothing to keep. */
+  kept: Ref<boolean | null>;
+  /** Removes what is kept. Nothing is kept after that. */
+  forget(): Promise<boolean>;
+}
+
+/** What a form begins with. */
+export interface Begin {
+  model: string;
+  account: number;
+  draft: string;
+  game: FormState['game'];
+  /** Whether this tab began it, so that addresses without a draft belong to it too. */
+  isOwn: boolean;
+  /** What was kept of it. */
+  found: { post: Unfinished; sentAt: number; files: Map<string, File> } | null;
+}
+
+const OWN = 'bgbui:own-post';
+/** The last post that was begun in this tab. */
+export function ownDraft(): string {
+  try {
+    return sessionStorage.getItem(OWN) ?? '';
+  } catch {
+    return '';
+  }
+}
+function rememberOwn(draft: string): void {
+  try {
+    sessionStorage.setItem(OWN, draft);
+  } catch {
+    // Then going back after a reload begins a new one, and offers this one.
+  }
+}
+
+const FORM: InjectionKey<Form> = Symbol('form');
+export const useForm = (): Form => inject(FORM)!;
+
+/** Everything about one post, from its first letter until the page is left or it is posted. */
+export function startForm({ model, account: me, draft, game: ofGame, isOwn, found }: Begin): Form {
+  const game = reactive({ ...ofGame });
+  const values = ref(found?.post.values ?? emptyValues());
+  const skipped = ref(found?.post.skipped ?? []);
+  const lost = ref(found?.post.missing ?? []);
+  const sentAt = ref(found?.sentAt ?? 0);
+  const files = new Map(found?.files);
+
+  const at = ref(Math.min(Math.max(found?.post.step ?? 0, 0), CHECK));
+  const seen = reactive(new Set(found ? Array.from({ length: at.value + 1 }, (_, i) => i) : []));
+  const tried = reactive(new Set<number>());
+  const unfolded = reactive(new Set<string>());
+  const target = shallowRef<{ part: PartKey } | null>(null);
+  const asking = ref(false);
+
+  const kept = ref<boolean | null>(found ? true : null);
+  let hasBegun = found !== null;
+  let isDirty = false;
+  /** The page was left, or the post is gone. */
+  let isOver = false;
+  function keep(): void {
+    if (!isDirty || isOver) return;
+    isDirty = false;
+    hasBegun ||= !isEmpty(values.value);
+    if (!hasBegun) return;
+    const post = { model, game, step: at.value, values: values.value, skipped: skipped.value, missing: lost.value };
+    void keepUnfinished(me, draft, post, sentAt.value).then((worked) => {
+      if (isOver) return;
+      kept.value = worked;
+      if (worked && !isInAddress) {
+        isInAddress = true;
+        rememberOwn(draft);
+      }
+      complete();
+    });
+  }
+  /** Together for what changes at the same time, but before the tab can close. */
+  function change(): void {
+    if (!isDirty) queueMicrotask(keep);
+    isDirty = true;
+  }
+  watch([values, skipped, lost, sentAt, game], change, { deep: true, flush: 'sync' });
+  watch(at, change, { flush: 'sync' });
+  function forget(): Promise<boolean> {
+    isOver = true;
+    return dropUnfinished(me, draft);
+  }
+
+  const address = useAddress();
+  let isInAddress = found !== null;
+  const isHere = (url: URL): boolean => {
+    const view = parseView(url);
+    return view?.name === 'add' && view.model === model && view.game === game.id && (view.draft ? view.draft === draft : isOwn);
+  };
+  const placeOf = (step: number): URL => new URL(hashOf(step), viewHref({ name: 'add', model, game: game.id, draft: isInAddress ? draft : '' }));
+  /** The address always says which step and post are on screen. */
+  function complete(): void {
+    const url = placeOf(at.value);
+    if (isHere(address.value) && url.href !== address.value.href) setAddress(url);
+  }
+  function unfold(part: PartKey): void {
+    unfolded.add(part);
+    target.value = { part };
+  }
+  function follow(url: URL): void {
+    if (isOver || !isHere(url)) return;
+    const place = placeAt(url.hash);
+    if (place) at.value = place.step;
+    if (place?.part) unfold(place.part);
+    else if (target.value && stepOf(target.value.part) !== at.value) target.value = null;
+    complete();
+  }
+  follow(address.value);
+  watch(address, follow, { flush: 'sync' });
+  watch(at, (step) => {
+    asking.value = false;
+    seen.add(step);
+  }, { immediate: true });
+  const step = computed({ get: () => at.value, set: (to) => goTo(placeOf(to).href) });
+  function go(part: PartKey): void {
+    asking.value = false;
+    unfold(part);
+    if (stepOf(part) !== at.value) step.value = stepOf(part);
+  }
+  /** Someone who does something else meanwhile is not taken away from it. */
+  const stay = () => (target.value = null);
+
+  const copy = shallowRef<FormCopy | null>(null);
+  const opening = shallowRef<Opening>({ is: 'loading' });
+  let control = new AbortController();
+  async function reopen(): Promise<void> {
+    control.abort();
+    const { signal } = (control = new AbortController());
+    opening.value = { is: 'loading' };
+    try {
+      const opened = await openForm(sectionOf(model).slug, game.id, signal);
+      if (signal.aborted) return;
+      // Without the parts we need, showing what it has would hide what was filled in.
+      const isStrange = strange(opened).length > 0;
+      copy.value = isStrange ? null : opened;
+      opening.value = { is: isStrange ? 'strange' : 'ready' };
+    } catch (error) {
+      if (signal.aborted) return;
+      opening.value = error instanceof FormRefused ? { is: 'refused', said: error.said, link: error.link } : { is: error instanceof FormGone ? error.reason : 'failed' };
+      if (opening.value.is === 'login') void reloadAccount();
+    }
+  }
+  void reopen();
+  // What the form offers belongs to who is logged in.
+  watch(() => account.value?.id === me, (isMe) => isMe && void reopen());
+
+  const MINUTE = 60_000;
+  /** Someone can log out or change to another account in another tab, where we do not see it. */
+  function lookWho(): void {
+    if (document.visibilityState === 'hidden') return;
+    const { dataUpdatedAt = 0 } = queryClient.getQueryState(keys.account) ?? {};
+    if (account.value?.id !== me || opening.value.is === 'login' || Date.now() - dataUpdatedAt > MINUTE) void reloadAccount();
+  }
+  onMounted(() => {
+    lookWho();
+    document.addEventListener('visibilitychange', lookWho);
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, stay, true);
+  });
+
+  const uploads = useUploads(() => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null));
+  onScopeDispose(() => {
+    keep();
+    isOver = true;
+    control.abort();
+    document.removeEventListener('visibilitychange', lookWho);
+    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, stay, true);
+  });
+
+  const open = computed(() => missing(values.value, copy.value));
+  const advice = computed(() => wanted(values.value, [], copy.value));
+  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || `Needed to post: ${PARTS[part].need ?? PARTS[part].title}.`;
+
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, files, copy, opening, reopen, step, said: ref({}), uploads, go, open, advice, whyOf, seen, tried, unfolded, target, asking, kept, forget };
+  provide(FORM, form);
+  return form;
+}

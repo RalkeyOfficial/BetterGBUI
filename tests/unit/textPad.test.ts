@@ -169,3 +169,40 @@ test('Escape in a panel does not also close the dialog around the field', async 
   await nextTick();
   expect([pad.find('.tool-panel').exists(), escape.defaultPrevented]).toEqual([false, true]);
 });
+
+const START = '<h2>What is in it</h2><ul><li><br></li></ul>';
+const near = () => sheet().editor.state.selection.$from.parent.type.name + sheet().editor.state.selection.$from.depth;
+
+// After a list the editor adds an empty line to type on.
+test('a start comes at the end, with the cursor where someone goes on', async () => {
+  await open('', { exact: true });
+  pad.vm.append(START);
+  expect(model()).toBe('<h2>What is in it</h2><ul><li><p></p></li></ul><p></p>');
+  expect(near()).toBe('paragraph3');
+  await edit((e) => e.commands.insertContent('Skins'));
+  pad.vm.append('<h2>By hand</h2><ol><li>Unpack it.</li></ol>');
+  expect(model()).toBe('<h2>What is in it</h2><ul><li><p>Skins</p></li></ul><h2>By hand</h2><ol><li><p>Unpack it.</p></li></ol><p></p>');
+  await edit((e) => e.commands.insertContent('First: '));
+  expect(model()).toContain('<p>First: Unpack it.</p>');
+});
+
+test('a start leaves what stands there, also while the source is open', async () => {
+  await open('<p>One</p>', { exact: true });
+  pad.vm.append(START);
+  expect(model()).toBe('<p>One</p><h2>What is in it</h2><ul><li><p></p></li></ul><p></p>');
+  await button('Source').trigger('click');
+  await pad.get('textarea').setValue(FRAME);
+  pad.vm.append(START);
+  expect(model()).toBe(`${FRAME}${START}`);
+});
+
+test('a picture comes where the cursor is, or at the end of a source', async () => {
+  await open('<p>One two</p>', { exact: true });
+  await edit((e) => e.commands.setTextSelection(4));
+  pad.vm.putPicture('https://x.example/a.png?b=1&c=2');
+  expect(model()).toBe('<p>One<img src="https://x.example/a.png?b=1&amp;c=2"> two</p>');
+  await button('Source').trigger('click');
+  await pad.get('textarea').setValue(FRAME);
+  pad.vm.putPicture('https://x.example/a.png?b=1&c=2');
+  expect(model()).toBe(`${FRAME}<img src="https://x.example/a.png?b=1&amp;c=2">`);
+});

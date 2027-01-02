@@ -31,7 +31,6 @@ export default defineContentScript({
   main(ctx) {
     if (document.contentType !== 'text/html') return;
     if (import.meta.env.MODE === 'test') {
-      openFormsForTests();
       uploadForTests();
       sendForTests();
       keepForTests();
@@ -44,16 +43,6 @@ export default defineContentScript({
     return original(ctx, mode.failed);
   },
 });
-
-/** Only in the test build, until a page of ours opens the form. The name of the event is the section, and the answer is left on the page. */
-function openFormsForTests() {
-  for (const slug of ['mods', 'requests']) {
-    document.addEventListener(`bgbui:test-form-${slug}`, async () => {
-      const answer = await openForm(slug, 19567, new AbortController().signal).catch((error) => ({ error: error.said ?? error.reason ?? String(error) }));
-      document.documentElement.dataset.testForm = JSON.stringify(answer);
-    });
-  }
-}
 
 /** Only in the test build, until the steps Files and Pictures are there. Uploads what was chosen in a field of the page, and leaves on the page what came of each. */
 function uploadForTests() {
@@ -84,7 +73,7 @@ function sendForTests() {
   });
 }
 
-/** Only in the test build, until the form keeps what is filled in. Does what stands on the page with an unfinished post and the file chosen there, and leaves the outcome. */
+/** Only in the test build, until files can be chosen in the form. Does what stands on the page with an unfinished post and the file chosen there, and leaves the outcome. */
 function keepForTests() {
   let free: (() => void) | null = null;
   document.addEventListener('bgbui:test-keep', async () => {

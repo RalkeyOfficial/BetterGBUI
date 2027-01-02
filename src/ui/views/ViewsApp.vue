@@ -7,6 +7,7 @@ import { openOriginal } from '../account';
 import SiteFooter from '../SiteFooter.vue';
 import '../browse/browse.css';
 import { stopSound } from '../browse/player';
+import AddView from '../form/AddView.vue';
 import StartView from '../form/StartView.vue';
 import AccountViews from './AccountViews.vue';
 import CommunityView from './CommunityView.vue';
@@ -37,6 +38,7 @@ const PAGES: Partial<Record<View['name'], Component>> = {
   member: MemberView,
   guild: GuildView,
   start: StartView,
+  add: AddView,
 };
 
 const view = useView();
@@ -90,7 +92,7 @@ watch(view, async (next) => {
       </div>
       <component :is="page" v-else :key="attempt" :view="view" @ready="onReady" @failed="onFailed" />
     </main></div>
-    <SiteFooter v-if="view.name !== 'all'" />
+    <SiteFooter v-if="!['all', 'add'].includes(view.name)" />
   </div>
 </template>
 

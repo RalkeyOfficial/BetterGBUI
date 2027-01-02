@@ -274,7 +274,368 @@
   }
 }
 
+/* The form itself */
+.add-form {
+  /* Room for the bar. */
+  padding-bottom: 110px;
+
+  > h1 {
+    margin-bottom: 0;
+  }
+
+  h3[tabindex]:focus,
+  h2:focus {
+    outline: none;
+  }
+
+  /* Neither our bar at the top nor the one at the bottom hides what has the focus. */
+  :is(a, button, input, select, textarea, h3, [contenteditable], .upd-fold) {
+    scroll-margin: 76px 0 96px;
+  }
+
+  .upd-note p {
+    overflow-wrap: anywhere;
+  }
+
+  .bad {
+    color: var(--danger);
+  }
+
+  /* The title of the part says so already. */
+  .write-head {
+    justify-content: flex-end;
+
+    h3 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+.add-for {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 6px 0 28px;
+}
+
+.add-steps {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 32px;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+
+  li {
+    flex: 1;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 6px;
+    border-bottom: 2px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  button:hover {
+    color: var(--text);
+  }
+
+  /* The list would cut it off. */
+  button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  [aria-current] {
+    border-color: var(--accent);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  button > span {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid #6a6a6a;
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  [aria-current] > span,
+  .is-open {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  button > .is-done {
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .icon,
+  .icon svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.add-step > h2 {
+  margin-bottom: 6px;
+  font-size: 21px;
+}
+
+.add-step > h2 + .upd-part {
+  margin-top: 14px;
+}
+
+.add-about {
+  max-width: 72ch;
+  margin-bottom: 18px;
+}
+
+.add-step > h2 + .upd-folds {
+  margin-top: 14px;
+}
+
+.browse input.add-big[type='text'] {
+  height: 48px;
+  font-size: 17px;
+}
+
+.add-count {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.add-starts {
+  margin-bottom: 10px;
+}
+
+.browse .add-tall .sheet {
+  min-height: 210px;
+}
+
+@media (min-width: 760px) {
+  /* Next to the buttons for a start. */
+  .add-form .write-head {
+    float: right;
+    margin: 0 0 10px 16px;
+  }
+
+  .add-form :is(.pad, .pad-note) {
+    clear: both;
+  }
+}
+
+.add-said {
+  margin-bottom: 10px;
+}
+
+.add-tip {
+  display: flex;
+  gap: 9px;
+  max-width: 76ch;
+  margin-top: 10px;
+  color: var(--blue);
+
+  .icon,
+  .icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .icon {
+    margin-top: 2px;
+  }
+}
+
+/* Answers below each other, each with what it does */
+.add-choices {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+
+  label {
+    display: flex;
+    gap: 12px;
+    padding: 8px 0;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.add-locks {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+
+  li {
+    display: flex;
+    gap: 12px;
+  }
+
+  .icon,
+  .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .icon {
+    margin-top: 2px;
+    color: var(--muted);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.add-open {
+  padding: 14px 18px 8px;
+  border-radius: var(--radius);
+  background: var(--card);
+
+  h3 {
+    font-size: 16.5px;
+    font-weight: 600;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+  }
+
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .btn {
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+
+.add-complete,
+.add-needed {
+  .icon {
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: -3px;
+    color: var(--green);
+  }
+
+  .icon,
+  .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* The bar at the bottom. Above the text that is written, but below what opens from it. */
+.add-foot {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+
+  .upd-ask {
+    max-height: 50vh;
+    padding-inline: max(24px, 50% - 470px);
+    overflow: auto;
+  }
+}
+
+.add-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
+  max-width: 988px;
+  margin: 0 auto;
+  padding: 11px 24px;
+
+  small {
+    font-size: 13.5px;
+  }
+}
+
+.add-needed {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-kept {
+  white-space: nowrap;
+}
+
+.add-unkept {
+  flex: 0 1 300px;
+}
+
 @media (max-width: 759px) {
+  .add-form {
+    padding-bottom: 170px;
+
+    :is(a, button, input, select, textarea, h3, [contenteditable], .upd-fold) {
+      scroll-margin-bottom: 150px;
+    }
+  }
+
+  .add-steps li {
+    flex: none;
+  }
+
+  .add-bar {
+    flex-wrap: wrap;
+    padding: 9px 16px;
+
+    .btn {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+
+  .add-needed,
+  .add-unkept {
+    flex: 1 0 100%;
+    font-size: 14px;
+  }
+
+  .add-kept {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .add-foot .upd-ask {
+    padding: 14px 16px;
+  }
+
   .add-drafts {
     li {
       flex-wrap: wrap;
