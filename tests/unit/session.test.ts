@@ -98,6 +98,9 @@ test('a guest is nobody, and an answer that does not say so is no answer', async
   expect(await whoNow()).toBeNull();
   stubFetch({ 'Member/UiConfig': json({ something: 'else' }) });
   await expect(whoNow()).rejects.toMatchObject({ kind: 'shape' });
+  // Logged in without a number is not the same as nobody.
+  stubFetch({ 'Member/UiConfig': json({ ...member, _idMemberRow: 0 }) });
+  await expect(whoNow()).rejects.toMatchObject({ kind: 'shape' });
   stubFetch({ 'Member/UiConfig': json({}, 500) });
   await expect(whoNow()).rejects.toMatchObject({ kind: 'http' });
 });
