@@ -156,46 +156,42 @@ const ways = new Map<string, Category[]>();
 /** Keeps the way to a category that is on screen, so that opening it needs no search. */
 export const rememberPath = (model: string, path: Category[]): void => void (path.length && ways.set(model + path.at(-1)!.id, path));
 
+/** The given categories and all below them with their way there, level by level. One that stands inside itself is there once. */
+async function* waysBelow(roots: Category[], inside: (parent: number) => Promise<Category[]>, signal?: AbortSignal): AsyncGenerator<Category[][]> {
+  const seen = new Set(roots.map((one) => one.id));
+  let level = roots.map((category) => [category]);
+  yield level;
+  while (level.length) {
+    const parents = level.filter((path) => path.at(-1)!.inside > 0);
+    level = [];
+    // A few at a time, to go easy on GameBanana.
+    for (let i = 0; i < parents.length; i += 4) {
+      if (signal?.aborted) return;
+      const kids = await Promise.all(parents.slice(i, i + 4).map((path) => inside(path.at(-1)!.id)));
+      if (signal?.aborted) return;
+      const next = kids.flatMap((found, k) => found.filter(({ id }) => !seen.has(id) && seen.add(id)).map((category) => [...parents[i + k]!, category]));
+      level.push(...next);
+      yield next;
+    }
+  }
+}
+const insideOf = (model: string) => (parent: number) => loadCategories(model, { parent }, 'a_to_z', true);
+
 /** Finds a category below the given ones. GameBanana does not say where a category belongs. */
 export async function categoryPath(model: string, id: number, roots: Category[], signal?: AbortSignal): Promise<Category[] | null> {
   const known = ways.get(model + id);
   if (known) return known;
-  let level = roots.map((category) => [category]);
-  for (let depth = 1; depth <= 3 && level.length; depth++) {
-    const found = level.find((path) => path.at(-1)!.id === id);
+  for await (const paths of waysBelow(roots, insideOf(model), signal)) {
+    const found = paths.find((path) => path.at(-1)!.id === id);
     if (found) return found;
-    if (depth === 3) break;
-    const next: Category[][] = [];
-    const parents = level.filter((path) => path.at(-1)!.inside > 0);
-    // A few at a time, to go easy on GameBanana.
-    for (let i = 0; i < parents.length; i += 4) {
-      if (signal?.aborted) return null;
-      const kids = await Promise.all(parents.slice(i, i + 4).map((path) => loadCategories(model, { parent: path.at(-1)!.id }, 'a_to_z', true)));
-      kids.forEach((inside, k) => next.push(...inside.map((category) => [...parents[i + k]!, category])));
-      const hit = next.find((path) => path.at(-1)!.id === id);
-      if (hit) return hit;
-    }
-    level = next;
   }
   return null;
 }
 
-/** Every category below the given ones with its way there, for searching by name. */
-export async function allCategories(model: string, roots: Category[], add: (paths: Category[][]) => void): Promise<void> {
-  let level = roots.map((category) => [category]);
-  add(level);
-  for (let depth = 2; depth <= 3; depth++) {
-    const parents = level.filter((path) => path.at(-1)!.inside > 0);
-    level = [];
-    for (let i = 0; i < parents.length; i += 4) {
-      const kids = await Promise.all(
-        parents.slice(i, i + 4).map((path) => loadCategories(model, { parent: path.at(-1)!.id }, 'a_to_z', true).catch(() => [])),
-      );
-      const paths = kids.flatMap((inside, k) => inside.map((category) => [...parents[i + k]!, category]));
-      level.push(...paths);
-      add(paths);
-    }
-  }
+/** Every category below the given ones with its way there, for searching by name. What cannot be loaded is left out. */
+export async function allCategories(model: string, roots: Category[], add: (paths: Category[][]) => void, signal?: AbortSignal): Promise<void> {
+  const inside = insideOf(model);
+  for await (const paths of waysBelow(roots, (parent) => inside(parent).catch(() => []), signal)) add(paths);
 }
 
 /** The wide artwork of a game, or nothing: small games have none, and a page is fine without. */

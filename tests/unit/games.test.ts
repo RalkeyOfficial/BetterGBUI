@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { follow } from '../../src/api/acts';
-import { categoryPath, loadCategories, readConfig, loadGame } from '../../src/api/games';
+import { allCategories, type Category, categoryPath, loadCategories, readConfig, loadGame } from '../../src/api/games';
 import { queryClient } from '../../src/queries/client';
 import { json, stubFetch } from './fetch';
 
@@ -77,6 +77,83 @@ test('the way to a category on the third level', async () => {
   expect((await categoryPath('Mod', 20, roots))?.map((c) => c.name)).toEqual(['Skins', 'Luigi', 'Suits']);
   expect((await categoryPath('Mod', 1, roots))?.map((c) => c.name)).toEqual(['Skins']);
   expect(await categoryPath('Mod', 999, roots)).toBeNull();
+});
+
+/** Answers with what is inside each category, by its number. */
+function stubTree(tree: Record<number, object[]>, before: (parent: number) => unknown = () => {}) {
+  const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+    const parent = Number(new URL(url).searchParams.get('_idCategoryRow'));
+    await before(parent);
+    return new Response(JSON.stringify(tree[parent] ?? { _sErrorCode: 'NOT_FOUND' }));
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { fetch, asked: () => fetch.mock.calls.map(([url]) => Number(new URL(url).searchParams.get('_idCategoryRow'))) };
+}
+const root = (id: number, name: string, inside = 0): Category => ({ id, name, count: 1, inside, icon: '' });
+const DEEP = { 1: [category(2, 'Characters', 1), category(9, 'Empty')], 2: [category(3, 'Ann', 1)], 3: [category(4, 'Suits', 2)], 4: [category(5, 'Red'), category(6, 'Blue')] };
+const namesOf = (path: Category[] | null) => path?.map((one) => one.name);
+
+test('the way to a category five levels deep, and to one that has others inside', async () => {
+  const { asked } = stubTree(DEEP);
+  const roots = [root(8, 'Maps'), root(1, 'Skins', 2)];
+  expect(namesOf(await categoryPath('Mod', 6, roots))).toEqual(['Skins', 'Characters', 'Ann', 'Suits', 'Blue']);
+  expect(asked()).toEqual([1, 2, 3, 4]);
+  queryClient.clear();
+  // It stops where it is found.
+  expect(namesOf(await categoryPath('Mod', 3, roots))).toEqual(['Skins', 'Characters', 'Ann']);
+  expect(asked().slice(4)).toEqual([1, 2]);
+});
+
+test('every category, however deep, with its way', async () => {
+  const { asked } = stubTree(DEEP);
+  const found: Category[][] = [];
+  await allCategories('Mod', [root(1, 'Skins', 2), root(8, 'Maps')], (paths) => found.push(...paths));
+  expect(found.map((path) => namesOf(path)!.join(' / '))).toEqual([
+    'Skins', 'Maps', 'Skins / Characters', 'Skins / Empty', 'Skins / Characters / Ann', 'Skins / Characters / Ann / Suits', 'Skins / Characters / Ann / Suits / Red', 'Skins / Characters / Ann / Suits / Blue',
+  ]);
+  expect(asked()).toEqual([1, 2, 3, 4]);
+});
+
+test('a category that stands inside itself is there once', async () => {
+  const { asked } = stubTree({ 1: [category(2, 'Hats', 2)], 2: [category(1, 'Skins', 1), category(2, 'Hats', 2), category(3, 'Caps')] });
+  const found: Category[][] = [];
+  await allCategories('Mod', [root(1, 'Skins', 1)], (paths) => found.push(...paths));
+  expect(found.map(namesOf)).toEqual([['Skins'], ['Skins', 'Hats'], ['Skins', 'Hats', 'Caps']]);
+  expect(await categoryPath('Mod', 99, [root(1, 'Skins', 1)])).toBeNull();
+  expect(asked()).toEqual([1, 2]);
+});
+
+test('categories are asked four at a time, and one that fails leaves the others', async () => {
+  let busy = 0;
+  let most = 0;
+  const tree = Object.fromEntries([1, 2, 3, 5, 6].map((id) => [id, [category(id * 10, `Inside ${id}`)]]));
+  stubTree(tree, async () => {
+    most = Math.max(most, ++busy);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    busy--;
+  });
+  const roots = [1, 2, 3, 4, 5, 6].map((id) => root(id, `Root ${id}`, 1));
+  const found: Category[][] = [];
+  await allCategories('Mod', roots, (paths) => found.push(...paths));
+  expect(found.slice(6).map((path) => path.at(-1)!.id)).toEqual([10, 20, 30, 50, 60]);
+  expect(most).toBe(4);
+  queryClient.clear();
+  await expect(categoryPath('Mod', 99, roots)).rejects.toThrow();
+});
+
+test('leaving the page stops the search through categories', async () => {
+  for (const search of [
+    (signal: AbortSignal, add: (paths: Category[][]) => void) => allCategories('Mod', [root(1, 'Skins', 2)], add, signal),
+    (signal: AbortSignal) => categoryPath('Mod', 6, [root(1, 'Skins', 2)], signal),
+  ]) {
+    queryClient.clear();
+    const turn = new AbortController();
+    const { asked } = stubTree(DEEP, (parent) => parent === 2 && turn.abort());
+    const found: Category[][] = [];
+    expect((await search(turn.signal, (paths) => found.push(...paths))) ?? null).toBeNull();
+    expect(asked()).toEqual([1, 2]);
+    expect(found.every((path) => path.length < 3)).toBe(true);
+  }
 });
 
 test('categories of one level', async () => {

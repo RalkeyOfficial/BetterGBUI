@@ -1,7 +1,7 @@
 import { plainText } from '../nav/html';
 import type { FormCopy, FormField, FormPart } from './copy';
 import { licenseOf } from './licenses';
-import type { NeedState, PostValues } from './values';
+import type { NeedState, Person, PostValues } from './values';
 
 // Puts what someone filled in in the copy of GameBanana's form. A part without a value stays exactly as the form has it.
 
@@ -72,10 +72,12 @@ const html = (of: (values: PostValues) => string): Known => ({ fields: [''], wri
 const line = (of: (values: PostValues) => string) => html((values) => of(values).trim());
 const list = (of: (values: PostValues) => string[]): Known => ({ fields: ['[]'], write: (part, { values }) => rows(part, inOrder(part, '[]', filledIn(of(values))).map((one) => ({ '[]': one }))) });
 
+/** Whether anything is filled in in a row of the credits. */
+export const hasPerson = ({ name, role, url, member }: Person): boolean => member > 0 || [name, role, url].some((one) => one.trim());
 /** The headings with someone in them, and their people. */
 export const creditsIn = ({ credits }: PostValues) =>
   credits
-    .map(({ name, people }) => ({ name: name.trim(), people: people.map((one) => ({ ...one, name: one.name.trim(), role: one.role.trim(), url: one.url.trim() })).filter((one) => one.name || one.role || one.url || one.member) }))
+    .map(({ name, people }) => ({ name: name.trim(), people: people.filter(hasPerson).map((one) => ({ ...one, name: one.name.trim(), role: one.role.trim(), url: one.url.trim() })) }))
     .filter((one) => one.people.length);
 /** Why credits that are filled in halfway cannot be sent, or empty. */
 export function halfCredits(values: PostValues): string {
