@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue';
 import Icon from '../Icon.vue';
-import { startIn } from './start';
+import { firstIn, startIn } from './start';
 
 /** One part of a form. */
 defineProps<{ title: string; about?: string; /** For what is required or recommended: whether it is still open. */ mark?: 'needed' | 'wanted' | 'done' }>();
@@ -12,7 +12,7 @@ const box = useTemplateRef('box');
 const body = useTemplateRef('body');
 /** Goes to what is still open in it, or to its first field, or to the first button when it has no field yet, or to where files are chosen, or else to its title. */
 function focus(): void {
-  const first = (selector: string) => body.value!.querySelector<HTMLElement>(selector);
+  const first = (selector: string) => firstIn(body.value!, selector);
   const field = startIn(body.value!) ?? first('input:not([type="file"]), textarea, [contenteditable="true"]') ?? first('select') ?? first('button') ?? first('input') ?? box.value!.querySelector('h3')!;
   // Of several answers, the one that is chosen now.
   const to = (field.matches('[type="radio"]') && field.closest('[role="radiogroup"]')?.querySelector<HTMLElement>('input:checked')) || field;

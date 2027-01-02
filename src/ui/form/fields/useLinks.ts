@@ -29,7 +29,11 @@ export function useLinks<T extends { id: string; url: string }>(): { link(one: T
       isOut = false;
       writing.value = at.value = one.id;
     },
-    onInput: (event: Event) => (one.url = (event.target as HTMLInputElement).value),
+    onInput: (event: Event) => {
+      // After Enter it was done for a moment.
+      writing.value = one.id;
+      one.url = (event.target as HTMLInputElement).value;
+    },
     onBlur: () => {
       // Then it is the window that lost the focus, and the field gets it back.
       if (!document.hasFocus()) return;

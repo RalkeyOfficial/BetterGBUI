@@ -476,3 +476,58 @@ test('a form that changed can be asked for again', async ({ page, server }) => {
   await expect(view(page).getByText('GameBanana changed its form')).toHaveCount(0);
   await expect(view(page).getByRole('textbox', { name: 'Mod Title' })).toHaveValue(LEAST.title);
 });
+
+test('a text that is asked for gets the cursor, and not what stands above it', async ({ page }) => {
+  await begin(page, 'check', { body: '<p>Short</p>', install: '', license: { id: 'own', name: '', own: '', rights: ['', '', '', '', '', '', ''] } });
+  const line = (name: string) => view(page).locator('.add-open').getByRole('listitem').filter({ has: page.locator('b').getByText(name, { exact: true }) });
+  for (const [name, label] of [['License', 'Text of your license'], ['Body', 'Body'], ['Installation Instructions', 'Installation Instructions']] as const) {
+    await line(name).getByRole('button').click();
+    await expect(box(page).locator(`.ProseMirror[aria-label="${label}"]`)).toBeFocused();
+    await box(page).getByRole('button', { name: 'Done' }).click();
+  }
+  // What our editor does not know is shown as its source.
+  await begin(page, 'check', { body: '<p>Short</p><marquee>x</marquee>' });
+  await line('Body').getByRole('button').click();
+  await expect(box(page).getByRole('textbox', { name: 'Source' })).toBeFocused();
+});
+
+test('a long line in a code block goes along with the cursor', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await begin(page, 'text', { body: '<pre><code>short</code></pre>' });
+  const code = editor(page, 'Body').locator('pre');
+  /** Whether the cursor is between the left and the right of the block. */
+  const isSeen = () => code.evaluate((pre) => {
+    const root = pre.getRootNode() as ShadowRoot & { getSelection?: () => Selection };
+    const { focusNode, focusOffset } = root.getSelection?.() ?? getSelection()!;
+    const range = document.createRange();
+    range.setStart(focusNode!, focusOffset);
+    const { left } = range.getClientRects()[0] ?? (focusNode as Element).getBoundingClientRect();
+    const block = pre.getBoundingClientRect();
+    return left >= block.left && left <= block.right;
+  });
+  await code.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' and then a line that is a lot longer than a phone is wide');
+  expect(await code.evaluate((pre) => pre.scrollLeft)).toBeGreaterThan(0);
+  expect(await isSeen()).toBe(true);
+  // The next line begins at the left.
+  await page.keyboard.press('Enter');
+  expect(await code.evaluate((pre) => pre.scrollLeft)).toBe(0);
+  await page.keyboard.type('x');
+  expect(await isSeen()).toBe(true);
+});
+
+test('after Enter in a link, what is typed next is not wrong yet', async ({ page }) => {
+  await begin(page, 'files', { alt: [] });
+  const sources = fold(page, 'Alternate');
+  await inside(sources, /^Alternate/).click();
+  await sources.getByLabel('Link to the download 1').first().click();
+  await page.keyboard.type('see');
+  await expect(sources.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(sources.getByRole('alert')).toBeVisible();
+  await page.keyboard.type(' d');
+  await expect(sources.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(sources.getByRole('alert')).toContainText('“see d” is not a web address.');
+});

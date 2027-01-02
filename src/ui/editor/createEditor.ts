@@ -101,14 +101,23 @@ function isPassing(view: EditorView, event: KeyboardEvent): boolean {
   return !depth || ($from.node(depth).type.name === 'listItem' && !isStart);
 }
 
-/** Around the line with the cursor. */
+/** Around the cursor. */
 const GAP = 12;
+/** How far something has to scroll until what goes from `start` to `end` is between `from` and `to`. */
+const wayTo = (start: number, end: number, from: number, to: number) => (end + GAP > to ? end + GAP - to : Math.min(0, start - GAP - from));
 /** Scrolls the text, and then what it is in, until the line with the cursor can be seen. The editor itself does not know of bars over the page. */
 function showCursor(view: EditorView): boolean {
+  const { head } = view.state.selection;
+  // A block of code or a table can be wider than the text.
+  for (let at: Node | null = view.domAtPos(head).node; at && at !== view.dom.parentNode; at = at.parentNode) {
+    if (!(at instanceof Element) || at.scrollWidth <= at.clientWidth) continue;
+    const cursor = view.coordsAtPos(head);
+    const box = at.getBoundingClientRect();
+    at.scrollLeft += wayTo(cursor.left, cursor.right, box.left, box.right);
+  }
   const bring = (scroller: Element, sight: { top: number; bottom: number }) => {
-    const { top, bottom } = view.coordsAtPos(view.state.selection.head);
-    const down = bottom + GAP - sight.bottom;
-    scroller.scrollTop += down > 0 ? down : Math.min(0, top - GAP - sight.top);
+    const { top, bottom } = view.coordsAtPos(head);
+    scroller.scrollTop += wayTo(top, bottom, sight.top, sight.bottom);
   };
   bring(view.dom, view.dom.getBoundingClientRect());
   const { scroller, ...sight } = sightOf(view.dom);
