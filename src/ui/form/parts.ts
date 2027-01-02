@@ -99,20 +99,43 @@ function labelsOf(copy: FormCopy | null, id: string, ending: string, chosen: str
 /** What is set now: the choice of the user, or else what the form has. */
 const valueOf = (id: string, { plain }: PostValues, copy: FormCopy | null) => plain[id] ?? partOf(copy, id)?.fields[0]?.value ?? '';
 type Plain = Pick<PartInfo, 'ids' | 'filled' | 'shown'>;
-/** A part with one choice. `before` has what is known of its choices until the form is there, with the one it starts as first. */
-const choice = (id: string, before: [value: string, label: string][]): Plain => ({
-  ids: [id],
-  filled: ({ plain }) => id in plain,
-  shown(values, copy) {
-    const now = copy ? valueOf(id, values, copy) : (values.plain[id] ?? before[0]![0]);
-    const label = copy ? partOf(copy, id)?.fields[0]?.options.find(([value]) => value === now)?.[1] : (before.find(([value]) => value === now)?.[1] ?? 'Chosen');
-    return label ?? (now && 'Choose again');
-  },
-});
-const isOn: [string, string] = ['true', 'Enabled'];
-const isOff: [string, string] = ['false', 'Disabled'];
+type Choice = [value: string, label: string];
+/** What a part starts as, and its choices. */
+interface Choices {
+  first: string;
+  choices: Choice[];
+}
+const ON_OFF: Choice[] = [['true', 'Enabled'], ['false', 'Disabled']];
 /** The value of "none" in a list to choose from. */
 const NONE = '0';
+const orNone = (label: string): Choices => ({ first: NONE, choices: [[NONE, label]] });
+/** What is known of the parts with one choice until the form is there, by GameBanana's id. */
+export const KNOWN_CHOICES: Record<string, Choices> = {
+  Studio: orNone('No studio'),
+  PaidContent: { first: 'free', choices: [['free', 'Free'], ['freemium', 'Freemium'], ['paid', 'Paid']] },
+  CommentsMode: { first: 'open', choices: [['open', 'Open'], ['buddies', 'Buddies'], ['creator', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']] },
+  IssuesToggle: { first: 'true', choices: ON_OFF },
+  DonateToggle: { first: 'false', choices: ON_OFF },
+  DonateRipeToggle: { first: 'true', choices: ON_OFF },
+  TableOfContentsToggle: { first: 'false', choices: ON_OFF },
+  Jam: orNone('Not for a Jam'),
+  Contest: orNone('Not for a contest'),
+  Wip: orNone('No WiP'),
+  Project: orNone('No project'),
+};
+/** A part with one choice. */
+function choice(id: string): Plain {
+  const { first, choices } = KNOWN_CHOICES[id]!;
+  return {
+    ids: [id],
+    filled: ({ plain }) => id in plain,
+    shown(values, copy) {
+      const now = copy ? valueOf(id, values, copy) : (values.plain[id] ?? first);
+      const label = (copy ? partOf(copy, id)?.fields[0]?.options : choices)?.find(([value]) => value === now)?.[1];
+      return label ?? (copy ? now && 'Choose again' : 'Chosen');
+    },
+  };
+}
 
 const LOCKS: Record<string, string> = { PortfolioImage: 'Portfolio', PortfolioToggle: 'Portfolio', AnalyticsToggle: 'Analytics', DownloadLogMode: 'Download Log' };
 const lockedIn = (copy: FormCopy) => copy.parts.filter((one) => one.locked);
@@ -267,7 +290,7 @@ export const PARTS: Record<PartKey, PartInfo> = {
     filled: saidAi,
     shown: showAi,
   },
-  studio: { title: 'Studio', about: 'Posts it in the name of a studio you are in, so it also shows on the page of that studio.', ...choice('Studio', [[NONE, 'No studio']]) },
+  studio: { title: 'Studio', about: 'Posts it in the name of a studio you are in, so it also shows on the page of that studio.', ...choice('Studio') },
   helpers: {
     ids: ['ContributingStudios'], title: 'Contributing Studios', about: 'Other studios that helped you make it.',
     filled: ({ helpers }) => helpers.length > 0,
@@ -280,21 +303,21 @@ export const PARTS: Record<PartKey, PartInfo> = {
     advice: ({ license: { id } }) => (id ? '' : 'Without your own choice it gets CC BY-NC-ND 4.0: others may share it with your name on it, but not change it or sell it.'),
     shown: ({ license: { id, own } }) => (id === 'own' ? cut(inLicense(own).text) || 'Your own text' : (licenseOf(id)?.name ?? 'CC BY-NC-ND 4.0')),
   },
-  paid: { title: 'Paid Content', about: 'Whether people have to pay for all or part of it.', ...choice('PaidContent', [['free', 'Free'], ['freemium', 'Freemium'], ['paid', 'Paid']]) },
-  comments: { title: 'Comments Mode', about: 'Who can write below your post.', ...choice('CommentsMode', [['open', 'Open'], ['buddies', 'Buddies'], ['creator', 'Authors'], ['locked', 'Locked'], ['hidden', 'Hidden']]) },
+  paid: { title: 'Paid Content', about: 'Whether people have to pay for all or part of it.', ...choice('PaidContent') },
+  comments: { title: 'Comments Mode', about: 'Who can write below your post.', ...choice('CommentsMode') },
   asks: {
     ids: ['CommentInstructions'], title: 'Comment Instructions', about: 'A note above the comment box, for example what you want feedback on.',
     filled: ({ asks }) => inAsks(asks).isFilled,
     shown: ({ asks }) => showText(inAsks(asks)),
   },
-  issues: { title: 'Issues', about: 'A place where people report problems.', ...choice('IssuesToggle', [isOn, isOff]) },
-  donations: { title: 'Donations', about: 'A way for people to give you money.', ...choice('DonateToggle', [isOff, isOn]) },
-  ripe: { title: 'Donate Ripe Promo', about: 'A small button that says "Get me Ripe".', ...choice('DonateRipeToggle', [isOn, isOff]) },
-  toc: { title: 'Table Of Contents', about: 'Handy for a long text with headings.', ...choice('TableOfContentsToggle', [isOff, isOn]) },
-  jam: { title: 'Jam', about: 'Enters your mod in a Jam, a small contest on GameBanana with prizes.', ...choice('Jam', [[NONE, 'Not for a Jam']]) },
-  contest: { title: 'Contest', about: 'Enters your mod in a contest you take part in.', ...choice('Contest', [[NONE, 'Not for a contest']]) },
-  wip: { title: 'WiP', about: 'Links it to the WiP you posted while making it.', ...choice('Wip', [[NONE, 'No WiP']]) },
-  project: { title: 'Project', about: 'Puts it in one of your projects.', ...choice('Project', [[NONE, 'No project']]) },
+  issues: { title: 'Issues', about: 'A place where people report problems.', ...choice('IssuesToggle') },
+  donations: { title: 'Donations', about: 'A way for people to give you money.', ...choice('DonateToggle') },
+  ripe: { title: 'Donate Ripe Promo', about: 'A small button that says "Get me Ripe".', ...choice('DonateRipeToggle') },
+  toc: { title: 'Table Of Contents', about: 'Handy for a long text with headings.', ...choice('TableOfContentsToggle') },
+  jam: { title: 'Jam', about: 'Enters your mod in a Jam, a small contest on GameBanana with prizes.', ...choice('Jam') },
+  contest: { title: 'Contest', about: 'Enters your mod in a contest you take part in.', ...choice('Contest') },
+  wip: { title: 'WiP', about: 'Links it to the WiP you posted while making it.', ...choice('Wip') },
+  project: { title: 'Project', about: 'Puts it in one of your projects.', ...choice('Project') },
   locked: {
     ids: Object.keys(LOCKS), title: 'Needs an unlock', about: 'These cost points, or come with Ripe.',
     filled: () => false,
@@ -347,13 +370,18 @@ const BEHIND: Record<string, (keyof PostValues)[]> = {
   CommentInstructions: ['asks'], DevNotes: ['notes'], InstallationInstructions: ['install'],
   ContentRatings: ['ratings'], Ported: ['port'], WhoIsTheCreator: ['who'], SubmissionAuthors: ['credits'], ContributingStudios: ['helpers'],
   Screenshots: ['pictures'], Files: ['files'], EmbeddedMedia: ['media'], AlternateFileSources: ['alt'], Tags: ['tags'],
-  Requirements: ['needs', 'requirements'], AiUsage: ['ai'], OCMMSupport: ['oneclick'],
+  Requirements: ['needs', 'requirements'], AiUsage: ['ai'], OCMMSupport: ['oneclick'], License: ['license'], LicenseChecklist: ['license'],
 };
 function emptied(id: string, { license }: PostValues): Partial<PostValues> {
   // Without a license its text is not sent, so a text of one's own can stay.
   if (id === 'License' || id === 'LicenseChecklist') return { license: { ...license, id: '' } };
   const empty = emptyValues();
   return Object.fromEntries((BEHIND[id] ?? []).map((key) => [key, empty[key]]));
+}
+/** What was filled in for the part that this id of GameBanana belongs to, as one text, to see whether it changed. */
+export function answerOf(id: string, values: PostValues): string {
+  const ids = Object.values(PARTS).find((one) => one.ids.includes(id))?.ids ?? [id];
+  return JSON.stringify(ids.map((one) => [values.plain[one], BEHIND[one]?.map((key) => values[key])]));
 }
 /** The values without what GameBanana has no place for any more in this part. The same object when there is nothing to take out, such as for what is filled in halfway. */
 export function withoutGone(part: PartKey, values: PostValues, copy: FormCopy | null): PostValues {
@@ -384,7 +412,8 @@ export function isThere(part: PartKey, values: PostValues, copy: FormCopy | null
   return own.some((one) => one.fields[0]?.options.some(([value]) => value !== NONE));
 }
 
-function isRequired(part: PartKey, copy: FormCopy | null): boolean {
+/** As GameBanana's form says, and what is known of it until that is there. */
+export function isRequired(part: PartKey, copy: FormCopy | null): boolean {
   const { ids, need } = PARTS[part];
   return copy ? copy.parts.some((one) => one.required && ids.includes(one.id)) : need !== undefined;
 }

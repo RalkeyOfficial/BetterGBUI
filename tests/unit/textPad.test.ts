@@ -7,6 +7,8 @@ import TextPad from '../../src/ui/editor/TextPad.vue';
 const FRAME = '<p>One <b>two</b></p><iframe src="https://x.example/a"></iframe>';
 const NOTE = 'Our editor does not know everything in this text: <iframe>. So you see its source, and GameBanana gets it exactly as it is here.';
 
+const PICTURE = 'https://x.example/a.png';
+
 let page: VueWrapper;
 let pad: VueWrapper<any>;
 let given: { label: string; start: string; modelValue: string; exact?: boolean; locked?: boolean };
@@ -205,4 +207,33 @@ test('a picture comes where the cursor is, or at the end of a source', async () 
   await pad.get('textarea').setValue(FRAME);
   pad.vm.putPicture('https://x.example/a.png?b=1&c=2');
   expect(model()).toBe(`${FRAME}<img src="https://x.example/a.png?b=1&amp;c=2">`);
+});
+
+test.each([
+  ['a word', (e: Editor) => e.commands.setTextSelection({ from: 1, to: 4 }), `<p>One<img src="${PICTURE}"> two</p><p>Three</p>`, '<p>x'],
+  ['all of it', (e: Editor) => e.commands.selectAll(), `<p>One two</p><p>Three<img src="${PICTURE}"></p>`, `<img src="${PICTURE}">x</p>`],
+])('a picture that arrives while %s is selected comes behind that', async (_, select, made, typed) => {
+  await open('<p>One two</p><p>Three</p>');
+  await edit(select);
+  pad.vm.putPicture(PICTURE);
+  expect(model()).toBe(made);
+  await edit((e) => e.view.dispatch(e.state.tr.insertText('x')));
+  expect(model()).toContain(PICTURE);
+  expect(model()).toContain(typed);
+});
+
+test('a video that is selected stays when a picture arrives', async () => {
+  await open('<p>One</p><p>Two</p>');
+  await edit((e) => e.commands.insertContentAt(5, { type: 'youtube', attrs: { src: 'https://www.youtube.com/watch?v=acY0lgw8T2E' } }));
+  await edit((e) => e.commands.setNodeSelection(5));
+  expect(sheet().editor.state.selection.toJSON()).toEqual({ type: 'node', anchor: 5 });
+  pad.vm.putPicture(PICTURE);
+  expect(model()).toMatch(/One.*youtube.*<img src="https:\/\/x\.example\/a\.png">.*Two/);
+});
+
+test('two pictures come in the order in which they arrive', async () => {
+  await open('<p>One</p>');
+  pad.vm.putPicture(PICTURE);
+  pad.vm.putPicture(`${PICTURE}2`);
+  expect(model()).toBe(`<p>One<img src="${PICTURE}"><img src="${PICTURE}2"></p>`);
 });

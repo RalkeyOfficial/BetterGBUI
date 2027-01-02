@@ -49,6 +49,32 @@ test('a form of which a script stops halfway is not trusted, and can be tried ag
   await jam();
 });
 
+test('leaving asks first when Firefox keeps nothing', async () => {
+  await ff.open('/games');
+  await ff.open(FORM);
+  await inForm('.upd-part input');
+  await ff.driver.executeAsyncScript((done) => {
+    const asked = indexedDB.open('bgbui', 99);
+    asked.onsuccess = () => (asked.result.close(), done());
+  });
+  await (await inForm('.upd-part input')).sendKeys('1.0');
+  await textOf('.add-unkept', 'This browser keeps nothing for GameBanana');
+  const leave = async () => {
+    await (await inForm('.add-for a')).click();
+    return ff.driver.switchTo().alert();
+  };
+  const question = await leave();
+  assert.match(await question.getText(), /gone when you leave\. Leave anyway\?$/);
+  await question.dismiss();
+  assert.equal(await (await inForm('.upd-part input')).getAttribute('value'), '1.0');
+  await (await leave()).accept();
+  await inForm('.add-kinds, .add-games');
+  await ff.driver.executeAsyncScript((done) => {
+    const asked = indexedDB.deleteDatabase('bgbui');
+    asked.onsuccess = asked.onerror = asked.onblocked = () => done();
+  });
+});
+
 test('what is filled in comes back, and only one tab can have it', async () => {
   await ff.open(FORM);
   await (await inForm('.upd-part input')).sendKeys('1.0');

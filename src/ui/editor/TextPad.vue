@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, useTemplateRef, watch } from 'vue';
 import { account } from '../account';
 import Choices from '../browse/Choices.vue';
@@ -22,6 +22,8 @@ const props = defineProps<{
   onPictures?: (files: File[]) => void;
   /** Keeps what the editor does not know. */
   exact?: boolean;
+  /** More for what someone types in, such as what describes it. */
+  aria?: Record<`aria-${string}`, string | undefined>;
 }>();
 /** HTML. Exactly `start` as long as nothing changed. */
 const model = defineModel<string>({ required: true });
@@ -89,9 +91,19 @@ onMounted(() => {
   else if (model.value !== props.start) takeModel();
   made.commands.setTextSelection(made.state.doc.content.size);
   if (props.locked) made.setEditable(false);
+  watch(() => props.aria, describe, { immediate: true });
 });
 onBeforeUnmount(() => editor.value?.destroy());
 watch(() => props.locked, (now) => editor.value?.setEditable(!now));
+
+/** Puts these attributes on what someone types in, and takes away those of before. */
+function describe(now: typeof props.aria = {}, before: typeof props.aria = {}): void {
+  const { dom } = editor.value!.view;
+  for (const name of Object.keys({ ...before, ...now }) as (keyof typeof now)[]) {
+    if (now[name]) dom.setAttribute(name, now[name]);
+    else dom.removeAttribute(name);
+  }
+}
 
 /** The cursor stays in the text while someone chooses a name. */
 function announce(id: string): void {
@@ -174,10 +186,19 @@ function append(html: string): void {
   }).run();
   made.view.focus();
 }
-/** Puts a picture where the cursor is. */
+/** Puts a picture where the cursor is, or behind what is selected. */
 function putPicture(src: string): void {
   if (mode.value === 'source') return void (model.value += Object.assign(document.createElement('img'), { src }).outerHTML);
-  editor.value!.chain().setImage({ src }).run();
+  const made = editor.value!;
+  const { selection } = made.state;
+  // When all is selected, that ends below the last line.
+  const at = selection.empty ? selection.to : Selection.near(selection.$to, -1).to;
+  made.chain().insertContentAt(at, { type: 'image', attrs: { src } }).command(({ tr }) => {
+    const before = selection.getBookmark().resolve(tr.doc);
+    // With the picture in it, the next key would take that away.
+    if (!selection.empty && before.to <= at) tr.setSelection(before);
+    return true;
+  }).run();
 }
 
 /** Takes over what was typed as source, and gives the text to send. */
@@ -224,7 +245,7 @@ function finish(): string {
         <div ref="field" />
         <MentionList v-if="menu" ref="mentions" :menu="menu" @at="announce" />
       </div>
-      <textarea v-if="mode === 'source'" v-model="model" class="pad-source" aria-label="Source" spellcheck="false" rows="8" :readonly="locked" />
+      <textarea v-if="mode === 'source'" v-model="model" v-bind="aria" class="pad-source" aria-label="Source" spellcheck="false" rows="8" :readonly="locked" />
     </div>
   </div>
 </template>

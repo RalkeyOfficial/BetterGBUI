@@ -45,9 +45,10 @@ export const keepUnfinished = (account: number, draft: string, post: Unfinished,
   // The browser cannot keep what Vue watches, so it gets a copy.
   keepDraft(account, placeOf(draft), { at: sentAt || now(), sent: sentAt > 0, value: JSON.parse(JSON.stringify(post)) });
 
-/** The newest first. Never rejects. */
-export async function listUnfinished(account: number): Promise<{ id: string; at: number; sent: boolean; post: Unfinished }[]> {
-  const all = await draftsOf<unknown>(account, ROOT);
+type Listed = { id: string; at: number; sent: boolean; post: Unfinished };
+/** The newest first. Rejects when the browser does not give them. */
+export async function readUnfinished(account: number): Promise<Listed[]> {
+  const all = await readDrafts<unknown>(account, ROOT);
   return all
     .flatMap(({ place, draft }) => {
       const id = place.slice(ROOT.length);
@@ -57,6 +58,8 @@ export async function listUnfinished(account: number): Promise<{ id: string; at:
     })
     .sort((a, b) => b.at - a.at);
 }
+/** The same, but none when the browser does not give them. Never rejects. */
+export const listUnfinished = (account: number): Promise<Listed[]> => readUnfinished(account).catch(() => []);
 
 /** What changes the files goes one after the other, so that together they stay below the limit. Gives false after an error, and goes on with the next. */
 let last: Promise<unknown> = Promise.resolve();

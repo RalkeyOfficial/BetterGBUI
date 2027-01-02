@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import type { FormCopy } from '../../src/form/copy';
 import { emptyValues } from '../../src/form/values';
-import { STEPS } from '../../src/ui/form/parts';
-import { hashOf, isEmpty, isRequired, placeAt } from '../../src/ui/form/steps';
+import { isRequired, STEPS } from '../../src/ui/form/parts';
+import { hashOf, isEmpty, placeAt } from '../../src/ui/form/steps';
 
 test('each step has an address of its own', () => {
   expect(STEPS.map((_, i) => hashOf(i))).toEqual(['#files', '#installing', '#pictures', '#text', '#credits', '#license', '#settings', '#check']);

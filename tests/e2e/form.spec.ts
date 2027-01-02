@@ -73,6 +73,32 @@ async function keep(page: Page, ...rows: [place: string, draft: unknown, account
 /** As another tab tells it. */
 const tellAccount = (page: Page) => page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'bgbui:old', newValue: '[["account"]]' })));
 
+/** The page and the extension share the storage, so a newer one stands in the way. */
+const keepNothing = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  const asked = indexedDB.open('bgbui', 99);
+  asked.onsuccess = () => {
+    asked.result.close();
+    done();
+  };
+}));
+/** What the browser asks the visitor, which gets this answer. */
+function answering(page: Page, yes: boolean): string[] {
+  const questions: string[] = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', async (dialog) => {
+    questions.push(dialog.type() === 'beforeunload' ? 'beforeunload' : dialog.message());
+    await (yes ? dialog.accept() : dialog.dismiss());
+  });
+  return questions;
+}
+/** For someone who can put pictures in a text. */
+function withPictures(server: FakeSite): void {
+  const config = fixture('Member/UiConfig');
+  server.set('Member/UiConfig', { body: { ...config, _aEnabledUnlocks: [...(config._aEnabledUnlocks ?? []), 'post_images'] } });
+}
+const PICTURE = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('a') };
+const putIn = (page: Page, name: string) => part(page, name).getByLabel('Add pictures').setInputFiles(PICTURE);
+
 // This stays for the next test, unlike what a tab keeps.
 test.afterEach(async ({ page }) => {
   await page.goto('/apps/123');
@@ -433,12 +459,58 @@ test('an unfinished post for this game is offered, until another one begins', as
 
 test('a post that is gone starts empty and says so', async ({ page }) => {
   await open(page, '&draft=aaaaaaaa#text');
-  await expect(view(page).getByText('This unfinished post is no longer there')).toBeVisible();
+  await expect(view(page).getByText('This unfinished post is no longer there, or it belongs to another account of yours.')).toBeVisible();
   await expect(title(page)).toHaveValue('');
   await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#text`);
   await title(page).fill('New one');
   await kept(page);
   expect(draftIn(page)).not.toBe('aaaaaaaa');
+});
+
+test('older places in the history with a post that is gone belong to the new one, also after a reload', async ({ page }) => {
+  await keep(page, ['New/aaaaaaaa', post({ title: 'Ellen' })]);
+  await open(page, '&draft=aaaaaaaa');
+  await expect(title(page)).toHaveValue('Ellen');
+  await toStep(page, 'Files');
+  await toStep(page, 'License');
+  await page.evaluate(() => new Promise<void>((done) => {
+    const asked = indexedDB.open('bgbui', 1);
+    asked.onsuccess = () => {
+      const work = asked.result.transaction('drafts', 'readwrite');
+      work.objectStore('drafts').clear();
+      work.oncomplete = () => {
+        asked.result.close();
+        done();
+      };
+    };
+  }));
+  await page.reload({ waitUntil: 'commit' });
+  await expect(view(page).getByText('This unfinished post is no longer there')).toBeVisible();
+  await page.goBack({ waitUntil: 'commit' });
+  await version(page).fill('2.0');
+  await kept(page);
+  const draft = draftIn(page);
+  expect(draft).not.toBe('aaaaaaaa');
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(title(page)).toHaveValue('');
+  await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3&draft=${draft}#text`);
+  await page.goForward({ waitUntil: 'commit' });
+  await expect(version(page)).toHaveValue('2.0');
+  expect(await drafts(page)).toHaveLength(1);
+});
+
+test('a post the browser does not give is not replaced by a new one', async ({ page }) => {
+  await keep(page, ['New/aaaaaaaa', post({ title: 'Ellen' })]);
+  await keepNothing(page);
+  await open(page, '&draft=aaaaaaaa');
+  await expect(view(page).getByRole('alert')).toContainText('This browser could not read your unfinished post');
+  await expect(title(page)).toHaveCount(0);
+  expect(draftIn(page)).toBe('aaaaaaaa');
+  await button(page, 'Try again').click();
+  await expect(view(page).getByRole('alert')).toContainText('This browser could not read your unfinished post');
+  await button(page, 'Start another post').click();
+  await expect(version(page)).toBeVisible();
+  expect(draftIn(page)).toBeNull();
 });
 
 test('a post that was on its way keeps that mark while it is changed', async ({ page }) => {
@@ -512,32 +584,170 @@ test('a choice GameBanana no longer has says so, and can be taken out', async ({
 });
 
 test('a picture inside a text comes where the cursor is', async ({ page, server }) => {
-  const config = fixture('Member/UiConfig');
-  server.set('Member/UiConfig', { body: { ...config, _aEnabledUnlocks: [...(config._aEnabledUnlocks ?? []), 'post_images'] } });
+  withPictures(server);
   server.set('Post/ImageUpload', { body: { _sFile: 'up.png', _sBaseUrl: `${SITE}/pictures` } });
   await open(page, '#text');
   await text(page, 'Body').click();
   await page.keyboard.type('Look');
-  const picture = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('a') };
-  await part(page, 'Body').getByLabel('Add pictures').setInputFiles(picture);
+  await putIn(page, 'Body');
   await expect(text(page, 'Body').locator('img[src]')).toHaveAttribute('src', `${SITE}/pictures/up.png`);
   await expect.poll(async () => (await valuesIn(page)).body).toBe(`<p>Look<img src="${SITE}/pictures/up.png"></p>`);
   server.set('Post/ImageUpload', { status: 500 });
-  await part(page, 'Body').getByLabel('Add pictures').setInputFiles(picture);
+  await putIn(page, 'Body');
   await expect(part(page, 'Body').getByRole('alert')).toContainText('a.png was not added.');
+});
+
+test('a picture finds its text when the step was left and opened again meanwhile', async ({ page, server }) => {
+  withPictures(server);
+  server.set('Post/ImageUpload', { body: { _sFile: 'up.png', _sBaseUrl: `${SITE}/pictures` }, delayMs: 1000 });
+  await open(page, '#text');
+  await text(page, 'Body').click();
+  await page.keyboard.type('Look');
+  await putIn(page, 'Body');
+  await toStep(page, 'Files');
+  await toStep(page, 'Text');
+  await expect(part(page, 'Body').getByRole('status')).toHaveText('Uploading 1…');
+  await expect(text(page, 'Body').locator('img[src]')).toHaveAttribute('src', `${SITE}/pictures/up.png`);
+  await expect(part(page, 'Body').getByRole('status')).toHaveCount(0);
+  await text(page, 'Body').press('End');
+  await page.keyboard.type(' here');
+  await expect.poll(async () => (await valuesIn(page)).body).toBe(`<p>Look<img src="${SITE}/pictures/up.png"> here</p>`);
+
+  // And when it is still away.
+  await putIn(page, 'Body');
+  await toStep(page, 'Files');
+  await expect.poll(async () => (await valuesIn(page)).body.match(/<img/g)?.length).toBe(2);
+  await toStep(page, 'Text');
+  await expect(text(page, 'Body').locator('img[src]')).toHaveCount(2);
+});
+
+test('pictures that were refused while another step was on screen are still named', async ({ page, server }) => {
+  withPictures(server);
+  server.set('Post/ImageUpload', { status: 500, delayMs: 500 });
+  await open(page, '#text');
+  await part(page, 'Body').getByLabel('Add pictures').setInputFiles([PICTURE, { ...PICTURE, name: 'b.png' }]);
+  await toStep(page, 'Files');
+  await expect.poll(() => server.hits.filter((hit) => hit.path.endsWith('Post/ImageUpload')).length).toBe(2);
+  await quiet(server);
+  await toStep(page, 'Text');
+  await expect(part(page, 'Body').getByRole('alert')).toHaveText([/^a\.png was not added\./, /^b\.png was not added\./]);
+  await expect(part(page, 'Body').getByRole('status')).toHaveCount(0);
+});
+
+test('leaving the form for another page of ours and coming back finds the post free', async ({ page }) => {
+  await open(page);
+  await version(page).fill('1.0');
+  await kept(page);
+  await page.evaluate(() => Object.assign(window, { isSame: true }));
+  for (const at of ['1.0', '1.1']) {
+    await link(page, 'Change game').click();
+    await view(page).getByRole('link', { name: /^Go on/ }).click();
+    await expect(version(page)).toHaveValue(at);
+    await version(page).fill('1.1');
+    await expect.poll(async () => (await valuesIn(page)).version).toBe('1.1');
+  }
+  expect(await page.evaluate(() => 'isSame' in window)).toBe(true);
+});
+
+test('what was filled in for a part that left the form is shown, and can be taken out', async ({ page }) => {
+  await keep(page, ['New/aaaaaaaa', post({ title: 'Ellen', plain: { Motto: 'Onwards', Contest: '99', Status: 'public' } }, { step: 6 })]);
+  await open(page, '&draft=aaaaaaaa');
+  await expect(row(page, 'Motto').getByRole('button')).toContainText('Onwards');
+  for (const [name, why] of [['Motto', 'GameBanana has no place for this on its form right now.'], ['Contest', 'Choose again, because this one is no longer there.']] as const) {
+    await row(page, name).getByRole('button').click();
+    await expect(row(page, name).getByRole('alert')).toContainText(why);
+    await row(page, name).getByRole('button', { name: 'Take it out' }).click();
+    await row(page, name).getByRole('button', { name: 'Really take it out?' }).click();
+    await expect(row(page, name)).toHaveCount(0);
+    await expect(heading(page, 'Settings')).toBeFocused();
+  }
+  await expect(row(page, 'Status')).toHaveCount(0);
+  await expect.poll(async () => (await valuesIn(page)).plain).toEqual({ Status: 'public' });
+});
+
+test('a field says by itself what its part says about it', async ({ page }) => {
+  await open(page, '#text');
+  await expect(title(page)).toHaveAttribute('aria-required', 'true');
+  await expect(text(page, 'Body')).toHaveAttribute('aria-required', 'true');
+  await expect(text(page, 'Subtitle')).not.toHaveAttribute('aria-required');
+  await expect(title(page)).toHaveAccessibleDescription('0 of 50');
+  await title(page).fill('THE BEST MOD');
+  await expect(title(page)).toHaveAccessibleDescription('A title in capitals is hard to read in a list. 12 of 50');
+  await text(page, 'Body').click();
+  await page.keyboard.type('Short');
+  await expect(text(page, 'Body')).toHaveAccessibleDescription(/^This is short\./);
+  await part(page, 'Body').getByRole('button', { name: 'Source' }).or(part(page, 'Body').getByText('Source', { exact: true })).first().click();
+  await expect(text(page, 'Source')).toHaveAccessibleDescription(/^This is short\./);
+  await expect(text(page, 'Source')).toHaveAttribute('aria-required', 'true');
+
+  await keep(page, ['New/aaaaaaaa', post({ title: 'Ellen', plain: { Jam: '99', CommentsMode: 'nobody' } }, { step: 6 })]);
+  await open(page, '&draft=aaaaaaaa');
+  await row(page, 'Jam').getByRole('button').click();
+  await expect(row(page, 'Jam').getByRole('combobox')).toHaveAccessibleDescription('Choose again, because this one is no longer there.');
+  await row(page, 'Comments Mode').getByRole('button').click();
+  await expect(row(page, 'Comments Mode').getByRole('radiogroup')).toHaveAccessibleDescription('Choose again, because this one is no longer there.');
+});
+
+test('leaving asks first when the browser keeps nothing', async ({ page }) => {
+  const LOST = 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave. Leave anyway?';
+  await page.goto('/games', { waitUntil: 'commit' });
+  await open(page);
+  await expect(version(page)).toBeVisible();
+  await link(page, 'Change game').click();
+  await expect(view(page).getByRole('heading', { level: 1 })).not.toHaveText('Add a mod');
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(version(page)).toBeVisible();
+  await keepNothing(page);
+  let asked = answering(page, false);
+  await version(page).fill('1.0');
+  await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana');
+
+  // The steps are no other page.
+  await toStep(page, 'Text');
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(version(page)).toHaveValue('1.0');
+  expect(asked).toEqual([]);
+
+  await link(page, 'Change game').click();
+  expect(asked).toEqual([LOST]);
+  await expect(version(page)).toHaveValue('1.0');
+  await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+  await page.evaluate(() => location.reload()).catch(() => {});
+  await expect.poll(() => asked).toEqual([LOST, 'beforeunload']);
+  await expect(version(page)).toHaveValue('1.0');
+
+  asked = answering(page, true);
+  await link(page, 'Change game').click();
+  await expect(version(page)).toHaveCount(0);
+  await expect(page).toHaveURL(`${SITE}/add`);
+  expect(asked).toEqual([LOST]);
+  // Nothing is asked once the form is gone.
+  await page.reload({ waitUntil: 'commit' });
+  expect(asked).toEqual([LOST]);
+});
+
+test('Back to another page of ours asks too, and the form keeps its address when the answer is no', async ({ page }) => {
+  await page.goto('/add?gameid=3', { waitUntil: 'commit' });
+  await view(page).getByRole('link', { name: /^Mod / }).click();
+  await expect(version(page)).toBeVisible();
+  await keepNothing(page);
+  await version(page).fill('1.0');
+  await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana');
+  const asked = answering(page, false);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(version(page)).toHaveValue('1.0');
+  await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+  answering(page, true);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(version(page)).toHaveCount(0);
+  await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
 });
 
 test('a browser that keeps nothing says so, and typing goes on', async ({ page }) => {
   await open(page);
   await expect(version(page)).toBeVisible();
-  // The page and the extension share the storage, so a newer one stands in the way.
-  await page.evaluate(() => new Promise<void>((done) => {
-    const asked = indexedDB.open('bgbui', 99);
-    asked.onsuccess = () => {
-      asked.result.close();
-      done();
-    };
-  }));
+  await keepNothing(page);
   await version(page).fill('1.0');
   await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana, so this is gone when you close it.');
   await toStep(page, 'Text');

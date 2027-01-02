@@ -6,8 +6,14 @@ import LockedField from './LockedField.vue';
 import PickField from './PickField.vue';
 import TextField from './TextField.vue';
 
+interface Field {
+  is: Component;
+  props?: Record<string, unknown>;
+  /** What the part says belongs to all of them together. A field that is the only one takes that itself, with `useHelp`. */
+  several?: boolean;
+}
 /** What fills in each part. It finds everything else with `useForm`. A part that is not in this list says that it is not here yet. */
-export const FIELDS: Partial<Record<PartKey, { is: Component; props?: Record<string, unknown> }>> = {
+export const FIELDS: Partial<Record<PartKey, Field>> = {
   version: { is: LineField, props: { of: 'version', label: 'Version', hint: '1.0', max: 15, offer: ['1.0', '1.0, this is the first version'] } },
   install: { is: TextField, props: { of: 'install', label: 'Installation Instructions' } },
   title: { is: LineField, props: { of: 'title', label: 'Mod Title', hint: 'For example: Ellen in her work clothes', max: 50, big: true } },

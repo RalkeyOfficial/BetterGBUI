@@ -9,9 +9,10 @@ import { sectionOf } from '../../nav/sections';
 import { queryClient } from '../../queries/client';
 import { keys } from '../../queries/keys';
 import { account, reloadAccount } from '../account';
-import { goTo, setAddress, useAddress } from '../views/router';
-import { missing, PARTS, type PartKey, stopped, wanted } from './parts';
+import { goTo, guardLeaving, setAddress, useAddress } from '../views/router';
+import { answerOf, missing, PARTS, type PartKey, stopped, wanted } from './parts';
 import { CHECK, hashOf, isEmpty, placeAt, stepOf } from './steps';
+import { usePictures } from './usePictures';
 import { useUploads } from './useUploads';
 
 export interface FormState {
@@ -25,9 +26,11 @@ export interface FormState {
   step: Ref<number>;
   /** Recommended parts that were left out. */
   skipped: Ref<string[]>;
-  /** What GameBanana said about a part, by its own id for it. */
+  /** What GameBanana said about a part, by its own id for it. It goes away when that part changes. */
   said: Ref<Record<string, string>>;
   uploads: ReturnType<typeof useUploads>;
+  /** Those inside the long texts. */
+  pictures: ReturnType<typeof usePictures>;
   /** Those in the values, by their id there. */
   files: Map<string, File>;
   /** Opens a part, wherever it is. */
@@ -65,6 +68,12 @@ export interface Form extends FormState {
   asking: Ref<boolean>;
   /** Whether the browser has all of it. Null as long as there is nothing to keep. */
   kept: Ref<boolean | null>;
+  /** Ends when everything up to now is kept, with whether that worked. */
+  settled(): Promise<boolean>;
+  /** Why leaving the page now is a problem, in a sentence, or empty. */
+  whyStay(): string;
+  /** Asks the visitor when it is a problem. */
+  mayLeave(): boolean;
   /** Removes what is kept. Nothing is kept after that. */
   forget(): Promise<boolean>;
 }
@@ -74,6 +83,8 @@ export interface Begin {
   model: string;
   account: number;
   draft: string;
+  /** The draft the address asked for, when that was not there and this post came in its place. */
+  was: string;
   game: FormState['game'];
   /** Whether this tab began it, so that addresses without a draft belong to it too. */
   isOwn: boolean;
@@ -82,27 +93,30 @@ export interface Begin {
 }
 
 const OWN = 'bgbui:own-post';
-/** The last post that was begun in this tab. */
-export function ownDraft(): string {
+/** The last post that was begun in this tab, and the one that was not there for it. */
+export function ownPost(): { draft: string; was: string } {
   try {
-    return sessionStorage.getItem(OWN) ?? '';
+    const [draft = '', was = ''] = (sessionStorage.getItem(OWN) ?? '').split(' ');
+    return { draft, was };
   } catch {
-    return '';
+    return { draft: '', was: '' };
   }
 }
-function rememberOwn(draft: string): void {
+function rememberOwn(draft: string, was: string): void {
   try {
-    sessionStorage.setItem(OWN, draft);
+    sessionStorage.setItem(OWN, `${draft} ${was}`);
   } catch {
     // Then going back after a reload begins a new one, and offers this one.
   }
 }
+/** Whether an address with this draft, or without one, is about this post. */
+export const isAbout = (asked: string, { draft, was, isOwn }: Pick<Begin, 'draft' | 'was' | 'isOwn'>): boolean => (asked ? asked === draft || asked === was : isOwn);
 
 const FORM: InjectionKey<Form> = Symbol('form');
 export const useForm = (): Form => inject(FORM)!;
 
 /** Everything about one post, from its first letter until the page is left or it is posted. */
-export function startForm({ model, account: me, draft, game: ofGame, isOwn, found }: Begin): Form {
+export function startForm({ model, account: me, draft, was, game: ofGame, isOwn, found }: Begin): Form {
   const game = reactive({ ...ofGame });
   const values = ref(found?.post.values ?? emptyValues());
   const skipped = ref(found?.post.skipped ?? []);
@@ -122,21 +136,27 @@ export function startForm({ model, account: me, draft, game: ofGame, isOwn, foun
   let isDirty = false;
   /** The page was left, or the post is gone. */
   let isOver = false;
+  let keeping = Promise.resolve(true);
   function keep(): void {
     if (!isDirty || isOver) return;
     isDirty = false;
     hasBegun ||= !isEmpty(values.value);
     if (!hasBegun) return;
     const post = { model, game, step: at.value, values: values.value, skipped: skipped.value, missing: lost.value };
-    void keepUnfinished(me, draft, post, sentAt.value).then((worked) => {
-      if (isOver) return;
+    keeping = keepUnfinished(me, draft, post, sentAt.value).then((worked) => {
+      if (isOver) return worked;
       kept.value = worked;
       if (worked && !isInAddress) {
         isInAddress = true;
-        rememberOwn(draft);
+        rememberOwn(draft, was);
       }
       complete();
+      return worked;
     });
+  }
+  function settled(): Promise<boolean> {
+    keep();
+    return keeping;
   }
   /** Together for what changes at the same time, but before the tab can close. */
   function change(): void {
@@ -147,6 +167,7 @@ export function startForm({ model, account: me, draft, game: ofGame, isOwn, foun
   watch(at, change, { flush: 'sync' });
   function forget(): Promise<boolean> {
     isOver = true;
+    window.removeEventListener('beforeunload', stopClosing);
     return dropUnfinished(me, draft);
   }
 
@@ -154,7 +175,7 @@ export function startForm({ model, account: me, draft, game: ofGame, isOwn, foun
   let isInAddress = found !== null;
   const isHere = (url: URL): boolean => {
     const view = parseView(url);
-    return view?.name === 'add' && view.model === model && view.game === game.id && (view.draft ? view.draft === draft : isOwn);
+    return view?.name === 'add' && view.model === model && view.game === game.id && isAbout(view.draft, { draft, was, isOwn });
   };
   const placeOf = (step: number): URL => new URL(hashOf(step), viewHref({ name: 'add', model, game: game.id, draft: isInAddress ? draft : '' }));
   /** The address always says which step and post are on screen. */
@@ -226,8 +247,44 @@ export function startForm({ model, account: me, draft, game: ofGame, isOwn, foun
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, stay, true);
   });
 
+  const said = ref<Record<string, string>>({});
+  /** What was filled in when each of them came. */
+  const before = new Map<string, string>();
+  watch(said, (now) => {
+    before.clear();
+    for (const id of Object.keys(now)) before.set(id, answerOf(id, values.value));
+  }, { deep: true, flush: 'sync' });
+  watch(values, () => {
+    const isSame = ([id]: [string, string]) => before.get(id) === answerOf(id, values.value);
+    const all = Object.entries(said.value);
+    if (!all.every(isSame)) said.value = Object.fromEntries(all.filter(isSame));
+  }, { deep: true });
+
+  const pictures = usePictures(values);
   const uploads = useUploads(() => (copy.value?.pictures && copy.value.files ? { pictures: copy.value.pictures, files: copy.value.files } : null));
+  /** What it looks at has to be reactive, because the browser is only told when the answer changes. */
+  function whyStay(): string {
+    if (isOver) return '';
+    if (kept.value === false && !isEmpty(values.value)) return 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.';
+    if (pictures.isBusy()) return 'A picture for your text is still being uploaded, so it is gone when you leave.';
+    return '';
+  }
+  function mayLeave(): boolean {
+    const why = whyStay();
+    return !why || confirm(`${why} Leave anyway?`);
+  }
+  const unguard = guardLeaving((to) => isHere(to) || mayLeave());
+  function stopClosing(event: BeforeUnloadEvent): void {
+    event.preventDefault();
+    // Chrome before 119 only looks at this.
+    event.returnValue = true;
+  }
+  // Only as long as it is needed, because Firefox loads a page with this again after Back.
+  watch(() => whyStay() !== '', (has) => (has ? window.addEventListener('beforeunload', stopClosing) : window.removeEventListener('beforeunload', stopClosing)));
+
   onScopeDispose(() => {
+    unguard();
+    window.removeEventListener('beforeunload', stopClosing);
     keep();
     isOver = true;
     control.abort();
@@ -239,7 +296,7 @@ export function startForm({ model, account: me, draft, game: ofGame, isOwn, foun
   const advice = computed(() => wanted(values.value, [], copy.value));
   const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || `Needed to post: ${PARTS[part].need ?? PARTS[part].title}.`;
 
-  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, files, copy, opening, reopen, step, said: ref({}), uploads, go, open, advice, whyOf, seen, tried, unfolded, target, asking, kept, forget };
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, files, copy, opening, reopen, step, said, uploads, pictures, go, open, advice, whyOf, seen, tried, unfolded, target, asking, kept, settled, whyStay, mayLeave, forget };
   provide(FORM, form);
   return form;
 }

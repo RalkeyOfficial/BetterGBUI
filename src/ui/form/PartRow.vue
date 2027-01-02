@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue';
 import { gb } from '../../origin';
 import Icon from '../Icon.vue';
 import ConfirmButton from '../post/ConfirmButton.vue';
 import FoldRow from '../posting/FoldRow.vue';
 import PartBox from '../posting/PartBox.vue';
 import { FIELDS } from './fields';
-import { type PartKey, PARTS, withoutGone } from './parts';
+import { provideHelp } from './fields/useHelp';
+import { isRequired, type PartKey, PARTS, withoutGone } from './parts';
 import { isMain, stepOf } from './steps';
 import { useForm } from './useForm';
 
 /** One part of the post, with its field and everything there is to say about it. */
-const props = defineProps<{ part: PartKey }>();
-/** When it is taken out, and with that also gone from the page. */
-const emit = defineEmits<{ gone: [] }>();
+const props = defineProps<{
+  part: PartKey;
+  /** When it is taken out, and with that also gone from the page. That is too late for an event. */
+  whenGone: () => void;
+}>();
 const form = useForm();
 const { values, copy, said, open, advice, whyOf, tried, unfolded, target, game } = form;
 
@@ -36,12 +39,18 @@ const isGone = computed(() => left.value !== values.value);
 /** What is filled in halfway only stops who goes on with it. */
 const why = computed(() => (isGone.value || (isMissing.value && isFilled.value && tried.has(stepOf(props.part))) ? whyOf(props.part) : ''));
 
+const id = useId();
+const must = computed(() => isRequired(props.part, copy.value));
+/** The ids of what stands here about the field. */
+const described = computed(() => [...messages.value.map((_, i) => `${id}-said-${i}`), why.value && `${id}-why`, tip.value && `${id}-tip`].filter(Boolean).join(' '));
+provideHelp(computed(() => (field?.several ? {} : { 'aria-describedby': described.value || undefined, 'aria-required': must.value ? 'true' : undefined })));
+
 const box = useTemplateRef('box');
 async function takeOut(): Promise<void> {
   values.value = left.value;
   await nextTick();
   if (box.value) box.value.focus();
-  else emit('gone');
+  else props.whenGone();
 }
 
 const MORE: Partial<Record<PartKey, [name: string, path: string]>> = {
@@ -60,13 +69,17 @@ watch(target, meet, { flush: 'post' });
 <template>
   <component :is="isOpen ? PartBox : FoldRow" ref="box" v-bind="isOpen ? { title: info.title, mark } : { title: info.title, value: info.shown(values, copy), quiet: !isFilled, hint: part === 'media' ? 'Recommended' : '', open: unfold, 'onUpdate:open': (to: boolean) => (unfold = to) }">
     <template #about>{{ info.about }}<template v-if="more">{{ ' ' }}<a class="link" target="_blank" :href="gb(more[1])">{{ more[0] }}</a></template></template>
-    <p v-for="message in messages" :key="message" role="alert" class="bad add-said">{{ message }}</p>
+    <p v-for="(message, i) in messages" :id="`${id}-said-${i}`" :key="message" role="alert" class="bad add-said">{{ message }}</p>
     <div v-if="why" role="alert" class="bad add-said">
-      {{ why }}
+      <span :id="`${id}-why`">{{ why }}</span>
       <ConfirmButton v-if="isGone" class="link" sure="Really take it out?" @yes="takeOut">Take it out</ConfirmButton>
     </div>
-    <component :is="field.is" v-if="field" v-bind="field.props" />
-    <p v-else class="muted">This part is not here yet.</p>
-    <p v-if="tip" class="add-tip"><Icon name="lightbulb" />{{ tip }}</p>
+    <p v-if="!field" class="muted">This part is not here yet.</p>
+    <div v-else-if="field.several" role="group" :aria-label="info.title" :aria-describedby="[must && `${id}-must`, described].filter(Boolean).join(' ') || undefined">
+      <span v-if="must" :id="`${id}-must`" hidden>Required</span>
+      <component :is="field.is" v-bind="field.props" />
+    </div>
+    <component :is="field.is" v-else v-bind="field.props" />
+    <p v-if="tip" :id="`${id}-tip`" class="add-tip"><Icon name="lightbulb" />{{ tip }}</p>
   </component>
 </template>

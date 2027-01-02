@@ -1,11 +1,11 @@
 import type { FormCopy } from '../../form/copy';
 import { emptyValues, type PostValues } from '../../form/values';
-import { type PartKey, PARTS, STEPS } from './parts';
+import { isRequired, type PartKey, PARTS, STEPS } from './parts';
 
 /** The last step, with the whole post. */
 export const CHECK = STEPS.length - 1;
 /** Who can see the post. It belongs to Check and not to a part of its own. */
-const ACCESS = 'Status';
+export const ACCESS = 'Status';
 
 export const stepOf = (part: PartKey): number => STEPS.findIndex(({ parts }) => parts.includes(part));
 export const hashOf = (step: number): string => `#${STEPS[step]!.title.toLowerCase()}`;
@@ -18,12 +18,6 @@ export function placeAt(hash: string): { step: number; part: PartKey | null } | 
   if (id === ACCESS) return { step: CHECK, part: null };
   const part = (Object.keys(PARTS) as PartKey[]).find((key) => PARTS[key].ids.includes(id));
   return part ? { step: stepOf(part), part } : null;
-}
-
-/** As GameBanana's form says, and what is known of it until that is there. */
-export function isRequired(part: PartKey, copy: FormCopy | null): boolean {
-  const { ids, need } = PARTS[part];
-  return copy ? copy.parts.some((one) => one.required && ids.includes(one.id)) : need !== undefined;
 }
 
 /** Required and recommended parts are open. The others are one line. */

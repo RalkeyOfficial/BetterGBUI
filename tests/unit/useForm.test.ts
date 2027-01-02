@@ -1,0 +1,137 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { type Form, startForm } from '../../src/ui/form/useForm';
+
+const store = vi.hoisted(() => ({ isFull: false, kept: [] as { title: string }[] }));
+vi.mock('../../src/form/unfinished', () => ({
+  keepUnfinished: async (_account: number, _draft: string, post: { values: { title: string } }) => {
+    const { title } = post.values;
+    await new Promise((done) => setTimeout(done));
+    if (!store.isFull) store.kept.push({ title });
+    return !store.isFull;
+  },
+  dropUnfinished: async () => true,
+}));
+vi.mock('../../src/form/frame', async (original) => ({ ...(await original<object>()), openForm: () => new Promise(() => {}) }));
+vi.mock('../../src/ui/account', async () => ({ account: (await import('vue')).shallowRef({ id: 1 }), reloadAccount: async () => {} }));
+
+/** Pictures that are on their way, until the test answers. */
+const sent = vi.hoisted(() => [] as { name: string; done: (given: { url: string }) => void; fail: (why: Error) => void }[]);
+vi.mock('../../src/api/writing', () => ({ uploadPicture: ({ name }: File) => new Promise((done, fail) => sent.push({ name, done, fail })) }));
+
+let page: VueWrapper;
+let form: Form;
+beforeEach(() => {
+  store.isFull = false;
+  store.kept = [];
+  const begin = { model: 'Mod', account: 1, draft: 'aaaaaaaa', was: '', game: { id: 3, name: 'Celeste', icon: '' }, isOwn: true, found: null };
+  page = mount({ setup: () => ((form = startForm(begin)), () => null) });
+});
+afterEach(() => {
+  page.unmount();
+  vi.restoreAllMocks();
+});
+
+test('it can be waited for until everything up to now is kept', async () => {
+  expect(await form.settled()).toBe(true);
+  expect(store.kept).toEqual([]);
+  form.values.value.title = 'One';
+  form.values.value.title = 'Two';
+  expect(await form.settled()).toBe(true);
+  expect(store.kept).toEqual([{ title: 'Two' }]);
+  store.isFull = true;
+  form.values.value.title = 'Three';
+  expect(await form.settled()).toBe(false);
+  store.isFull = false;
+  form.values.value.title = 'Four';
+  expect(await form.settled()).toBe(true);
+  expect(store.kept.at(-1)).toEqual({ title: 'Four' });
+});
+
+test('what GameBanana said about a part goes away when that part changes, and only then', async () => {
+  const all = { Name: 'Too long.', WhoIsTheCreator: 'Not you.', CommentsMode: 'No.', License: 'Which one?', Mood: 'Cheer up.' };
+  form.values.value.title = 'One';
+  form.said.value = { ...all };
+  form.step.value = 3;
+  form.values.value.body = '<p>Text</p>';
+  form.values.value.plain.Jam = '21';
+  await nextTick();
+  expect(form.said.value).toEqual(all);
+  const left = async () => (await nextTick(), Object.keys(form.said.value));
+  form.values.value.title = 'Two';
+  expect(await left()).toEqual(['WhoIsTheCreator', 'CommentsMode', 'License', 'Mood']);
+  // The same part to us, with two of GameBanana behind it.
+  form.values.value.credits.push({ id: 'h', name: 'Key Authors', people: [] });
+  expect(await left()).toEqual(['CommentsMode', 'License', 'Mood']);
+  form.values.value.plain.CommentsMode = 'locked';
+  form.values.value.license.rights[0] = 'yes';
+  expect(await left()).toEqual(['Mood']);
+  delete form.values.value.plain.Mood;
+  expect(await left()).toEqual(['Mood']);
+  form.values.value.plain.Mood = '1';
+  expect(await left()).toEqual([]);
+  // Another message about the same part is there until the next change.
+  form.said.value = { Name: 'Still too long.' };
+  expect(await left()).toEqual(['Name']);
+  form.values.value.title = 'Three';
+  expect(await left()).toEqual([]);
+});
+
+test('leaving is only a problem when something was filled in that is not kept', async () => {
+  const LOST = 'This browser keeps nothing for GameBanana, so what you filled in is gone when you leave.';
+  const isStopped = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual(['', false, true]);
+  form.values.value.title = 'One';
+  await form.settled();
+  await nextTick();
+  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual(['', false, true]);
+  expect(ask).not.toHaveBeenCalled();
+  store.isFull = true;
+  form.values.value.title = 'Two';
+  await form.settled();
+  await nextTick();
+  expect([form.whyStay(), isStopped(), form.mayLeave()]).toEqual([LOST, true, false]);
+  expect(ask).toHaveBeenCalledWith(`${LOST} Leave anyway?`);
+  ask.mockReturnValue(true);
+  expect(form.mayLeave()).toBe(true);
+  form.values.value.title = '';
+  await nextTick();
+  expect([form.whyStay(), isStopped()]).toEqual(['', false]);
+  form.values.value.title = 'Three';
+  await nextTick();
+  expect(isStopped()).toBe(true);
+  page.unmount();
+  await flushPromises();
+  expect(isStopped()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+test('a picture goes to the text that is on screen when it arrives, or else at the end of what was written', async () => {
+  const file = (name: string) => new File(['x'], name);
+  const arrive = async (url: string) => (sent.shift()!.done({ url }), await flushPromises());
+  form.values.value.body = '<p>Look</p>';
+  const got: string[] = [];
+  const hide = form.pictures.show('body', { putPicture: (url) => got.push(`first ${url}`) });
+  void form.pictures.add('body', ['a', 'b', 'c', 'd'].map(file));
+  const state = form.pictures.states.body;
+  expect([state.busy, form.pictures.states.notes.busy]).toEqual([4, 0]);
+  expect(form.whyStay()).toBe('A picture for your text is still being uploaded, so it is gone when you leave.');
+  await arrive('1');
+  hide();
+  await arrive('2');
+  form.pictures.show('body', { putPicture: (url) => got.push(`second ${url}`) });
+  await arrive('3');
+  sent.shift()!.fail(new Error('down'));
+  await flushPromises();
+  expect(got).toEqual(['first 1', 'second 3']);
+  expect(form.values.value.body).toBe('<p>Look</p><img src="2">');
+  expect({ ...state }).toEqual({ busy: 0, refused: ['d was not added. Try again in a moment.'] });
+  expect(form.whyStay()).toBe('');
+  // Choosing again is a new try.
+  void form.pictures.add('body', [file('d')]);
+  expect(state.refused).toEqual([]);
+  await arrive('4');
+});

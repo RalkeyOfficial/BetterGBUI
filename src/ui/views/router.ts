@@ -115,6 +115,8 @@ export function startRouter(first: View): void {
     const url = new URL(location.href);
     const next = parseView(url);
     if (!next) return location.reload();
+    // The browser went there already, so the page on screen gets its address back.
+    if (!mayLeave(url)) return history.pushState(null, '', address.value);
     returnTo(history.state as Spot | null);
     pages = 1;
     show(next, url);
@@ -122,11 +124,23 @@ export function startRouter(first: View): void {
   });
 }
 
+const always = () => true;
+/** Whether the page on screen can make place for this address, which it can ask the visitor. */
+let mayLeave: (to: URL) => boolean = always;
+/** Only one page can guard at a time. Gives what stops it. */
+export function guardLeaving(ask: (to: URL) => boolean): () => void {
+  mayLeave = ask;
+  return () => {
+    if (mayLeave === ask) mayLeave = always;
+  };
+}
+
 /** Opens one of our own pages without loading a new one. */
 export function goTo(href: string): void {
   const url = new URL(href);
   const next = parseView(url);
   if (!next) return location.assign(href);
+  if (!mayLeave(url)) return;
   if (url.href !== location.href) {
     saveSpot();
     history.pushState(null, '', url);
