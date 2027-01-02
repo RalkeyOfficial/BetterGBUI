@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import { tagOf } from '../tags';
 import { useForm } from '../useForm';
@@ -69,7 +70,7 @@ const leave = () => document.hasFocus() && addSoon();
 
 <template>
   <div v-if="values.tags.length" ref="box" class="upd-chips add-chosen-tags" role="group" aria-label="Your tags">
-    <button v-for="(tag, i) in values.tags" :key="tag" type="button" aria-pressed="true" :aria-label="`Remove ${tag}`" @click="remove(tag, i)">{{ tag }}<Icon name="x" /></button>
+    <button v-for="(tag, i) in values.tags" :key="tag" type="button" aria-pressed="true" :aria-label="`Remove ${tag}`" @click="isFirst($event) && remove(tag, i)">{{ tag }}<Icon name="x" /></button>
   </div>
   <p v-if="strangers.length" role="status" class="add-tip"><Icon name="lightbulb" /><span>{{ quoted(strangers) }} {{ strangers.length === 1 ? 'belongs to another category, but is' : 'belong to another category, but are' }} still on your post. <button type="button" class="link" @click="removeStrangers">{{ strangers.length === 1 ? 'Take it out' : 'Take them out' }}</button></span></p>
   <form class="add-own-tag" @submit.prevent="addOwn">

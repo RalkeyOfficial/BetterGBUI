@@ -5,6 +5,7 @@ import { findMembers } from '../../../form/suggest';
 import type { Heading, Person, PostValues } from '../../../form/values';
 import { hasPerson } from '../../../form/write';
 import { gb } from '../../../origin';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import ConfirmButton from '../../post/ConfirmButton.vue';
 import { useForm } from '../useForm';
@@ -159,7 +160,7 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
           <span class="add-head-does">
             <MoveButtons v-if="credits.length > 1" :name="headOf(one)" :at="i" :count="credits.length" @move="heads.by(one.id, $event)" />
             <ConfirmButton v-if="lossOf(one)" class="add-act add-head-out" title="Remove this heading" :sure="`Remove with ${lossOf(one)}`" @yes="removeHeading(i)"><Icon name="trash-2" /><span class="sr">Remove {{ headOf(one) }}</span></ConfirmButton>
-            <button v-else type="button" class="add-act add-head-out" title="Remove this heading" @click="removeHeading(i)"><Icon name="trash-2" /><span class="sr">Remove {{ headOf(one) }}</span></button>
+            <button v-else type="button" class="add-act add-head-out" title="Remove this heading" @click="isFirst($event) && removeHeading(i)"><Icon name="trash-2" /><span class="sr">Remove {{ headOf(one) }}</span></button>
           </span>
         </div>
         <ul v-if="one.people.length" class="add-crew">
@@ -172,7 +173,7 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
             <input v-else class="add-person-link" v-bind="link(person)" aria-label="Link" placeholder="Link (optional)" />
             <span class="add-person-does">
               <MoveButtons v-if="canMove(one)" :name="nameOf(person)" :at="at" :count="one.people.length" :place="under(one)" :before="i > 0" :after="i < credits.length - 1" @move="byButton(person.id, $event)" />
-              <button v-if="!person.me || mine.length > 1" type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(person)}`" title="Remove" @click="removePerson(one, at)"><Icon name="x" /></button>
+              <button v-if="!person.me || mine.length > 1" type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(person)}`" title="Remove" @click="isFirst($event) && removePerson(one, at)"><Icon name="x" /></button>
             </span>
           </li>
         </ul>

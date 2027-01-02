@@ -4,6 +4,7 @@ import { type EarlierNeed, earlierNeeds, findNeeds } from '../../../form/suggest
 import type { Need, NeedKind } from '../../../form/values';
 import { keys } from '../../../queries/keys';
 import { useLoad } from '../../browse/useLoad';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import { inWords, KINDS, kindOf, NEEDS, newNeed, wordsOf } from '../needs';
 import { useForm } from '../useForm';
@@ -81,7 +82,7 @@ const at = (event: Event) => (event.target as HTMLSelectElement).selectedIndex;
           <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" @input="one.given = false" />
           <span class="add-need-does">
             <MoveButtons v-if="needs.length > 1" :name="nameOf(one)" :at="i" :count="needs.length" @move="order.by(one.id, $event)" />
-            <button type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(one)}`" title="Remove" @click="takeOut(i)"><Icon name="x" /></button>
+            <button type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(one)}`" title="Remove" @click="isFirst($event) && takeOut(i)"><Icon name="x" /></button>
           </span>
         </div>
         <div class="add-need-is">

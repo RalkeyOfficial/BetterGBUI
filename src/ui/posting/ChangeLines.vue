@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue';
 import { type Change, CHANGES } from '../../api/logs';
+import { isFirst } from '../firstClick';
 import Icon from '../Icon.vue';
 import { readLines } from './suggest';
 
@@ -85,7 +86,7 @@ function addPasted(): void {
         <input type="text" aria-label="What changed" :placeholder="EXAMPLES[line.kind] ?? 'What is different?'" :value="line.text" @input="set(i, { text: ($event.target as HTMLInputElement).value })" @keydown.enter.prevent="onEnter($event, i)" />
         <span>
           <button v-if="i" type="button" aria-label="Move up" title="Move up" @click="moveUp(i)"><Icon name="arrow-up" /></button>
-          <button type="button" aria-label="Remove" title="Remove" @click="remove(i)"><Icon name="x" /></button>
+          <button type="button" aria-label="Remove" title="Remove" @click="isFirst($event) && remove(i)"><Icon name="x" /></button>
         </span>
       </li>
     </ul>

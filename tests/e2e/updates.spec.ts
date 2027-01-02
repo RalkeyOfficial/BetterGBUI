@@ -187,6 +187,17 @@ test('lines can be moved, removed and pasted', async ({ page, server }) => {
   expect(sent(server)[0]!.body._aChangeLog).toEqual([{ text: 'Three, four and five', cat: '' }, { text: 'One', cat: 'Addition' }, { text: 'Two', cat: 'Bugfix' }, { text: 'Seven', cat: 'Removal' }]);
 });
 
+test('the second click of a double click takes no other change out', async ({ page }) => {
+  await open(page);
+  await button(page, 'Paste a list').click();
+  await page.keyboard.insertText('One\nTwo\nThree\nFour');
+  await button(page, 'Add them').click();
+  await expect(lines(page)).toHaveCount(4);
+  await lines(page).nth(1).getByRole('button', { name: 'Remove' }).dblclick();
+  await expect(lines(page)).toHaveCount(3);
+  await expect(line(page, 1)).toHaveValue('Three');
+});
+
 test('a refusal says why and keeps everything', async ({ page, server }) => {
   server.set(ADD, { status: 400, body: { _sErrorCode: 'NO', _sErrorMessage: 'One update a day' } });
   await open(page);

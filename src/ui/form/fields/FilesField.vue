@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { size } from '../../format';
 import Icon from '../../Icon.vue';
+import { isFirst } from '../../firstClick';
 import { useForm } from '../useForm';
 import DropZone from './DropZone.vue';
 import FileState from './FileState.vue';
@@ -36,7 +37,7 @@ function part(id: string): number {
         <span v-if="i === 0" class="add-main">Main download</span>
         <span class="add-file-does">
           <MoveButtons v-if="files.length > 1" :name="one.name" :at="i" :count="files.length" @move="move(one.id, $event)" />
-          <button type="button" class="add-act add-out" :aria-label="`Remove ${one.name}`" title="Remove" @click="takeOut(one.id, i)"><Icon name="trash-2" /></button>
+          <button type="button" class="add-act add-out" :aria-label="`Remove ${one.name}`" title="Remove" @click="isFirst($event) && takeOut(one.id, i)"><Icon name="trash-2" /></button>
         </span>
       </div>
       <span v-if="isGoing(one.id)" class="add-progress" role="progressbar" :aria-label="`Uploading ${one.name}`" :aria-valuenow="part(one.id)"><i :style="{ width: `${part(one.id)}%` }" /></span>

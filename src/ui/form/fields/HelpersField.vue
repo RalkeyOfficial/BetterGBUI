@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { isFirst } from '../../firstClick';
 import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
 import { useOptions } from './useOptions';
@@ -42,7 +43,7 @@ async function takeOut(id: string, at: number): Promise<void> {
 
 <template>
   <div v-if="values.helpers.length" ref="chosen" class="upd-chips add-helpers" role="group" aria-label="Chosen studios">
-    <button v-for="(id, i) in values.helpers" :key="id" type="button" aria-pressed="true" :aria-label="`Remove ${nameOf(id)}`" @click="takeOut(id, i)">{{ nameOf(id) }}<Icon name="x" /></button>
+    <button v-for="(id, i) in values.helpers" :key="id" type="button" aria-pressed="true" :aria-label="`Remove ${nameOf(id)}`" @click="isFirst($event) && takeOut(id, i)">{{ nameOf(id) }}<Icon name="x" /></button>
   </div>
   <div class="add-find">
     <Icon name="search" />
