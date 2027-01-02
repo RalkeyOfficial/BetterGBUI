@@ -259,9 +259,14 @@ test('a suggestion fills in the name and the link, with the mouse or the keyboar
   expect((await post(page, server))('Requirements').filter(([ending]) => /Urls|Descr/.test(ending)).map(([, value]) => value)).toEqual(['ORFix <i>2</i>', `${SITE}/tools/21129`, 'Orfix for hats', `${SITE}/mods/5`, 'orfix', '', 'orfix', '']);
 });
 
-test('what earlier posts needed can be added with a click, as it was', async ({ page, server }) => {
+/** An earlier post with one requirement of each sort. Of those to download, only the first has a link. */
+function remember(server: FakeSite): void {
   server.set(`Member/${ME}/Submissions/Sublog`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [record('Mod', 700)] } });
   server.set('Mod/700/ProfilePage', { body: { _idRow: 700, _sName: 'Earlier', _sProfileUrl: `${SITE}/mods/700`, _aRequirements: [['XXMI Launcher', 'https://xxmi.example/get'], ['Big Numbers', '', 'Uninstalled', 'BlueColor', 'Required', 'OrangeColor'], ['Bloom', 'https://bloom.example/how', 'Off', 'BlueColor', 'Recommended', 'OrangeColor'], ['16 GB of memory', '', '', '', 'Recommended', 'OrangeColor']] } });
+}
+
+test('what earlier posts needed can be added with a click, as it was', async ({ page, server }) => {
+  remember(server);
   await goOn(page, 'installing', { needs: '' });
   await yes(page);
   const earlier = needs(page).locator('.add-earlier');
@@ -308,6 +313,81 @@ test('what earlier posts needed can be added with a click, as it was', async ({ 
   await last.getByLabel('Name').fill('16 gb');
   await expect(offers(page).first()).toBeVisible();
   await expect(offers(page).filter({ hasText: 'From your earlier posts' })).toHaveCount(0);
+});
+
+test('the link that came with a suggestion goes when another is picked, and one of your own stays', async ({ page, server }) => {
+  remember(server);
+  const chip = (name: string) => needs(page).locator('.add-earlier').getByRole('button', { name }).click();
+  const link = rows(page).first().getByLabel('Link');
+  const another = async () => {
+    await rows(page).first().getByLabel('Name').fill('big');
+    await offers(page).first().click();
+    await expect(rows(page).first().getByLabel('Name')).toHaveValue('Big Numbers');
+  };
+  const begin = async () => {
+    await goOn(page, 'installing', { needs: 'yes' });
+    await chip('XXMI Launcher');
+    await expect(link).toHaveValue('https://xxmi.example/get');
+  };
+  const between: [what: string, act: () => Promise<unknown>][] = [
+    ['at once', async () => {}],
+    ['another step and back', async () => {
+      await toStep(page, 'Text');
+      await expect(category(page)).toBeVisible();
+      await toStep(page, 'Installing');
+    }],
+    ['a reload', async () => {
+      await expect.poll(async () => (await kept(page)).requirements.length).toBe(1);
+      await page.reload({ waitUntil: 'commit' });
+    }],
+  ];
+  for (const [what, act] of between) {
+    await test.step(what, async () => {
+      await begin();
+      await act();
+      await another();
+      await expect.soft(link).toHaveValue('');
+      // And one that was changed by hand, even back to what it was.
+      await begin();
+      await link.fill('https://xxmi.example/ge');
+      await link.press('End');
+      await link.press('t');
+      await expect.poll(async () => (await kept(page)).requirements[0]?.url).toBe('https://xxmi.example/get');
+      await act();
+      await another();
+      await expect.soft(link).toHaveValue('https://xxmi.example/get');
+    });
+  }
+  expect((await post(page, server))('Requirements')).toEqual(need('Big Numbers', 'https://xxmi.example/get', '1', '2'));
+});
+
+test('on a phone, leaving a link moves nothing below it while the finger or mouse is down', async ({ page, server }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  remember(server);
+  await goOn(page, 'installing', { needs: 'yes' });
+  await needs(page).locator('.add-earlier').getByRole('button', { name: 'Bloom' }).click();
+  const link = rows(page).first().getByLabel('Link');
+  const pick = needs(page).locator('.add-picks').getByRole('button', { name: /^Setting/ });
+  for (const [text, left] of [['', 0], ['no address', 1]] as const) {
+    await link.fill(text);
+    await pick.scrollIntoViewIfNeeded();
+    const tip = needs(page).locator('.add-picks + *');
+    const before = [await pick.boundingBox(), await tip.boundingBox(), await needs(page).evaluate((e) => e.clientHeight)];
+    const { x, y } = (await pick.boundingBox())!;
+    await page.mouse.move(x + 20, y + 5);
+    await page.mouse.down();
+    await expect(link).not.toBeFocused();
+    expect.soft([await pick.boundingBox(), await tip.boundingBox(), await needs(page).evaluate((e) => e.clientHeight)]).toEqual(before);
+    await page.mouse.up();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).nth(1).getByLabel('Name')).toBeFocused();
+    await expect(link).toHaveCount(left);
+    await inside(rows(page).nth(1), 'Remove Setting').click();
+    if (!left) {
+      await inside(rows(page).first(), 'Remove Bloom').click();
+      await needs(page).locator('.add-earlier').getByRole('button', { name: 'Bloom' }).click();
+    }
+  }
 });
 
 test('without any search, requirements are typed by hand', async ({ page, server }) => {

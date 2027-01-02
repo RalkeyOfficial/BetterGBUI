@@ -13,7 +13,16 @@ export interface Heading { id: string; name: string; people: Person[] }
 
 export type NeedKind = 'mod' | 'file' | 'setting' | 'other';
 export type NeedState = 'Installed' | 'Uninstalled' | 'Present' | 'Absent' | 'Enabled' | 'Disabled' | 'On' | 'Off' | 'True' | 'False';
-export interface Need { id: string; kind: NeedKind; name: string; url: string; level: '' | 'Required' | 'Recommended'; state: '' | NeedState }
+export interface Need {
+  id: string;
+  kind: NeedKind;
+  name: string;
+  url: string;
+  /** Whether the link came with a suggestion and was not changed since. Ours, and never sent. */
+  given?: boolean;
+  level: '' | 'Required' | 'Recommended';
+  state: '' | NeedState;
+}
 
 /** One of the categories on the way to the chosen one. */
 export interface Place { id: number; name: string; /** How many categories it has inside. */ inside: number }

@@ -48,7 +48,7 @@ function nextIn(box: HTMLElement | null, selector: string, at: number): void {
 }
 async function addEarlier(one: EarlierNeed, at: number): Promise<void> {
   const { name, url, level, state } = one;
-  needs.value.push(newNeed(kindOf(one), { name, url, ...(level && { level }), ...(state && { state }) }));
+  needs.value.push(newNeed(kindOf(one), { name, url, given: url !== '', ...(level && { level }), ...(state && { state }) }));
   await nextTick();
   nextIn(chips.value, 'button', at);
 }
@@ -57,11 +57,10 @@ async function takeOut(at: number): Promise<void> {
   await nextTick();
   nextIn(list.value, '.add-out', at);
 }
-/** The links that came with a suggestion, which go away with it. */
-const given = new Map<string, string>();
+/** A link that came with another suggestion goes away with it, and one that was typed stays. */
 function choose(one: Need, { url, level, state }: { url: string } & Partial<EarlierNeed>): void {
-  if (url || one.url === given.get(one.id)) one.url = url;
-  given.set(one.id, url);
+  if (url || one.given) one.url = url;
+  one.given = url !== '';
   if (level) one.level = level;
   if (state) one.state = state;
 }
@@ -79,7 +78,7 @@ const at = (event: Event) => (event.target as HTMLSelectElement).selectedIndex;
           <Icon :name="NEEDS[one.kind].icon" />
           <SuggestInput v-if="one.kind === 'mod'" v-model="one.name" label="Name" :placeholder="`${NEEDS.mod.title}, such as ${NEEDS.mod.example}`" of="requirements" :find="findNeeds" :known="offers" @choose="choose(one, $event)" />
           <input v-else v-model="one.name" type="text" aria-label="Name" :placeholder="`${NEEDS[one.kind].title}, such as ${NEEDS[one.kind].example}`" />
-          <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" />
+          <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" @input="one.given = false" />
           <span class="add-need-does">
             <MoveButtons v-if="needs.length > 1" :name="nameOf(one)" :at="i" :count="needs.length" @move="order.by(one.id, $event)" />
             <button type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(one)}`" title="Remove" @click="takeOut(i)"><Icon name="x" /></button>
