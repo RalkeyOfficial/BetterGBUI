@@ -16,8 +16,11 @@ let pages = 1;
 let back: Spot | null = null;
 /** The place in the history of what is on screen, counted from where this tab began. Each entry keeps its own. */
 let at = 0;
+/** The places are only counted within one of these. An entry with another one, or from before there were any, can be on either side. */
+let run = '';
+const isCounted = (): boolean => history.state?.run === run && typeof history.state.at === 'number';
 /** Where the browser is. That is another place for a moment, when Back was pressed and the page on screen stays. */
-const atNow = (): number => history.state?.at ?? at;
+const atNow = (): number => (isCounted() ? history.state.at : at);
 let stopReturning = () => {};
 
 const SITE = 'GameBanana';
@@ -74,7 +77,7 @@ export function rememberPages(count: number): void {
 }
 
 function saveSpot(): void {
-  if (atNow() === at) history.replaceState({ at, y: Math.round(window.scrollY), pages }, '');
+  if (atNow() === at) history.replaceState({ at, run, y: Math.round(window.scrollY), pages }, '');
 }
 const spotHere = (): Spot | null => (typeof history.state?.y === 'number' ? history.state : null);
 
@@ -114,23 +117,29 @@ function show(next: View, url: URL): void {
 export function startRouter(first: View): void {
   show(first, new URL(location.href));
   history.scrollRestoration = 'manual';
-  at = atNow();
-  history.replaceState({ ...history.state, at }, '');
+  settle();
   returnTo(spotHere());
   window.addEventListener('pagehide', saveSpot);
   window.addEventListener('popstate', follow);
+}
+
+/** Counts on from the entry the browser is at, or begins anew there. */
+function settle(): void {
+  const { state } = history;
+  const isOurs = typeof state?.at === 'number' && typeof state.run === 'string';
+  at = isOurs ? state.at : 0;
+  run = isOurs ? state.run : crypto.randomUUID();
+  history.replaceState({ ...state, at, run }, '');
 }
 
 let returning: ReturnType<typeof setTimeout> | undefined;
 /** Shows what the browser went to. */
 function follow(): void {
   clearTimeout(returning);
-  // Someone typed another `#` behind the address, which is a new place.
-  const isNew = typeof history.state?.at !== 'number';
-  const to = isNew ? at + 1 : atNow();
-  if (isNew) history.replaceState({ ...history.state, at: to }, '');
+  const isKnown = isCounted();
+  const to = atNow();
   // Back from a page that did not get its turn.
-  if (to === at) {
+  if (isKnown && to === at) {
     if (location.href !== address.value.href) setAddress(address.value);
     return;
   }
@@ -139,15 +148,18 @@ function follow(): void {
   if (!next) return location.reload();
   const go = () => {
     clearTimeout(returning);
-    if (atNow() === to) follow();
+    if (!isKnown) history.back();
+    else if (atNow() === to) follow();
     else history.go(to - atNow());
   };
   if (!mayLeave(url, go)) {
+    // Nobody knows on which side the page on screen is, so it gets a new entry behind this one.
+    if (!isKnown) return history.pushState({ at, run }, '', address.value);
     // The browser went there already. It waits a moment, because Back can be pressed twice.
     returning = setTimeout(() => history.go(at - atNow()), 30);
     return;
   }
-  at = to;
+  settle();
   returnTo(spotHere());
   pages = 1;
   show(next, url);
@@ -179,7 +191,7 @@ export function goTo(href: string): void {
   if (url.href !== location.href) {
     saveSpot();
     at = atNow() + 1;
-    history.pushState({ at }, '', url);
+    history.pushState({ at, run }, '', url);
   }
   stopReturning();
   back = null;
@@ -198,7 +210,7 @@ export function setQuery(change: Record<string, string | null>): void {
   stopReturning();
   back = null;
   pages = 1;
-  history.replaceState({ at }, '', url);
+  history.replaceState({ at, run }, '', url);
   address.value = url;
 }
 

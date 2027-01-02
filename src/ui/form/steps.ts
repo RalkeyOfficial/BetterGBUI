@@ -10,6 +10,9 @@ export const ACCESS = 'Status';
 export const PUBLIC = '0';
 export const PRIVATE = '2';
 
+/** What is chosen for that, or what GameBanana's form starts with. Empty when that is not known. */
+export const accessOf = ({ plain }: PostValues, copy: FormCopy | null): string => plain[ACCESS] ?? copy?.parts.find(({ id }) => id === ACCESS)?.fields[0]?.value ?? '';
+
 export const isOurs = (id: string): id is PartKey => Object.hasOwn(PARTS, id);
 const SETTINGS = STEPS.findIndex(({ title }) => title === 'Settings');
 /** Of a part of ours, or of one of GameBanana by its id. Those we do not know are in Settings. */

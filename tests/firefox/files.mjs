@@ -22,7 +22,7 @@ export async function choose(field, files, until) {
 /** Goes to Check, and clicks on Post. */
 export async function press(ff) {
   await (await ff.inShadow('bgbui-view', '.add-steps li:last-child button')).click();
-  await (await ff.inShadow('bgbui-view', '.add-post')).click();
+  await (await ff.inShadow('bgbui-view', '.add-post:not([aria-disabled])')).click();
 }
 /** Posts what is on screen, waits for the new post, and gives what GameBanana got for a part. */
 export async function post(ff, site) {

@@ -351,7 +351,7 @@ test('while it sends, nothing can be changed, the page says what it waits for, a
   answerPost(server, { delayMs: 2500 });
   await postButton(page).click();
   const foot = view(page).locator('.add-foot');
-  await expect(foot).toContainText('Waiting for your uploads. Nothing is posted yet.');
+  await expect(foot).toContainText('Waiting for your uploads. Your post goes out after that.');
   expect((await draftOf(page))!.sent).toBe(false);
   await expect(foot).toContainText('Waiting for GameBanana. Keep this page open.');
   // It is marked before anything goes out.
@@ -488,13 +488,89 @@ test('a post that appears late is shown before anything is sent again', async ({
   isThere = true;
   server.set('/mods/add', () => undefined);
   await inside(note(page), 'Try again').click();
-  await expect(note(page)).toContainText('Nothing was sent now. You already have a mod with this title');
+  await expect(note(page)).toContainText('Nothing was sent this time. There is already a mod of yours with this title.');
   await expect(note(page).getByRole('link', { name: 'See that post' })).toHaveAttribute('href', `${SITE}/mods/900001`);
   expect(await made(server)).toEqual(before);
   await inside(note(page), 'That is this post, open it').click();
   await expect(page).toHaveURL(`${SITE}/mods/900001`);
   expect(await made(server)).toEqual(before);
   expect(await keptPosts(page)).toEqual({});
+});
+
+test('a post of an earlier try never takes away what was changed since', async ({ page, server }) => {
+  await keepPost(page);
+  await openDraft(page);
+  await expect(access(page)).toBeVisible();
+  let [isThere, isSecond] = [false, false];
+  server.set(`Member/${ME}/Submissions/Sublog`, () => (isThere ? undefined : { body: { _aMetadata: { _nRecordCount: 0, _bIsComplete: true }, _aRecords: [] } }));
+  server.set('/mods/add', (_, method) => {
+    if (method !== 'POST') return undefined;
+    isThere = isSecond;
+    return isSecond ? { status: 500, body: 'Oops' } : { drop: true };
+  });
+  await postButton(page).click();
+  await expect(note(page)).toContainText('so it may be posted');
+  expect((await made(server))[1]).toBe(1);
+  await view(page).getByRole('list', { name: 'Steps' }).getByRole('button', { name: 'Text' }).click();
+  await box(page, 'Body').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Much better words');
+  await view(page).getByRole('list', { name: 'Steps' }).getByRole('button', { name: 'Check' }).click();
+  isSecond = true;
+  await inside(note(page), 'Try again').click();
+  await expect(note(page)).toContainText('Is this the one? When you open it as this one, your unfinished post is removed, with everything you changed since.');
+  expect((await draftOf(page))!.value.values.body).toBe('<p>Much better words</p>');
+  expect((await made(server))[1]).toBe(1);
+
+  // With something wrong in it now, the page does not say that nothing was posted.
+  await view(page).getByRole('list', { name: 'Steps' }).getByRole('button', { name: 'Text' }).click();
+  await box(page, 'Mod Title').fill('');
+  await press(page);
+  await expect(view(page).locator('.add-lacks')).toContainText('Nothing was sent this time. It still needs a title. You sent it before without an answer, so that one may be posted.');
+  await expect(view(page).locator('.add-lacks').getByRole('link', { name: 'your submissions' })).toBeVisible();
+});
+
+test('after a try without an answer, a refusal and a lost login only speak of this one', async ({ page, server }) => {
+  const at = now() - 1000;
+  await keepPost(page, {}, { went: { at, titles: [TITLE], known: [], isPrivate: false } }, at);
+  await openDraft(page);
+  await expect(note(page)).toContainText('We did not find it among your submissions.');
+  answerPost(server, { body: refusedForm(3, 'x', { Status: 'You cannot hide this' }) });
+  await postButton(page).click();
+  await expect(note(page)).toContainText('GameBanana did not take it this time. GameBanana says:');
+  await expect(note(page)).toContainText('You sent it before without an answer, so that one may be posted.');
+  await expect(note(page).getByRole('link', { name: 'your submissions' })).toBeVisible();
+  // Only this was refused, and it stands in the bar.
+  await expect(access(page)).toBeFocused();
+  expect((await marks(page))!.sent).toBe(true);
+  asGuest(server);
+  await postButton(page).click();
+  await expect(note(page)).toContainText('Nothing was posted this time. Sam began this post, and nobody is logged in now.');
+  await expect(note(page)).toContainText('that one may be posted');
+  expect(await made(server)).toEqual([1, 0]);
+});
+
+test('Post waits for the form of GameBanana, which says who can see the post', async ({ page, server }) => {
+  await keepPost(page);
+  server.set('/mods/add', (_, method) => (method === 'GET' ? { delayMs: 1500 } : undefined));
+  await openDraft(page);
+  const foot = view(page).locator('.add-foot');
+  await expect(foot).toContainText("Waiting for GameBanana's form.");
+  await postButton(page).click({ force: true });
+  await expect(postButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(access(page)).toBeVisible();
+  expect(await made(server)).toEqual([0, 0]);
+  server.set('/mods/add', (_, method) => (method === 'GET' ? { status: 500, body: 'Oops' } : undefined));
+  await page.reload({ waitUntil: 'commit' });
+  await expect(foot).toContainText("It can only be posted with GameBanana's form.");
+  await expect(view(page).getByRole('link', { name: "Use GameBanana's own form" })).toBeVisible();
+  await postButton(page).click({ force: true });
+  expect(await made(server)).toEqual([0, 0]);
+  server.set('/mods/add', () => undefined);
+  await button(page, 'Try again').click();
+  await postButton(page).click();
+  await isPosted(page);
+  expect(await made(server)).toEqual([1, 1]);
 });
 
 test('a post from just before asks whether it is the one, and another one is sent only after that', async ({ page, server }) => {
@@ -623,7 +699,7 @@ test('a tab that is closed while it sends leaves a post that is found when it is
   expect(await made(server)).toEqual([1, 1]);
   // Whoever clicks on Post without reading does not post it twice.
   await postButton(page).click();
-  await expect(note(page)).toContainText('Nothing was sent now. You already have a mod with this title');
+  await expect(note(page)).toContainText('Nothing was sent this time. There is already a mod of yours with this title.');
   expect(await made(server)).toEqual([1, 1]);
   await inside(note(page), 'That is this post, open it').click();
   await isPosted(page);
@@ -642,7 +718,7 @@ test('a draft that went out a day ago is looked up before it can go out again', 
   await view(page).getByRole('list', { name: 'Steps' }).getByRole('button', { name: 'Text' }).click();
   await box(page, 'Mod Title').fill('Another name');
   await press(page);
-  await expect(note(page)).toContainText('You already have a mod with this title');
+  await expect(note(page)).toContainText('There is already a mod of yours with the title of this post, or one it had before.');
   expect(await made(server)).toEqual([0, 1]);
   await inside(note(page), 'Post another one').click();
   await expect(page).toHaveURL(`${SITE}/mods/900002`, { timeout: 15_000 });
@@ -731,6 +807,8 @@ test('Check names what is open, shows the post, and opens everything in a box', 
   await expect(open(page).filter({ hasText: '"almost" is not added yet' })).toHaveCount(1);
   const preview = view(page).locator('.add-preview');
   await expect(preview).toContainText('Hi <b>there</b>');
+  await expect(preview).toContainText('f.zip, 5 B, version 1.0: Main');
+  await expect(preview.getByText('The "first" one')).toBeVisible();
   await expect(preview.locator('strong')).toHaveText('bold');
   expect(await page.evaluate(() => document.body.dataset.bad)).toBeUndefined();
   await expect(preview).not.toContainText('almost');

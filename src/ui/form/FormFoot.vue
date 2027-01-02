@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { viewHref } from '../../mode';
 import { amount } from '../format';
 import Icon from '../Icon.vue';
 import AccessField from './AccessField.vue';
@@ -9,7 +10,7 @@ import { useForm } from './useForm';
 import { useSend } from './useSending';
 
 /** The bar at the bottom: what is still needed, and the way through the steps. */
-const { step, skipped, todo, tried, asking, kept, go, attached } = useForm();
+const { account: me, step, skipped, todo, tried, asking, kept, go, attached, copy, opening, sentAt } = useForm();
 const { phase, outcome, post, cancel } = useSend();
 const stops = computed(() => todo.value.filter(({ must }) => must));
 
@@ -40,7 +41,11 @@ async function next(): Promise<void> {
   await nextTick();
   fill.value?.focus();
 }
-const WAITS = { uploads: 'Waiting for your uploads. Nothing is posted yet.', looking: 'Looking whether it is there already.', sending: 'Waiting for GameBanana. Keep this page open.' };
+const WAITS = { uploads: 'Waiting for your uploads. Your post goes out after that.', looking: 'Looking whether it is there already.', sending: 'Waiting for GameBanana. Keep this page open.' };
+const mine = viewHref({ name: 'member', id: me, tab: 'submissions', part: '' });
+/** Without GameBanana's form it says nowhere who can see the post. */
+const noForm = computed(() => (copy.value ? '' : opening.value.is === 'loading' ? "Waiting for GameBanana's form." : "It can only be posted with GameBanana's form."));
+const isHeld = computed(() => phase.value !== '' || (!stops.value.length && noForm.value !== ''));
 function leaveOut(): void {
   skipped.value = [...skipped.value, ...soft.value];
   step.value++;
@@ -70,19 +75,20 @@ function close(): void {
       <div><button ref="fill" type="button" class="btn main" @click="go(here[0]!.id)">Fill it in</button><button type="button" class="btn" @click="leaveOut">{{ soft.length === here.length ? 'Leave it out' : 'Go on, I will do it later' }}</button></div>
     </div>
     <div v-if="outcome?.is === 'missing' && stops.length" class="add-went add-lacks" role="alert">
-      <p>It is not posted yet. It still needs <template v-for="({ id, need }, i) in stops" :key="id">{{ i === 0 ? '' : i === stops.length - 1 ? ' and ' : ', ' }}<button type="button" class="link" @click="go(id)">{{ need }}</button></template>.</p>
+      <p>{{ sentAt ? 'Nothing was sent this time.' : 'It is not posted yet.' }} It still needs <template v-for="({ id, need }, i) in stops" :key="id">{{ i === 0 ? '' : i === stops.length - 1 ? ' and ' : ', ' }}<button type="button" class="link" @click="go(id)">{{ need }}</button></template>.<template v-if="sentAt">{{ ' ' }}You sent it before without an answer, so that one may be posted. Look at <a class="link" target="_blank" :href="mine">your submissions</a>.</template></p>
       <button type="button" class="add-act" aria-label="Close this message" title="Close" @click="outcome = null"><Icon name="x" /></button>
     </div>
     <div class="add-bar">
       <p v-if="phase" class="add-needed add-waits"><Icon name="clock" />{{ WAITS[phase] }}{{ ' ' }}<button v-if="phase === 'uploads'" type="button" class="link" @click="cancel">Stop waiting</button></p>
       <p v-else-if="stops.length" class="add-needed"><span class="muted">Still needed: </span><template v-for="({ id, need }, i) in stops.slice(0, MOST)" :key="id">{{ i ? ', ' : '' }}<button type="button" class="link" @click="go(id)">{{ need }}</button></template><span v-if="stops.length > MOST" class="muted"> and {{ stops.length - MOST }} more</span></p>
+      <p v-else-if="step === CHECK && noForm" class="add-needed add-waits" role="status"><Icon name="clock" />{{ noForm }}</p>
       <p v-else class="add-needed"><Icon name="circle-check" />Everything that is needed is there</p>
       <span class="sr" role="status">{{ phase && WAITS[phase] }}</span>
       <small v-if="kept !== null" role="status" :class="kept ? 'add-kept muted' : 'add-unkept'">{{ kept ? 'Kept on this computer' : 'This browser keeps nothing for GameBanana, so this is gone when you close it.' }}</small>
       <AccessField v-if="step === CHECK" :inert="phase !== '' || undefined" />
       <button v-if="step > 0" type="button" class="btn" :disabled="phase !== ''" @click="step--"><Icon name="chevron-left" />Back</button>
       <button v-if="step < CHECK" ref="nextButton" type="button" class="btn main" @click="next">Next: {{ STEPS[step + 1]!.title }}<Icon name="chevron-right" /></button>
-      <button v-else type="button" class="btn main add-post" :aria-disabled="phase !== '' || undefined" :aria-busy="phase !== '' || undefined" @click="post"><Icon name="upload" />Post</button>
+      <button v-else type="button" class="btn main add-post" :aria-disabled="isHeld || undefined" :aria-busy="phase !== '' || undefined" @click="post"><Icon name="upload" />Post</button>
     </div>
   </footer>
 </template>

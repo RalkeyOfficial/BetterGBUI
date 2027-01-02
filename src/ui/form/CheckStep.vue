@@ -6,7 +6,7 @@ import '../post/post.css';
 import PartRow from './PartRow.vue';
 import { isThere, type PartKey, PARTS } from './parts';
 import PostPreview from './PostPreview.vue';
-import { ACCESS, isOurs, PRIVATE, stepOf } from './steps';
+import { ACCESS, accessOf, isOurs, PRIVATE, stepOf } from './steps';
 import UnknownRow from './UnknownRow.vue';
 import { useForm } from './useForm';
 import { nameOfPart, othersIn } from './useTodo';
@@ -60,7 +60,7 @@ async function close(): Promise<void> {
     </section>
     <p v-else class="add-complete"><Icon name="circle-check" />Nothing is missing. This is a complete post.</p>
 
-    <p v-if="values.plain[ACCESS] === PRIVATE" class="add-hidden"><Icon name="eye-off" />At first only you can see it, with the people you let in, the leaders of its studio and the moderators of GameBanana.</p>
+    <p v-if="accessOf(values, copy) === PRIVATE" class="add-hidden"><Icon name="eye-off" />At first only you can see it, with the people you let in, the leaders of its studio and the moderators of GameBanana.</p>
     <PostPreview @edit="edit" />
 
     <template v-if="unseen.length || others.length">

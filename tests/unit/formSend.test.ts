@@ -349,6 +349,13 @@ test('it is found by any title it went out with, and what is known to be another
   expect(await findPost(5, 'Mod', ['First', 'Green'], NOW, [8, 7])).toBeNull();
 });
 
+test('one from before the time that makes it sure is found, and the newest goes first', async () => {
+  list(mine(9, 'Green', NOW + 20), mine(8, 'Green', NOW + 5));
+  expect(await findPost(5, 'Mod', 'Green', NOW, [], NOW + 20)).toEqual({ id: 9, sure: true });
+  expect(await findPost(5, 'Mod', 'Green', NOW, [9], NOW + 20)).toEqual({ id: 8, sure: false });
+  expect(await findPost(5, 'Mod', 'Green', NOW, [], Infinity)).toEqual({ id: 9, sure: false });
+});
+
 /** A list of several pages, of which every one is full. */
 const pages = (...all: object[][]) => {
   const fetch = vi.fn(async (url: string) => {

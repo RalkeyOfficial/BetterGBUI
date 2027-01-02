@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue';
-import { ACCESS, PRIVATE, PUBLIC } from './steps';
+import { computed, onMounted, useTemplateRef, watch } from 'vue';
+import { ACCESS, accessOf, PRIVATE, PUBLIC } from './steps';
 import { useForm } from './useForm';
 
 /** Who can see the post. Only says what GameBanana's form offers, and keeps nothing until someone chooses. */
@@ -13,14 +13,16 @@ const field = computed(() => {
   return one && !more.length && CHOICES.every(([value]) => one.options.some(([other]) => other === value)) ? one : null;
 });
 const chosen = computed({
-  get: () => values.value.plain[ACCESS] ?? field.value?.value ?? '',
+  get: () => accessOf(values.value, copy.value),
   set: (to) => (values.value.plain[ACCESS] = to),
 });
 /** Something else that GameBanana's form starts with, or that was kept and is gone. */
 const isOther = computed(() => !CHOICES.some(([value]) => value === chosen.value));
 
 const list = useTemplateRef('list');
-watch(target, (to) => to?.part === ACCESS && list.value?.focus(), { flush: 'post' });
+const meet = () => target.value?.part === ACCESS && list.value?.focus();
+onMounted(meet);
+watch(target, meet, { flush: 'post' });
 </script>
 
 <template>

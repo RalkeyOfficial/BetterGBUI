@@ -56,10 +56,11 @@ const values = () => ({ ...JSON.parse(JSON.stringify(LEAST)), title: 'Ellen', wa
 let page: VueWrapper;
 let form: Form;
 let sending: Sending;
-async function open(more: Partial<Unfinished> = {}, sentAt = 0): Promise<void> {
+async function open(more: Partial<Unfinished> = {}, sentAt = 0, isNew = false): Promise<void> {
   const post: Unfinished = { model: 'Mod', game, step: 7, values: values(), skipped: [], missing: [], ...more };
-  now.rows.set(DRAFT, { id: DRAFT, at: sentAt || 1, sent: sentAt > 0, post: JSON.parse(JSON.stringify(post)) });
-  page = mount({ setup: () => ((form = startForm({ model: 'Mod', account: 1, draft: DRAFT, was: '', game, isOwn: true, found: { post, sentAt, files: new Map() } })), (sending = useSending(form)), () => null) });
+  if (!isNew) now.rows.set(DRAFT, { id: DRAFT, at: sentAt || 1, sent: sentAt > 0, post: JSON.parse(JSON.stringify(post)) });
+  page = mount({ setup: () => ((form = startForm({ model: 'Mod', account: 1, draft: DRAFT, was: '', game, isOwn: true, found: isNew ? null : { post, sentAt, files: new Map() } })), (sending = useSending(form)), () => null) });
+  if (isNew) form.values.value = post.values;
   form.copy.value = readCopy(formPage());
   form.opening.value = { is: 'ready' };
   // Files and pictures are GameBanana's to ask for, so here the list only has what the values lack besides them.
@@ -110,13 +111,13 @@ test('a refusal takes the mark away, and the next try looks first', async () => 
   await click();
   expect(form.said.value).toEqual({});
   await answer({ is: 'refused', parts: { Name: 'Too rude.', Status: 'No.' }, rest: ['Slow down.'] });
-  expect(sending.outcome.value).toEqual({ is: 'refused', parts: ['Name', 'Status'], rest: ['Slow down.'] });
+  expect(sending.outcome.value).toEqual({ is: 'refused', parts: ['Name', 'Status'], rest: ['Slow down.'], at: 'title' });
   expect([form.said.value, form.target.value, form.sentAt.value]).toEqual([{ Name: 'Too rude.', Status: 'No.' }, { part: 'title' }, 0]);
   await form.settled();
   expect([row()!.sent, row()!.post.went!.titles]).toEqual([false, ['Ellen']]);
   form.values.value.title = 'Ellen 2';
   await click();
-  expect(now.looks).toEqual([[1, 'Mod', ['Ellen', 'Ellen 2'], row()!.post.went!.at, []]]);
+  expect(now.looks).toEqual([[1, 'Mod', ['Ellen', 'Ellen 2'], row()!.post.went!.at, [], null]]);
   expect(now.asks).toHaveLength(2);
 });
 
@@ -128,7 +129,7 @@ test('a post that is there already is shown first, and another one is a click', 
   now.found = () => null;
   void sending.isAnother(7);
   await flushPromises();
-  expect(now.looks.at(-1)).toEqual([1, 'Mod', ['Ellen'], 50, [7]]);
+  expect(now.looks.at(-1)).toEqual([1, 'Mod', ['Ellen'], 50, [7], null]);
   expect(now.asks).toHaveLength(1);
   await form.settled();
   expect(row()!.post.went).toEqual({ at: 50, titles: ['Ellen'], known: [7], isPrivate: false });
@@ -193,7 +194,7 @@ test('a draft without an answer looks when it is opened, and Post says so before
   let tell = (_: null) => {};
   now.found = () => new Promise((done) => (tell = done));
   await open({}, 50);
-  expect([sending.outcome.value, now.looks.at(-1)]).toEqual([null, [1, 'Mod', ['Ellen'], 50, []]]);
+  expect([sending.outcome.value, now.looks.at(-1)]).toEqual([null, [1, 'Mod', ['Ellen'], 50, [], null]]);
   now.found = () => null;
   await click();
   expect([now.asks.length, sending.outcome.value]).toEqual([0, { is: 'unclear', said: '' }]);
@@ -224,7 +225,7 @@ test('it waits for pictures in a text, and a wait can be stopped', async () => {
   form.pictures.states.body.busy = 1;
   await click();
   expect([sending.phase.value, now.asks.length, form.sentAt.value]).toEqual(['uploads', 0, 0]);
-  expect(form.whyStay()).toBe('Your post waits for its uploads, and it is not posted when you leave.');
+  expect(form.whyStay()).toBe('Your post waits for its uploads, and it does not go out when you leave.');
   sending.cancel();
   form.pictures.states.body.busy = 0;
   await flushPromises();
@@ -256,9 +257,8 @@ test('a picture that is refused while it waits stops it', async () => {
 });
 
 test('a browser that keeps nothing does not stop it, and one that only loses the mark does', async () => {
-  await open();
-  now.rows.clear();
   now.isFull = now.isUnread = true;
+  await open({}, 0, true);
   await click();
   expect(now.asks).toHaveLength(1);
   page.unmount();
@@ -271,6 +271,88 @@ test('a browser that keeps nothing does not stop it, and one that only loses the
   void sending.postAnyway();
   await flushPromises();
   expect(now.asks).toHaveLength(2);
+});
+
+test('a browser that cannot say whether it has the mark does not send it without a click', async () => {
+  await open();
+  now.isFull = now.isUnread = true;
+  await click();
+  expect([now.asks.length, sending.outcome.value, form.sentAt.value, form.went.value]).toEqual([0, { is: 'unkept' }, 0, null]);
+  void sending.postAnyway();
+  await flushPromises();
+  expect(now.asks).toHaveLength(1);
+  page.unmount();
+
+  // It was kept since this page was opened.
+  Object.assign(now, { isFull: false, isUnread: false });
+  await open({}, 0, true);
+  await form.settled();
+  now.isFull = now.isUnread = true;
+  await click();
+  expect([now.asks.length, sending.outcome.value]).toEqual([1, { is: 'unkept' }]);
+});
+
+test('a mark without the title it goes out with now is not enough', async () => {
+  await open({ went: { at: 50, titles: ['Ellen'], known: [], isPrivate: false } }, 50);
+  form.values.value.title = 'Ellen 2';
+  await form.settled();
+  now.isFull = true;
+  await click();
+  expect([now.asks.length, sending.outcome.value, form.went.value!.titles, form.sentAt.value]).toEqual([0, { is: 'unkept' }, ['Ellen'], 50]);
+});
+
+test('a post of an earlier try is never taken for this one, so what was changed since stays', async () => {
+  await open();
+  await click();
+  await answer({ is: 'unclear', said: '' });
+  const first = form.went.value!.at;
+  form.values.value.body = '<p>Much better words</p>';
+  await click();
+  expect(now.asks).toHaveLength(2);
+  // The post of the first try shows up, with a time that is as good as that of the second one.
+  now.found = () => ({ id: 7, sure: now.looks.at(-1)![5] !== null });
+  await answer({ is: 'unclear', said: '' });
+  await form.settled();
+  expect(now.looks.at(-1)!.slice(3)).toEqual([first, [], null]);
+  expect([sending.outcome.value, now.went, row()!.post.values.body]).toEqual([{ is: 'found', id: 7, isBefore: false }, [], '<p>Much better words</p>']);
+});
+
+test('after a refusal only a post from the last click on is surely this one', async () => {
+  await open({ went: { at: 50, titles: ['Ellen'], known: [], isPrivate: false } });
+  await click();
+  await answer({ is: 'unclear', said: '' });
+  const [, , , since, , from] = now.looks.at(-1)!;
+  expect(since).toBe(50);
+  expect(Math.abs(Number(from) - Date.now() / 1000)).toBeLessThan(5);
+});
+
+test('nothing goes out before the form is there, because nobody saw who can see the post', async () => {
+  await open();
+  const form1 = form.copy.value;
+  form.copy.value = null;
+  await click();
+  expect([now.asks.length, sending.phase.value, sending.outcome.value]).toEqual([0, '', null]);
+  form.copy.value = form1;
+  await click();
+  expect(now.asks).toHaveLength(1);
+});
+
+test('only what was refused while it waited stops it, in whatever text it is', async () => {
+  await open();
+  form.pictures.states.notes.refused.push('old.png was not added.');
+  form.pictures.states.body.busy = 1;
+  await click();
+  form.pictures.states.body.refused.push('new.png was not added.');
+  form.pictures.states.body.busy = 0;
+  await flushPromises();
+  expect([sending.outcome.value, form.target.value]).toEqual([{ is: 'unready', said: 'new.png was not added.' }, { part: 'body' }]);
+});
+
+test('who can see it opens when only that was refused', async () => {
+  await open();
+  await click();
+  await answer({ is: 'refused', parts: { Status: 'No.' }, rest: [] });
+  expect(form.target.value).toEqual({ part: 'Status' });
 });
 
 test('a draft that another tab posted or removed is not sent without a click', async () => {

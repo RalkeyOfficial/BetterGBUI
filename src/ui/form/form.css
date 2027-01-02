@@ -2259,12 +2259,12 @@ span.add-shot {
 .add-minis {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  align-items: center;
+  align-items: start;
   gap: 8px;
   padding-bottom: 8px;
 
   img,
-  > span {
+  > span > span {
     display: grid;
     place-items: center;
     width: 100%;
@@ -2276,7 +2276,17 @@ span.add-shot {
   }
 
   small {
+    display: block;
+    margin-top: 3px;
+    overflow: hidden;
     text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > small {
+    align-self: center;
+    margin-top: 0;
   }
 }
 

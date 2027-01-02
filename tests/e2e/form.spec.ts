@@ -787,6 +787,39 @@ test('Back and Forward ask too, and nothing in the history is lost when the answ
   await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
 });
 
+test('Back to a place from before we counted them asks too, and a no does not go further back', async ({ page }) => {
+  await between(page);
+  await page.evaluate(() => history.back());
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
+  await page.evaluate(() => {
+    history.replaceState(null, '');
+    history.back();
+  });
+  await expect(page).toHaveURL(`${SITE}/add`);
+  await page.evaluate(() => {
+    history.replaceState(null, '');
+    history.go(2);
+  });
+  await expect(version(page)).toBeVisible();
+  await version(page).fill('1.0');
+  await expect(foot(page)).toContainText('This browser keeps nothing for GameBanana');
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => history.back());
+    await expect(leaving(page)).toBeVisible();
+    await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+    // Also a moment later.
+    await page.waitForTimeout(150);
+    await expect(page).toHaveURL(`${SITE}/mods/add?gameid=3#files`);
+    await expect(version(page)).toHaveValue('1.0');
+  }
+  await page.evaluate(() => history.back());
+  await leaving(page).getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(`${SITE}/add?gameid=3`);
+  await expect(version(page)).toHaveCount(0);
+  await expect(view(page).getByRole('link', { name: /^Mod / })).toBeVisible();
+});
+
 test('leaving with Back after a yes goes to the page that was asked for', async ({ page }) => {
   await between(page);
   await page.evaluate(() => history.back());

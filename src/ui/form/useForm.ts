@@ -53,6 +53,8 @@ export type Opening = { is: 'loading' | 'ready' | 'failed' | 'login' | 'strange'
 
 /** What only the page itself needs. */
 export interface Form extends FormState {
+  /** Whether the browser ever kept something of it. */
+  wasKept(): boolean;
   model: string;
   draft: string;
   /** When it went to GameBanana without an answer, or 0. */
@@ -157,6 +159,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const asking = ref(false);
 
   const kept = ref<boolean | null>(found ? true : null);
+  let hasKept = found !== null;
   let hasBegun = found !== null;
   let isDirty = false;
   /** The page was left, or the post is gone. */
@@ -170,6 +173,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     const pending = pictures.waiting.value;
     const post: Unfinished = { model, game, step: at.value, values: values.value, skipped: skipped.value, missing: lost.value, ...(Object.keys(pending).length && { pending }), ...(went.value && { went: went.value }) };
     keeping = keepUnfinished(me, draft, post, sentAt.value).then((worked) => {
+      hasKept ||= worked;
       if (isOver) return worked;
       kept.value = worked;
       if (worked && !isInAddress) {
@@ -354,7 +358,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   }
   const { open, advice, whyOf, todo } = useTodo({ values, copy, said, stuckIn, refused: (of) => pictures.states[of].refused });
 
-  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, went, copy, opening, reopen, step, said, attached, pictures, category, self, shown, go, open, advice, whyOf, todo, seen, tried, unfolded, target, asking, kept, settled, uploaded: attached.uploaded, whyStay, mayLeave, leaving, leaveNow, staying, forget };
+  const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, went, copy, opening, reopen, step, said, attached, pictures, category, self, shown, go, open, advice, whyOf, todo, seen, tried, unfolded, target, asking, kept, wasKept: () => hasKept, settled, uploaded: attached.uploaded, whyStay, mayLeave, leaving, leaveNow, staying, forget };
   provide(FORM, form);
   return form;
 }

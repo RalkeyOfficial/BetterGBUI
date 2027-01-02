@@ -143,12 +143,12 @@ const inOneLine = (title: string) => title.replace(/\s+/g, ' ').trim();
 const MOST_PAGES = 10;
 
 /**
- * A new post of this member with this title, or one of these. `sure` is false when it is a little older than `since`, which is in seconds: the clock can be off, or it is an earlier post.
+ * A new post of this member with this title, or one of these, from `since` on and a few minutes before that, because the clock can be off. Both times are in seconds. `sure` is false when it is older than `from`, and can be an earlier post.
  * Passes over those of which the number is known already. GameBanana may leave private ones out, so null does not say that there is none. Rejects when it could not look at all of them.
  */
-export async function findPost(account: number, model: string, title: string | string[], since: number, known: number[] = []): Promise<{ id: number; sure: boolean } | null> {
+export async function findPost(account: number, model: string, title: string | string[], since: number, known: number[] = [], from = since): Promise<{ id: number; sure: boolean } | null> {
   const titles = [title].flat().flatMap((one) => [one, plainName(one)]).map(inOneLine);
-  const isSure = (one: { added: number }) => one.added >= since;
+  const isSure = (one: { added: number }) => one.added >= from;
   let older: { id: number } | undefined;
   for (let page = 1; page <= MOST_PAGES; page++) {
     const { items, done } = await sublog(account, { sort: 'date', down: true, name: '' })(page);

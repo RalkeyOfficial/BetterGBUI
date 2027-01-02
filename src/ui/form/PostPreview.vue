@@ -20,7 +20,7 @@ const filled = (list: string[]) => list.map((one) => one.trim()).filter(Boolean)
 const SMALL = 5;
 /** Those the browser cannot show. */
 const unseen = reactive(new Set<string>());
-const pictures = computed(() => values.value.pictures.map(({ id, name }) => ({ id, name, url: unseen.has(attached.urlOf(id)) ? '' : attached.urlOf(id) })));
+const pictures = computed(() => values.value.pictures.map(({ id, name, caption }) => ({ id, name, caption: caption.trim(), url: unseen.has(attached.urlOf(id)) ? '' : attached.urlOf(id) })));
 const small = computed(() => pictures.value.slice(1, 1 + SMALL));
 const videos = computed(() => filled(values.value.media).length);
 const credits = computed(() => creditsIn(values.value));
@@ -48,9 +48,10 @@ const links = computed(() => values.value.alt.filter(({ url, name }) => url.trim
             <template v-if="pictures[0]">
               <img v-if="pictures[0].url" class="add-shot" :src="pictures[0].url" alt="" decoding="async" @error="unseen.add(pictures[0].url)" />
               <span v-else class="add-shot"><Icon name="image" />{{ pictures[0].name }}</span>
+              <small v-if="pictures[0].caption">{{ pictures[0].caption }}</small>
             </template>
             <span v-if="small.length" class="add-minis">
-              <template v-for="one in small" :key="one.id"><img v-if="one.url" :src="one.url" alt="" decoding="async" @error="unseen.add(one.url)" /><span v-else :title="one.name"><Icon name="image" /></span></template>
+              <span v-for="one in small" :key="one.id"><img v-if="one.url" :src="one.url" alt="" decoding="async" @error="unseen.add(one.url)" /><span v-else :title="one.name"><Icon name="image" /></span><small v-if="one.caption" :title="one.caption">{{ one.caption }}</small></span>
               <small v-if="pictures.length > 1 + SMALL">{{ pictures.length - 1 - SMALL }} more</small>
             </span>
             <small v-if="videos">{{ amount(videos, 'video, GIF or 3D model') }}</small>
@@ -67,7 +68,7 @@ const links = computed(() => values.value.alt.filter(({ url, name }) => url.trim
         <PreviewSlot room="mid" :parts="['files', ...there('alt', 'oneclick')]" name="Files" :has="isFilled('files', 'alt', 'oneclick') || links.length > 0" @edit="emit('edit', $event)">
           <span>
             <b>Files</b>
-            <small v-for="one in values.files" :key="one.id">{{ one.name }}, {{ size(one.size) }}</small>
+            <small v-for="one in values.files" :key="one.id">{{ one.name }}, {{ size(one.size) }}{{ one.version.trim() && `, version ${one.version.trim()}` }}{{ one.about.trim() && `: ${one.about.trim()}` }}</small>
             <small v-if="!values.files.length">No file yet</small>
             <small v-for="(one, i) in links" :key="i">{{ one.name.trim() || one.url.trim() }}</small>
             <small v-if="isFilled('oneclick')">1-Click: {{ shown('oneclick') }}</small>

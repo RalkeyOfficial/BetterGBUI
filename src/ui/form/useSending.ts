@@ -11,8 +11,9 @@ import { now } from '../format';
 import { say } from '../post/toast';
 import { goTo } from '../views/router';
 import { PARTS, type PartKey, STEPS } from './parts';
-import { ACCESS, isOurs, PRIVATE } from './steps';
+import { ACCESS, accessOf, isOurs, PRIVATE } from './steps';
 import type { Form } from './useForm';
+import { othersIn } from './useTodo';
 
 // The button Post. One click sends one post at most, and nothing here sends without a click.
 
@@ -23,8 +24,8 @@ export type Outcome =
   | { is: 'missing' }
   /** An upload did not work, so nothing was sent. */
   | { is: 'unready'; said: string }
-  /** The parts are ids of GameBanana. */
-  | { is: 'refused'; parts: string[]; rest: string[] }
+  /** The parts are ids of GameBanana. `at` is the one that opens, as in `go`, or empty. */
+  | { is: 'refused'; parts: string[]; rest: string[]; at: string }
   | Extract<Sent, { is: 'stopped' }>
   /** It went out without an answer, and GameBanana does not show it. */
   | { is: 'unclear'; said: string }
@@ -54,6 +55,9 @@ export interface Sending {
 
 /** What is known of earlier tries, to put back when one did not get there. */
 type Marks = { sentAt: number; went: Went | null };
+
+/** Later than any post. */
+const NEVER = Infinity;
 
 const SENDING: InjectionKey<Sending> = Symbol('sending');
 export const useSend = (): Sending => inject(SENDING)!;
@@ -87,13 +91,13 @@ export function useSending(form: Form): Sending {
     toPart = stops()[0]!.id;
     return { is: 'missing' };
   }
-  const isPrivate = () => (values.value.plain[ACCESS] ?? copy.value?.parts.find(({ id }) => id === ACCESS)?.fields[0]?.value) === PRIVATE;
+  const isPrivate = () => accessOf(values.value, copy.value) === PRIVATE;
   const refusedPictures = () => LONG_TEXTS.flatMap((of) => pictures.states[of].refused.map((why) => ({ of, why })));
 
   /** Null when everything is there, or when the visitor no longer waits. */
   async function waitForUploads({ signal }: AbortController): Promise<Outcome | null> {
     const stopped = new Promise<void>((done) => signal.addEventListener('abort', () => done(), { once: true }));
-    const before = refusedPictures().length;
+    const known = refusedPictures().map(({ of, why }) => `${of} ${why}`);
     if (pictures.isBusy()) {
       let unwatch = () => {};
       await Promise.race([stopped, new Promise<void>((done) => (unwatch = watch(pictures.isBusy, (is) => is || done())))]);
@@ -101,7 +105,11 @@ export function useSending(form: Form): Sending {
       await nextTick();
     }
     if (signal.aborted) return null;
-    const lost = refusedPictures().slice(before);
+    const lost = refusedPictures().filter(({ of, why }) => {
+      const at = known.indexOf(`${of} ${why}`);
+      if (at >= 0) known.splice(at, 1);
+      return at < 0;
+    });
     if (lost.length) {
       toPart = lost[0]!.of;
       return { is: 'unready', said: lost.map(({ why }) => why).join(' ') };
@@ -121,13 +129,13 @@ export function useSending(form: Form): Sending {
     return !mine || mine.sent !== sentAt.value > 0 || (mine.post.went !== undefined && JSON.stringify(mine.post.went) !== JSON.stringify(went.value));
   }
 
-  /** Null when GameBanana shows no such post. With `isBefore` it is never sure, because then it is not about the request that just went out. */
-  async function look(isBefore: boolean, words = ''): Promise<Outcome | { is: 'sure'; id: number } | null> {
+  /** Null when GameBanana shows no such post. Only one from `from` on, in seconds, can be surely this one. */
+  async function look(isBefore: boolean, from = NEVER, words = ''): Promise<Outcome | { is: 'sure'; id: number } | null> {
     const { at, titles, known } = went.value!;
     try {
-      const found = await findPost(me, model, [...new Set([...titles, values.value.title])], at, known);
+      const found = await findPost(me, model, [...new Set([...titles, values.value.title])], at, known, from);
       if (!found) return null;
-      return found.sure && !isBefore ? { is: 'sure', id: found.id } : { is: 'found', id: found.id, isBefore };
+      return found.sure && from !== NEVER ? { is: 'sure', id: found.id } : { is: 'found', id: found.id, isBefore };
     } catch {
       return { is: 'unseen', said: words };
     }
@@ -142,7 +150,8 @@ export function useSending(form: Form): Sending {
     say('Posted');
   }
 
-  async function read(sent: Sent, before: Marks): Promise<Outcome | null> {
+  /** `at` is the time of the click. */
+  async function read(sent: Sent, before: Marks, at: number): Promise<Outcome | null> {
     if (sent.is === 'posted') {
       await finish(sent.id);
       return null;
@@ -152,7 +161,8 @@ export function useSending(form: Form): Sending {
     if (isLeft) return null;
     if (sent.is === 'unclear') {
       phase.value = 'looking';
-      const found = await look(false, sent.said);
+      // After an earlier try without an answer, the clocks cannot tell whose post it is. Calling it this one would take away what was changed since.
+      const found = await look(false, before.sentAt ? NEVER : at, sent.said);
       if (found?.is !== 'sure') return found ?? { is: 'unclear', said: sent.said };
       await finish(found.id);
       return null;
@@ -161,9 +171,9 @@ export function useSending(form: Form): Sending {
     sentAt.value = before.sentAt;
     if (sent.is === 'refused') {
       said.value = { ...sent.parts };
-      const parts = inOrder(Object.keys(sent.parts).map(partBehind));
-      if (parts[0] && isOurs(parts[0])) toPart = parts[0];
-      return { is: 'refused', parts: Object.keys(sent.parts), rest: sent.rest };
+      const there = othersIn(values.value, copy.value, '').map(({ id }) => id);
+      toPart = inOrder(Object.keys(sent.parts).map(partBehind)).find((id) => isOurs(id) || id === ACCESS || there.includes(id)) ?? '';
+      return { is: 'refused', parts: Object.keys(sent.parts), rest: sent.rest, at: toPart };
     }
     // Only this can be the answer of GameBanana. It takes nothing from guests, but the browser can have sent it twice.
     if (sent.why !== 'login') went.value = before.went;
@@ -197,8 +207,11 @@ export function useSending(form: Form): Sending {
     };
     sentAt.value ||= at;
     if (!(await form.settled()) && !agreed.has('unkept')) {
-      const row = (await readUnfinished(me).catch(() => []))?.find(({ id }) => id === draft);
-      if (row && !row.sent) {
+      const rows = await readUnfinished(me).catch(() => null);
+      const row = rows?.find(({ id }) => id === draft);
+      const isMarked = row?.sent && JSON.stringify(row.post.went) === JSON.stringify(went.value);
+      // Without a draft in the browser there is nothing that could go out again.
+      if (rows ? row && !isMarked : form.wasKept()) {
         sentAt.value = before.sentAt;
         went.value = before.went;
         return { is: 'unkept' };
@@ -208,7 +221,7 @@ export function useSending(form: Form): Sending {
     said.value = {};
     const sent = await sendPost({ slug: sectionOf(model).slug, game: game.id, account: me, who: whoNow, values: values.value, done: form.uploaded }, signal).catch(() => null);
     // It only gives nothing when the page was left before the request.
-    return sent && read(sent, before);
+    return sent && read(sent, before, at);
   }
 
   function goThere(): void {
@@ -240,6 +253,8 @@ export function useSending(form: Form): Sending {
       outcome.value = toFirstStop();
       return goThere();
     }
+    // Until then nobody can see or choose who can see the post.
+    if (!copy.value) return;
     await start('uploads', work);
   }
   const post = () => {
@@ -252,8 +267,7 @@ export function useSending(form: Form): Sending {
   };
   /** What came of looking without sending anything. It never takes the draft away by itself. */
   const lookNow = async (): Promise<Outcome> => {
-    const found = await look(false);
-    return found?.is === 'sure' ? { is: 'found', id: found.id, isBefore: false } : (found as Outcome | null) ?? { is: 'unclear', said: '' };
+    return ((await look(false)) as Outcome | null) ?? { is: 'unclear', said: '' };
   };
   const lookAgain = () => start('looking', lookNow);
   async function isThis(id: number): Promise<void> {
@@ -276,7 +290,7 @@ export function useSending(form: Form): Sending {
   }
 
   form.staying.value = () => {
-    if (phase.value === 'uploads') return 'Your post waits for its uploads, and it is not posted when you leave.';
+    if (phase.value === 'uploads') return 'Your post waits for its uploads, and it does not go out when you leave.';
     return phase.value === 'sending' ? 'Your post is on its way to GameBanana. When you leave now, you do not see whether it worked.' : '';
   };
   watch(() => outcome.value?.is === 'missing' && !stops().length, (is) => is && (outcome.value = null));
