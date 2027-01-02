@@ -153,6 +153,8 @@ export async function startServer(port = PORT): Promise<FakeSite> {
   /** Takes a picture, or a file that can come in pieces, and answers as GameBanana does. */
   async function upload(res: ServerResponse, kind: Arrived['kind'], headers: IncomingHttpHeaders, body: Buffer<ArrayBuffer>) {
     const say = (file: object) => send(res, 200, 'application/json', JSON.stringify({ files: [file] }));
+    // GameBanana's own page sends this with jQuery.
+    if (headers['x-requested-with'] !== 'XMLHttpRequest') return say({ error: 'Not from the page' });
     const form = await new Response(body, { headers: { 'content-type': headers['content-type'] ?? '' } }).formData();
     const field = kind === 'picture' ? 'd' : 'sdpid';
     const file = form.get('files[]');

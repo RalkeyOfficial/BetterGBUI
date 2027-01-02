@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { sendFile, sendPicture, versionIn } from '../../src/form/upload';
 import { json } from './fetch';
 
-interface Sent { path: string; fields: string[]; token: unknown; name: string; bytes: Uint8Array; range: string | null; disposition: string | null }
+interface Sent { path: string; fields: string[]; token: unknown; name: string; bytes: Uint8Array; range: string | null; disposition: string | null; asked: string | null }
 let sent: Sent[] = [];
 /** What GameBanana answers, one after the other. The last one stays. */
 let answers: (() => Response | Promise<Response>)[] = [];
@@ -31,6 +31,7 @@ beforeEach(() => {
       bytes: await bytesOf(given),
       range: headers.get('content-range'),
       disposition: headers.get('content-disposition'),
+      asked: headers.get('x-requested-with'),
     });
     init.signal!.throwIfAborted();
     return (answers.length > 1 ? answers.shift()! : answers[0]!)();
@@ -45,7 +46,7 @@ test('a picture goes with its token, and gives its ticket', async () => {
   answers = [inFiles(PICTURE)];
   const picture = file(3000, 'my "best" 試作.png');
   expect(await sendPicture(picture, 'token-d', signal())).toEqual({ ticket: 'ticket-1', shown: '6571a.png' });
-  expect(sent).toEqual([{ path: '/responders/jfu', fields: ['d', 'files[]'], token: 'token-d', name: 'my "best" 試作.png', bytes: await bytesOf(picture), range: null, disposition: null }]);
+  expect(sent).toEqual([{ path: '/responders/jfu', fields: ['d', 'files[]'], token: 'token-d', name: 'my "best" 試作.png', bytes: await bytesOf(picture), range: null, disposition: null, asked: 'XMLHttpRequest' }]);
 });
 
 test('a file up to the size of a piece goes in one', async () => {
@@ -101,12 +102,27 @@ test('a file that did not arrive whole is no success', async () => {
 
 test('a piece that fails on the network is sent once more', async () => {
   const offline = () => Promise.reject(new TypeError('Failed to fetch'));
-  answers = [inFiles({}), offline, inFiles({}), inFiles(FILE)];
+  answers = [inFiles({}), offline, inFiles({}), inFiles({ ...FILE, _nFilesize: 3_000_000 })];
   await sendFile(file(3_000_000), 't', signal(), () => {});
   expect(sent.map((one) => one.range?.split('-')[0])).toEqual(['bytes 0', 'bytes 1048576', 'bytes 1048576', 'bytes 2097152']);
   sent = [];
   answers = [offline];
   await expect(sendPicture(file(10), 't', signal())).rejects.toThrow('GameBanana gave no answer. Try again in a moment.');
+  expect(sent).toHaveLength(2);
+});
+
+test('a piece that was sent twice only counts when GameBanana says how much it got', async () => {
+  const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+  for (const said of [{}, { _nFilesize: 3_000_001 }]) {
+    answers = [offline, inFiles({}), inFiles({}), inFiles({ ...FILE, ...said })];
+    await expect(sendFile(file(3_000_000), 't', signal(), () => {})).rejects.toThrow('GameBanana did not get all of it. Try again.');
+  }
+});
+
+test('a connection that breaks halfway the answer counts as one that fails', async () => {
+  const broken = () => ({ ok: true, status: 200, json: () => Promise.reject(new TypeError('network error')) }) as unknown as Response;
+  answers = [broken, inFiles(PICTURE)];
+  expect(await sendPicture(file(10), 't', signal())).toMatchObject({ ticket: 'ticket-1' });
   expect(sent).toHaveLength(2);
 });
 

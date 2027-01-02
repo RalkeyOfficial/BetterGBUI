@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
-import { halves, look, WEBP } from '../fixtures/pictures.ts';
+import { modForm } from '../fixtures/forms.ts';
+import { halves, heavy, look, moving, MOVING_WEBP, WEBP } from '../fixtures/pictures.ts';
 import { startServer } from '../fixtures/server.ts';
 import { startFirefox } from './firefox.mjs';
 
@@ -32,12 +33,18 @@ async function upload(files) {
     document.body.append(input);
     return input;
   });
-  for (const [name, bytes] of Object.entries(files)) {
-    writeFileSync(join(folder, name), bytes);
-    await field.sendKeys(join(folder, name));
+  const made = Object.keys(files).map((name) => join(folder, name));
+  try {
+    for (const [i, bytes] of Object.values(files).entries()) {
+      writeFileSync(made[i], bytes);
+      await field.sendKeys(made[i]);
+    }
+    await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-upload')));
+    return JSON.parse(await ff.driver.wait(() => ff.driver.executeScript(() => document.documentElement.dataset.testUpload ?? null), 10_000, 'nothing was uploaded'));
+  } finally {
+    made.forEach((file) => unlinkSync(file));
+    rmdirSync(folder);
   }
-  await ff.driver.executeScript(() => document.dispatchEvent(new Event('bgbui:test-upload')));
-  return JSON.parse(await ff.driver.wait(() => ff.driver.executeScript(() => document.documentElement.dataset.testUpload ?? null), 10_000, 'nothing was uploaded'));
 }
 
 test('a picture and a file in pieces arrive whole, with the name of the user', async () => {
@@ -51,11 +58,21 @@ test('a picture and a file in pieces arrive whole, with the name of the user', a
 
 test('a webp and a png that is too large become pictures GameBanana takes', async () => {
   const ends = await upload({ 'a.webp': WEBP, 'b.png': halves(3840, 2160) });
-  assert.deepEqual(ends.map((one) => one.note), ['Converted from WebP', 'Made smaller, from 3840 x 2160 to 2560 x 1440']);
+  assert.deepEqual(ends.map((one) => one.note), ['Converted from WebP to PNG', 'Made smaller, from 3840 x 2160 to 2560 x 1440']);
   const seen = [];
   for (const name of ['a.png', 'b.png']) seen.push(await ff.driver.executeScript(look, site.arrived.find((one) => one.name === name).bytes.toString('base64')));
   assert.deepEqual(seen, [
     { size: [640, 360], left: [255, 0, 0, 255], right: [0, 0, 0, 0] },
     { size: [2560, 1440], left: [255, 0, 0, 255], right: [0, 0, 255, 255] },
+  ]);
+});
+
+test('pictures that move and see-through parts are noticed', async () => {
+  site.set('/mods/add', { body: modForm(19567).replace('per image: 6.1 MB', 'per image: 200 kB') });
+  const ends = await upload({ 'a.webp': MOVING_WEBP, 'b.png': moving(halves(3000, 1000)), 'c.png': heavy(800, 600) });
+  assert.deepEqual(ends.map((one) => one.error ?? one.note), [
+    'GameBanana does not take a WebP, and this one would stop moving when converted. Use a GIF of at most 2560 x 2048 px and 200 KB.',
+    'This PNG is too large, and would stop moving when made smaller. At most 2560 x 2048 px and 200 KB.',
+    'Converted from PNG to JPG. Made lighter, to stay below 200 KB. What was see-through is white now',
   ]);
 });

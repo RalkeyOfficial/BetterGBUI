@@ -17,8 +17,8 @@ function reasonFor(error: unknown): unknown {
   return new Error('GameBanana gave no answer. Try again in a moment.');
 }
 
-/** Sends one file or a piece of it, and gives what GameBanana says about it. */
-async function send(path: string, [field, token]: [string, string], piece: Blob, name: string, signal: AbortSignal, headers?: Record<string, string>): Promise<any> {
+/** Sends one file or a piece of it, and gives what GameBanana says about it. `onAgain` hears that it was sent twice. */
+async function send(path: string, [field, token]: [string, string], piece: Blob, name: string, signal: AbortSignal, headers?: Record<string, string>, onAgain = () => {}): Promise<any> {
   // Reading it first tells a file that is gone or a folder from a connection that fails.
   const bytes = await piece.arrayBuffer().catch(() => {
     throw new Error('This file cannot be read. Choose it again.');
@@ -28,8 +28,12 @@ async function send(path: string, [field, token]: [string, string], piece: Blob,
   form.append('files[]', new File([bytes], name, { type: piece.type }));
   const once = () => fileSend<any>(path, form, { timeoutMs: PIECE_MS * Math.ceil(piece.size / PIECE), signal }, headers);
   const answer = await once()
-    // Nothing is posted by it, so it can be sent twice.
-    .catch((error) => (error instanceof ApiError && (error.kind === 'network' || error.kind === 'timeout') ? once() : Promise.reject(error)))
+    .catch((error) => {
+      if (!(error instanceof ApiError) || (error.kind !== 'network' && error.kind !== 'timeout')) throw error;
+      // Nothing is posted by it, so it can be sent twice.
+      onAgain();
+      return once();
+    })
     .catch((error) => Promise.reject(reasonFor(error)));
   const file = answer?.files?.[0];
   if (file?.error) throw notTaken(plainText(textOf(file.error)));
@@ -56,16 +60,17 @@ export async function sendFile(file: File, token: string, signal: AbortSignal, o
   // Half a letter cannot be written in an address.
   const disposition = `attachment; filename="${encodeURI(file.name.replace(/\p{Surrogate}/gu, '_'))}"`;
   let answer: any;
+  let wasSentAgain = false;
   for (let start = 0; start < file.size; start += PIECE) {
     const end = Math.min(start + PIECE, file.size);
     const headers = file.size > PIECE ? { 'Content-Range': `bytes ${start}-${end - 1}/${file.size}`, 'Content-Disposition': disposition } : undefined;
-    answer = await send('responders/jfuare', ['sdpid', token], file.slice(start, end, file.type), file.name, signal, headers);
+    answer = await send('responders/jfuare', ['sdpid', token], file.slice(start, end, file.type), file.name, signal, headers, () => (wasSentAgain = true));
     on(end / file.size);
   }
   const [row, receipt] = [textOf(answer?._idFileRow), textOf(answer?._sUploadReceiptId)];
   if (!row || !receipt) throw noReceipt();
-  // A piece that was sent twice can have arrived twice.
-  if (answer._nFilesize && Number(answer._nFilesize) !== file.size) throw new Error('GameBanana did not get all of it. Try again.');
+  // A piece that was sent twice can have arrived twice, so then the size has to be there.
+  if ((answer._nFilesize || wasSentAgain) && Number(answer._nFilesize) !== file.size) throw new Error('GameBanana did not get all of it. Try again.');
   return { row, receipt, added: Number(answer._tsDateAdded) || 0 };
 }
 

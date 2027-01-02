@@ -48,7 +48,9 @@ async function read<T>(response: Response, cancel?: AbortSignal): Promise<T> {
     body = await response.json();
   } catch (error) {
     cancel?.throwIfAborted();
-    throw new ApiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'shape');
+    const { name } = error as Error;
+    // Anything else is a connection that broke halfway.
+    throw new ApiError(name === 'TimeoutError' ? 'timeout' : name === 'SyntaxError' ? 'shape' : 'network');
   }
   if (body?._sErrorCode) throw new ApiError('http', response.status, reasonOf(body), codeOf(body));
   return body;
@@ -109,9 +111,9 @@ export async function apiSend<T>(method: 'POST' | 'PATCH' | 'DELETE', path: stri
   return read(await request(path, { method, ...json }, 20_000));
 }
 
-/** Sends a file, or a piece of one, to an address outside the data feed. */
+/** Sends a file, or a piece of one, to an address outside the data feed, as GameBanana's own page does with jQuery. */
 export async function fileSend<T>(path: string, form: FormData, { timeoutMs = 60_000, signal }: Ask, headers?: Record<string, string>): Promise<T> {
-  return read(await request(path, { method: 'POST', body: form, headers }, timeoutMs, '/', signal), signal);
+  return read(await request(path, { method: 'POST', body: form, headers: { ...headers, 'X-Requested-With': 'XMLHttpRequest' } }, timeoutMs, '/', signal), signal);
 }
 
 export async function apiPatch(path: string, body: object = {}): Promise<void> {

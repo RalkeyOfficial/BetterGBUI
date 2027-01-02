@@ -74,6 +74,20 @@ test('pictures go one after the other, whatever happens to one of them', async (
   expect((await settle(['d', 'c', 'a'])).pictures).toEqual(new Map([['d', { ticket: 't-d' }], ['c', { ticket: 't-c' }], ['a', { ticket: 't-a' }]]));
 });
 
+test('a connection that fails twice fails the picture, and the next one goes on', async () => {
+  const { add, stateOf } = setup();
+  add('picture', 'a', file('a.png'));
+  add('picture', 'b', file('b.png'));
+  await flushPromises();
+  last().fail();
+  await flushPromises();
+  expect([names(), stateOf('a')]).toEqual([['a.png', 'a.png'], { at: 'busy', part: 0 }]);
+  last().fail();
+  await flushPromises();
+  expect(stateOf('a')).toEqual({ at: 'failed', why: 'GameBanana gave no answer. Try again in a moment.' });
+  expect(names()).toEqual(['a.png', 'a.png', 'b.png']);
+});
+
 test('removing the one that is busy stops its request and starts the next', async () => {
   const { add, remove, stateOf } = setup();
   add('picture', 'a', file('a.png'));

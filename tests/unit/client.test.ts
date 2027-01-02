@@ -23,6 +23,13 @@ test('a web page instead of data is a shape error', async () => {
   await expect(apiGet('x')).rejects.toMatchObject({ kind: 'shape' });
 });
 
+test('a connection that breaks while the answer is read is a network error', async () => {
+  const json = (error: Error) => () => ({ ok: true, status: 200, json: () => Promise.reject(error) }) as unknown as Response;
+  stubFetch({ x: json(new TypeError('network error')), y: json(new DOMException('', 'TimeoutError')) });
+  await expect(apiGet('x')).rejects.toMatchObject({ kind: 'network' });
+  await expect(apiGet('y')).rejects.toMatchObject({ kind: 'timeout' });
+});
+
 test('an error body is an error', async () => {
   stubFetch({ x: json({ _sErrorCode: 'NOPE' }) });
   await expect(apiGet('x')).rejects.toMatchObject({ kind: 'http', status: 200 });
