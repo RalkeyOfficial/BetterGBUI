@@ -261,23 +261,53 @@ test('a suggestion fills in the name and the link, with the mouse or the keyboar
 
 test('what earlier posts needed can be added with a click, as it was', async ({ page, server }) => {
   server.set(`Member/${ME}/Submissions/Sublog`, { body: { _aMetadata: { _nRecordCount: 1, _bIsComplete: true }, _aRecords: [record('Mod', 700)] } });
-  server.set('Mod/700/ProfilePage', { body: { _idRow: 700, _sName: 'Earlier', _sProfileUrl: `${SITE}/mods/700`, _aRequirements: [['XXMI Launcher', 'https://xxmi.example/get'], ['Big Numbers', '', 'Uninstalled'], ['Bloom', '', 'Recommended', '', 'Off']] } });
+  server.set('Mod/700/ProfilePage', { body: { _idRow: 700, _sName: 'Earlier', _sProfileUrl: `${SITE}/mods/700`, _aRequirements: [['XXMI Launcher', 'https://xxmi.example/get'], ['Big Numbers', '', 'Uninstalled', 'BlueColor', 'Required', 'OrangeColor'], ['Bloom', 'https://bloom.example/how', 'Off', 'BlueColor', 'Recommended', 'OrangeColor'], ['16 GB of memory', '', '', '', 'Recommended', 'OrangeColor']] } });
   await goOn(page, 'installing', { needs: '' });
   await yes(page);
   const earlier = needs(page).locator('.add-earlier');
-  await expect(earlier.getByRole('button')).toHaveText(['XXMI Launcher', 'Big Numbers', 'Bloom']);
+  await expect(earlier.getByRole('button')).toHaveText(['XXMI Launcher', 'Big Numbers', 'Bloom', '16 GB of memory']);
   await earlier.getByRole('button', { name: 'XXMI Launcher' }).click();
   await expect(earlier.getByRole('button', { name: 'Big Numbers' })).toBeFocused();
   await earlier.getByRole('button', { name: 'Big Numbers' }).click();
   await earlier.getByRole('button', { name: 'Bloom' }).click();
+  await earlier.getByRole('button', { name: '16 GB of memory' }).click();
   await expect(earlier).toHaveCount(0);
+  await expect(rows(page).nth(3).locator('.add-need-is')).toHaveText(/^\s*is\s*Required\s*Recommended\s*$/);
+  // A setting has no link, but this one had. Its field stays until someone leaves it.
+  const link = rows(page).nth(2).getByLabel('Link');
+  await link.fill('');
+  await expect(link).toBeFocused();
+  await page.keyboard.type('b.example');
+  await expect(link).toHaveValue('b.example');
+  await link.fill('');
+  await page.keyboard.press('Enter');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(link).toHaveCount(0);
   // They are among the suggestions too, without asking GameBanana.
   await inside(rows(page).nth(0), 'Remove XXMI Launcher').click();
   await add(page, 'Mod or program');
   await page.keyboard.type('xx');
   await expect(offers(page).first()).toHaveText(/^XXMI Launcher\s*From your earlier posts$/);
   await offers(page).first().click();
-  expect((await post(page, server))('Requirements')).toEqual([...need('Big Numbers', '', '1', '2'), ...need('Bloom', '', '2', '8'), ...need('XXMI Launcher', 'https://xxmi.example/get', '1', '1')]);
+  expect((await post(page, server))('Requirements')).toEqual([...need('Big Numbers', '', '1', '2'), ...need('Bloom', '', '2', '8'), ...need('16 GB of memory', '', '2', '< select >'), ...need('XXMI Launcher', 'https://xxmi.example/get', '1', '1')]);
+
+  // Without a link of its own, a suggestion leaves what was typed there, but not the link of another suggestion.
+  await inside(rows(page).nth(0), 'Remove Big Numbers').click();
+  await inside(rows(page).nth(1), 'Remove 16 GB of memory').click();
+  const last = rows(page).last();
+  await last.getByLabel('Name').fill('big');
+  await offers(page).first().click();
+  await expect(last.getByLabel('Link')).toHaveValue('');
+  await last.getByLabel('Link').fill('https://mine.example/big');
+  await last.getByLabel('Name').fill('big');
+  await offers(page).first().click();
+  await expect(last.getByLabel('Name')).toHaveValue('Big Numbers');
+  await expect(last.getByLabel('Link')).toHaveValue('https://mine.example/big');
+  // "Something else" is not among them.
+  await last.getByLabel('Name').fill('16 gb');
+  await expect(offers(page).first()).toBeVisible();
+  await expect(offers(page).filter({ hasText: 'From your earlier posts' })).toHaveCount(0);
 });
 
 test('without any search, requirements are typed by hand', async ({ page, server }) => {
@@ -408,6 +438,20 @@ test('categories that cannot be loaded say so, and can be tried again', async ({
   await expect.poll(async () => (await kept(page)).category).toBe(120);
 });
 
+test('a search that is stopped and begun again has each category once', async ({ page, server }) => {
+  await goOn(page, 'installing');
+  await expect(needs(page)).toBeVisible();
+  server.set('Mod/Categories', (query) => ({ delayMs: query.has('_idCategoryRow') ? 0 : 1500, body: query.has('_idCategoryRow') ? [] : [{ _idRow: 103, _sName: 'UI', _nItemCount: 1, _nCategoryCount: 0, _sIconUrl: '' }] }));
+  await toStep(page, 'Text');
+  for (const text of ['u', '', 'ui']) {
+    await find(page).fill(text);
+    await page.waitForTimeout(300);
+  }
+  await expect(tiles(page).first()).toBeVisible();
+  await expect(category(page).getByText('Looking through all categories…')).toHaveCount(0);
+  await expect(tiles(page)).toHaveCount(1);
+});
+
 test('among many categories the chosen one is in sight, and a search starts at its top', async ({ page, server }) => {
   const all = Array.from({ length: 60 }, (_, i) => ({ _idRow: i + 1, _sName: `Character ${i + 1}`, _nItemCount: 60 - i, _nCategoryCount: 0, _sIconUrl: '' }));
   server.set('Mod/Categories', { body: all });
@@ -453,8 +497,14 @@ test('tags from the library and of your own, each once', async ({ page, server }
   await inside(tags(page), 'Blender').click();
   await expect(inside(tags(page), 'GIMP')).toBeFocused();
   expect(asked(server, '/responders/sar', 'catid=103')).toBe(1);
-  await own.pressSequentially('damage numbers that are far too long');
-  await expect(own).toHaveValue('damage numbers that are f');
+  await own.pressSequentially('damage numbers that are too long');
+  await expect(tags(page).getByText('This has 32 letters, and a tag can have 25.')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(own).toHaveValue('damage numbers that are too long');
+  await expect(chosen(page)).toHaveCount(1);
+  await own.fill('Software Used: My Own Little Program');
+  await page.keyboard.press('Enter');
+  await inside(tags(page), 'Remove Software Used: My Own Little Program').click();
   await own.fill('  UI  ');
   await page.keyboard.press('Enter');
   await expect(own).toHaveValue('');
@@ -483,6 +533,27 @@ test('tags from the library and of your own, each once', async ({ page, server }
   await toStep(page, 'Text');
   await inside(tags(page), 'Remove not added').click();
   expect((await post(page, server))('Tags')).toEqual([['[]', 'Software Used: Blender'], ['[]', '<i>odd</i>'], ['[]', 'Style: Dark']]);
+});
+
+test('a tag that is not done yet comes back, and a click lands where it was aimed', async ({ page, server }) => {
+  await goOn(page, 'text', { category: 103 });
+  await unfold(page, 'Tags');
+  const own = tags(page).getByRole('textbox', { name: 'Your own tag' });
+  await own.fill('cut');
+  await expect.poll(async () => (await kept(page)).typedTag).toBe('cut');
+  expect((await post(page, server))('Tags')).toEqual([]);
+  await page.reload({ waitUntil: 'commit' });
+  await expect(own).toHaveValue('cut');
+  await own.press('End');
+  await own.pressSequentially('e');
+  const at = (await inside(tags(page), 'Blender').boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await expect(own).not.toBeFocused();
+  await page.mouse.up();
+  await expect(chosen(page)).toHaveText(['cute', 'Software Used: Blender']);
+  await expect(own).toHaveValue('');
+  await expect.poll(async () => (await kept(page)).typedTag).toBe('');
 });
 
 test('another category keeps the tags, and names those that do not fit any more', async ({ page, server }) => {

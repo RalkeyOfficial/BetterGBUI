@@ -64,6 +64,8 @@ export interface PostValues {
   tags: string[];
   /** Those of the tags that came from the library of a category, which is ours. */
   library: string[];
+  /** A tag someone is still typing. Ours, and never sent. */
+  typedTag: string;
   needs: '' | 'yes' | 'no';
   requirements: Need[];
   ai: Partial<Record<Area, AiLevel>>;
@@ -78,7 +80,7 @@ export const emptyValues = (): PostValues => ({
   ratings: [], unrated: false,
   port: '', who: '', others: '', credits: [], helpers: [],
   license: { id: '', name: '', own: '', rights: ['', '', '', '', '', '', ''] },
-  pictures: [], files: [], media: [], alt: [], tags: [], library: [],
+  pictures: [], files: [], media: [], alt: [], tags: [], library: [], typedTag: '',
   needs: '', requirements: [],
   ai: {},
   oneclick: { mode: '', managers: [] },

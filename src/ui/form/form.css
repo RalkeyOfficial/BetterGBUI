@@ -1219,7 +1219,7 @@
   }
 }
 
-.browse :is(.add-needs, .add-lines) input[aria-invalid] {
+.browse :is(.add-needs, .add-lines, .add-own-tag) input[aria-invalid] {
   border-color: var(--danger);
 }
 

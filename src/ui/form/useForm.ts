@@ -135,7 +135,8 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
   const at = ref(Math.min(Math.max(found?.post.step ?? 0, 0), CHECK));
   const seen = reactive(new Set(found ? Array.from({ length: at.value + 1 }, (_, i) => i) : []));
   const tried = reactive(new Set<number>());
-  const unfolded = reactive(new Set<string>());
+  // What was not done yet has to be in sight.
+  const unfolded = reactive(new Set<string>(values.value.typedTag ? ['tags'] : []));
   const target = shallowRef<{ part: PartKey } | null>(null);
   const asking = ref(false);
 

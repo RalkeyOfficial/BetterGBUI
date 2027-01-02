@@ -23,15 +23,15 @@ const ANSWERS = [
 const needs = computed(() => values.value.requirements);
 const order = useOrder(needs);
 const row = useDrag(order);
-const { link, id: linkId, wrong } = useLinks(() => needs.value);
+const { link, isIn, id: linkId, wrong } = useLinks(() => needs.value);
 const nameOf = ({ name, kind }: Need) => name.trim() || NEEDS[kind].title;
 const same = (word: string): [string, string] => [word, word];
 
 const { data: known } = useLoad(() => earlierNeeds(account), () => [...keys.member(account), 'earlier needs', 'of a form'], () => values.value.needs === 'yes');
 const MOST = 8;
 const earlier = computed(() => (known.value ?? []).filter((one) => !needs.value.some(({ name }) => name.trim().toLowerCase() === one.name.toLowerCase())).slice(0, MOST));
-/** Those that are downloaded. Without a word, that is what most of them are. */
-const offers = computed(() => earlier.value.filter(({ state }) => !state || kindOf(state) === 'mod').map((one) => ({ ...one, about: 'From your earlier posts' })));
+/** Those that are downloaded. */
+const offers = computed(() => earlier.value.filter((one) => kindOf(one) === 'mod').map((one) => ({ ...one, about: 'From your earlier posts' })));
 
 const list = useTemplateRef('list');
 const picks = useTemplateRef('picks');
@@ -46,8 +46,9 @@ function nextIn(box: HTMLElement | null, selector: string, at: number): void {
   const all = box?.querySelectorAll<HTMLElement>(selector);
   (all?.[Math.min(at, all.length - 1)] ?? picks.value!.querySelector('button')!).focus();
 }
-async function addEarlier({ name, url, level, state }: EarlierNeed, at: number): Promise<void> {
-  needs.value.push(newNeed(state ? kindOf(state) : 'mod', { name, url, ...(level && { level }), ...(state && { state }) }));
+async function addEarlier(one: EarlierNeed, at: number): Promise<void> {
+  const { name, url, level, state } = one;
+  needs.value.push(newNeed(kindOf(one), { name, url, ...(level && { level }), ...(state && { state }) }));
   await nextTick();
   nextIn(chips.value, 'button', at);
 }
@@ -56,8 +57,11 @@ async function takeOut(at: number): Promise<void> {
   await nextTick();
   nextIn(list.value, '.add-out', at);
 }
+/** The links that came with a suggestion, which go away with it. */
+const given = new Map<string, string>();
 function choose(one: Need, { url, level, state }: { url: string } & Partial<EarlierNeed>): void {
-  one.url = url;
+  if (url || one.url === given.get(one.id)) one.url = url;
+  given.set(one.id, url);
   if (level) one.level = level;
   if (state) one.state = state;
 }
@@ -75,7 +79,7 @@ const at = (event: Event) => (event.target as HTMLSelectElement).selectedIndex;
           <Icon :name="NEEDS[one.kind].icon" />
           <SuggestInput v-if="one.kind === 'mod'" v-model="one.name" label="Name" :placeholder="`${NEEDS.mod.title}, such as ${NEEDS.mod.example}`" of="requirements" :find="findNeeds" :known="offers" @choose="choose(one, $event)" />
           <input v-else v-model="one.name" type="text" aria-label="Name" :placeholder="`${NEEDS[one.kind].title}, such as ${NEEDS[one.kind].example}`" />
-          <input v-if="one.kind !== 'setting' || one.url" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" />
+          <input v-if="one.kind !== 'setting' || one.url || isIn(one)" v-bind="link(one)" aria-label="Link" :placeholder="one.kind === 'other' ? 'Link (optional)' : 'Link to get it'" />
           <span class="add-need-does">
             <MoveButtons v-if="needs.length > 1" :name="nameOf(one)" :at="i" :count="needs.length" @move="order.by(one.id, $event)" />
             <button type="button" class="add-act add-out" :aria-label="`Remove ${nameOf(one)}`" title="Remove" @click="takeOut(i)"><Icon name="x" /></button>

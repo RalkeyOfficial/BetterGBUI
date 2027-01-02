@@ -52,7 +52,7 @@ async function search(): Promise<void> {
   searched.value = 'busy';
   all.value = [];
   try {
-    const isAll = await allCategories(model, await inGame(), (paths) => (all.value = [...all.value, ...(paths as Way[])]), signal);
+    const isAll = await allCategories(model, await inGame(), (paths) => void (signal.aborted || (all.value = [...all.value, ...(paths as Way[])])), signal);
     if (!signal.aborted) searched.value = isAll ? 'done' : 'partly';
   } catch {
     if (!signal.aborted) searched.value = 'failed';

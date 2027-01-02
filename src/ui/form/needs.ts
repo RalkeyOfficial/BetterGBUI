@@ -26,5 +26,5 @@ type Said = Pick<Need, 'kind' | 'state'>;
 export const wordsOf = ({ kind, state }: Said): Words | null => NEEDS[kind].words.find((pair) => pair.includes(state as NeedState)) ?? NEEDS[kind].words[0] ?? null;
 /** The same with other words, counted from 0. */
 export const inWords = (need: Said, at: number): NeedState => NEEDS[need.kind].words[at]![wordsOf(need)![1] === need.state ? 1 : 0];
-/** What something must be that has this word. */
-export const kindOf = (state: NeedState): NeedKind => KINDS.find((kind) => NEEDS[kind].words.some((pair) => pair.includes(state)))!;
+/** What an earlier requirement is, by its words. Most have none at all, and are something to download. */
+export const kindOf = ({ level, state }: Pick<Need, 'level' | 'state'>): NeedKind => (state ? KINDS.find((kind) => NEEDS[kind].words.some((pair) => pair.includes(state)))! : level ? 'other' : 'mod');

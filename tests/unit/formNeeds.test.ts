@@ -23,6 +23,9 @@ test('other words keep the same side', () => {
   expect(wordsOf({ kind: 'other', state: '' })).toBeNull();
 });
 
-test('the kind of something from before follows from its word', () => {
-  expect((['Uninstalled', 'Absent', 'Off', 'Enabled', 'False'] as const).map(kindOf)).toEqual(['mod', 'file', 'setting', 'setting', 'setting']);
+test('the kind of something from before follows from its words', () => {
+  expect((['Uninstalled', 'Absent', 'Off', 'Enabled', 'False'] as const).map((state) => kindOf({ level: 'Required', state }))).toEqual(['mod', 'file', 'setting', 'setting', 'setting']);
+  // Our "Something else" has no second word. Most requirements have none at all, and those are mods.
+  expect(kindOf({ level: 'Recommended', state: '' })).toBe('other');
+  expect(kindOf({ level: '', state: '' })).toBe('mod');
 });

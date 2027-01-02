@@ -162,11 +162,12 @@ test('requirements of the five latest posts that can have them, each once', asyn
 test('an earlier requirement keeps what had to be done with it', async () => {
   stubFetch({
     [LATEST]: () => answer([post('Mod', 2, 'A')]),
-    'Mod/2/ProfilePage': profile(2, ['Big Numbers', '', 'Uninstalled'], ['Bloom', '', 'Recommended', '', 'Off'], ['Odd', '', 'Sideways']),
+    'Mod/2/ProfilePage': profile(2, ['Big Numbers', '', 'Uninstalled', 'BlueColor', 'Required', 'OrangeColor'], ['Bloom', '', 'Off', 'BlueColor', 'Recommended', 'OrangeColor'], ['16 GB', '', '', '', 'Recommended', 'OrangeColor'], ['Odd', '', 'Sideways']),
   });
   expect(await earlierNeeds(5)).toEqual([
-    { name: 'Big Numbers', url: '', level: '', state: 'Uninstalled' },
+    { name: 'Big Numbers', url: '', level: 'Required', state: 'Uninstalled' },
     { name: 'Bloom', url: '', level: 'Recommended', state: 'Off' },
+    { name: '16 GB', url: '', level: 'Recommended', state: '' },
     { name: 'Odd', url: '', level: '', state: '' },
   ]);
 });

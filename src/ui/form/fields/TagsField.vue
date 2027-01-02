@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue';
 import Icon from '../../Icon.vue';
+import { tagOf } from '../tags';
 import { useForm } from '../useForm';
+import { useAfterPress } from './useAfterPress';
 import { quoted, useLibrary } from './useLibrary';
 
 /** Words people can find it by. */
@@ -28,7 +30,9 @@ async function nextIn(from: HTMLElement | null, at: number): Promise<void> {
 }
 function add(tag: string, at: number, event: Event): void {
   const group = (event.currentTarget as HTMLElement).parentElement;
-  values.value.tags.push(tag);
+  // What was typed before this comes first.
+  addOwn();
+  if (!isThere(tag)) values.value.tags.push(tag);
   values.value.library = [...values.value.library.filter((one) => one !== tag), tag];
   void nextIn(group, at);
 }
@@ -45,16 +49,22 @@ function removeStrangers(): void {
   void nextIn(null, 0);
 }
 
-const own = ref('');
+const own = computed(() => tagOf(values.value.typedTag));
+const id = useId();
 /** The one that was there already. */
 const twice = ref('');
+/** One that is too long stays, to be made shorter. */
 function addOwn(): void {
-  const tag = own.value.trim();
-  own.value = '';
+  const { tag, why } = own.value;
+  if (why) return;
+  values.value.typedTag = '';
   if (!tag) return;
   if (isThere(tag)) twice.value = tag;
   else values.value.tags.push(tag);
 }
+const addSoon = useAfterPress(addOwn);
+/** When the window loses the focus, the tag is not done yet. */
+const leave = () => document.hasFocus() && addSoon();
 </script>
 
 <template>
@@ -63,11 +73,12 @@ function addOwn(): void {
   </div>
   <p v-if="strangers.length" role="status" class="add-tip"><Icon name="lightbulb" /><span>{{ quoted(strangers) }} {{ strangers.length === 1 ? 'belongs to another category, but is' : 'belong to another category, but are' }} still on your post. <button type="button" class="link" @click="removeStrangers">{{ strangers.length === 1 ? 'Take it out' : 'Take them out' }}</button></span></p>
   <form class="add-own-tag" @submit.prevent="addOwn">
-    <input ref="input" v-model="own" type="text" maxlength="25" autocomplete="off" placeholder="Your own tag" aria-label="Your own tag" @input="twice = ''" @blur="addOwn" />
+    <input ref="input" v-model="values.typedTag" type="text" autocomplete="off" placeholder="Your own tag" aria-label="Your own tag" :aria-invalid="own.why !== '' || undefined" :aria-describedby="own.why ? id : undefined" @input="twice = ''" @blur="leave" />
     <!-- The field keeps the focus, for the next one. -->
     <button class="btn" @mousedown.prevent><Icon name="plus" />Add</button>
   </form>
-  <p v-if="twice" role="status" class="muted">"{{ twice }}" is there already.</p>
+  <p v-if="own.why" :id="id" role="status" class="bad">{{ own.why }}</p>
+  <p v-else-if="twice" role="status" class="muted">"{{ twice }}" is there already.</p>
   <p v-if="failed" role="status" class="muted add-group-of">The tags to choose from could not be loaded, but your own work too. <button type="button" class="link" @click="retry">Try again</button></p>
   <template v-for="group in groups" :key="group.name">
     <p class="muted add-group-of">{{ group.name }}</p>
