@@ -2,7 +2,8 @@
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { readGame } from '../../api/games';
 import { openLogin } from '../../fallback';
-import { claim, filesKept, newDraftId, readUnfinished } from '../../form/unfinished';
+import { claim, filesKept, readUnfinished } from '../../form/unfinished';
+import { newId } from '../../form/values';
 import { type View, viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
@@ -100,7 +101,7 @@ async function open(draft: string): Promise<void> {
   }
 
   letGo();
-  const id = newDraftId();
+  const id = newId();
   void claim(id).then((given) => (isLeft() ? given?.() : (free = given)));
   if (draft) setAddress(new URL(address.value.hash, viewHref({ name: 'add', model, game, draft: '' })));
   now.value = { model, account: of, draft: id, was: draft, game, found, isOwn: true };

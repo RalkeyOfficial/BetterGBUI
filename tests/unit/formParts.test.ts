@@ -2,8 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { type FormCopy, readCopy } from '../../src/form/copy';
 import { emptyValues, type Heading, type Need, type Person, type PostFile, type PostValues } from '../../src/form/values';
 import { NoPlace, write } from '../../src/form/write';
-import { STEP_NAMES } from '../../src/ui/form/kinds';
-import { isThere, missing, type PartKey, PARTS, STARTS, STEPS, stopped, wanted, withoutGone } from '../../src/ui/form/parts';
+import { isThere, missing, needOf, type PartKey, PARTS, STARTS, STEPS, stopped, wanted as wantedBy, withoutGone } from '../../src/ui/form/parts';
 import { FULL_FORM } from '../fixtures/filled.ts';
 import { nameOf, PARTS as FORM_PARTS } from '../fixtures/forms.ts';
 import { formPage } from './forms';
@@ -25,6 +24,7 @@ const picture = (id: string) => ({ id, name: `${id}.png`, caption: '' });
 
 const ME = person('Mika', { member: 501, me: true });
 const AI = { art: 'no', code: 'no', audio: 'na', concept: 'no', profile: 'no' } as const;
+const wanted = (values: PostValues, skipped: string[], from: FormCopy | null) => wantedBy(values, skipped, from, ME.member);
 const LONG = `<p>${'It makes the numbers smaller. '.repeat(5)}</p>`;
 /** A post on which nothing is left to say. */
 const COMPLETE = filled({
@@ -38,7 +38,6 @@ const WANTED: PartKey[] = ['version', 'reqs', 'install', 'subtitle', 'ratings', 
 const partsOf = (list: { part: PartKey }[]) => list.map((one) => one.part);
 
 test('every part stands in exactly one step', () => {
-  expect(STEPS.map((one) => one.title)).toEqual(STEP_NAMES);
   expect(STEPS.flatMap((one) => one.parts).sort()).toEqual(Object.keys(PARTS).sort());
   expect(STEPS.at(-1)!.parts).toEqual([]);
 });
@@ -143,6 +142,7 @@ test.each<[string, Partial<PostValues>, PartKey, string]>([
   ['not said what it needs', { needs: '' }, 'reqs', 'Say whether people need something else first. Otherwise they only find out when it does not work.'],
   ['it needs something, but not what', { needs: 'yes', requirements: [need(' ')] }, 'reqs', 'Add what people need.'],
   ['a mod and a file without a link', { needs: 'yes', requirements: [need('XXMI'), need('d3dx.ini', { kind: 'file', state: 'Present' })] }, 'reqs', 'Add a link for XXMI and d3dx.ini, so people can find it.'],
+  ['the user is the only one under work of others, and wrote their name there', { others: 'yes', credits: [heading('Included Work', person('Mika', { member: 501, role: 'All' }))] }, 'authors', 'Add what others made, with their name.'],
   ['no version', { version: ' ' }, 'version', 'Without a version, people cannot see whether theirs is out of date.'],
 ])('%s: says so', (_, values, part, why) => {
   expect(wanted(but(values), [], copy)).toEqual([{ part, why }]);
@@ -154,6 +154,7 @@ test.each<[string, Partial<PostValues>]>([
   ['a number, a short name in capitals and the word "new" in a title', { title: 'XXMI 2' }],
   ['a short name in capitals in another script', { title: 'エレンの水着 ZZZ版' }],
   ['how much larger it is', { title: 'Ellen 1.5x bigger and 12.25X wider' }],
+  ['the same with a space or the sign for it', { title: 'Ellen 1.5 x bigger and 12.25× wider' }],
   ['the word "new" in a sentence', { title: 'A new coat for Ellen' }],
   ['a body of 100 characters', { body: `<h2>What it does</h2><p>${'a'.repeat(100)}</p>` }],
   ['a rating', { unrated: false, ratings: ['cp'] }],
@@ -163,6 +164,8 @@ test.each<[string, Partial<PostValues>]>([
   ['one file without a description', { files: [file('a.zip')] }],
   ['several with one', { files: [file('a.zip', 'All'), file('b.zip', 'Small')] }],
   ['what has no link to give', { needs: 'yes', requirements: [need('XXMI', { url: 'https://a.example' }), need('Big Numbers', { state: 'Uninstalled' }), need('old.ini', { kind: 'file', state: 'Absent' }), need('Bloom', { kind: 'setting', state: 'On' }), need('16 GB', { kind: 'other', state: '' })] }],
+  ['what has to be off, whatever it is', { needs: 'yes', requirements: [need('Big Numbers', { state: 'Disabled' }), need('old.ini', { kind: 'file', state: 'Off' }), need('ReShade', { state: 'False' })] }],
+  ['others under a heading that is not the one of who made it', { others: 'yes', credits: [heading('Key Authors', ME), heading('Rigging', person('Ann', { role: 'Rig' }))] }],
 ])('%s: nothing to say', (_, values) => {
   expect(wanted(but(values), [], copy)).toEqual([]);
   expect(missing(but(values), copy)).toEqual([]);
@@ -171,8 +174,16 @@ test.each<[string, Partial<PostValues>]>([
 test('the starts we offer ask to be filled in', () => {
   const install = STARTS.install.map(([, html]) => html).join('');
   expect(partsOf(wanted(but({ install }), [], copy))).toEqual(['install']);
-  expect(PARTS.install.advice!(but({ install }))).toBe('Fill in the parts between brackets: [your mod manager], [the Mods folder], [F10].');
+  expect(PARTS.install.advice!(but({ install }), 0)).toBe('Fill in the parts between brackets: [your mod manager], [the Mods folder], [F10].');
   expect(STARTS.body.map(([title]) => title)).toEqual(['What it does', 'What is in it', 'Good to know', 'Known problems']);
+});
+
+test('the form decides how many pictures there have to be', () => {
+  const withLeast = (least: number): FormCopy => ({ ...copy, pictures: { ...copy.pictures!, least } });
+  const one = but({ pictures: [picture('a')] });
+  expect([missing(one, null), missing(one, withLeast(1)), missing(COMPLETE, withLeast(3))]).toEqual([['pics'], [], ['pics']]);
+  expect([null, withLeast(1), withLeast(3)].map((from) => needOf('pics', from))).toEqual(['2 pictures', '1 picture', '3 pictures']);
+  expect(needOf('files', copy)).toBe('a file');
 });
 
 test('the form decides what is required', () => {
@@ -256,7 +267,7 @@ test.each<[PartKey, string, Partial<PostValues>, string]>([
   ['project', 'No associated Project', { plain: { Project: '0' } }, 'No associated Project'],
 ])('%s in one line', (part, before, values, after) => {
   expect(PARTS[part].shown(emptyValues(), copy)).toBe(before);
-  expect(PARTS[part].filled(emptyValues())).toBe(false);
+  expect(PARTS[part].filled(emptyValues(), copy)).toBe(false);
   expect(PARTS[part].shown(filled(values), copy)).toBe(after);
 });
 

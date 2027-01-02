@@ -3,7 +3,7 @@ import type { UploadLimits } from '../../form/copy';
 import { endingOf, isPicture, prepare } from '../../form/picture';
 import { dropFile, keepFile } from '../../form/unfinished';
 import { versionIn } from '../../form/upload';
-import type { Picture, PostFile, PostValues } from '../../form/values';
+import { newId, type Picture, type PostFile, type PostValues } from '../../form/values';
 import type { Uploaded } from '../../form/write';
 import { size } from '../format';
 import type { UploadState, useUploads } from './useUploads';
@@ -20,7 +20,6 @@ const { compare } = new Intl.Collator('en', { numeric: true });
 const withoutEnding = (name: string) => name.replace(/\.[^.]*$/, '');
 /** `2.png` before `10.png`, and `mod.zip` before `mod-small.zip`. */
 const byName = (a: { name: string }, b: { name: string }) => compare(withoutEnding(a.name), withoutEnding(b.name)) || compare(a.name, b.name);
-const newId = () => crypto.randomUUID().slice(0, 8);
 const namesOf = (list: { name: string }[]) => list.map(({ name }) => name).join(', ');
 
 const inWords = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list.join());

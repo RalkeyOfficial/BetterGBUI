@@ -1,4 +1,4 @@
-import type { Need, NeedKind, NeedState } from '../../form/values';
+import { type Need, newId, type NeedKind, type NeedState } from '../../form/values';
 import type { IconName } from '../icons';
 
 // What a mod can need. Each kind only has those words of GameBanana's second list that make sense for it.
@@ -19,11 +19,13 @@ export const NEEDS: Record<NeedKind, NeedInfo> = {
 };
 export const KINDS = Object.keys(NEEDS) as NeedKind[];
 
-export const newNeed = (kind: NeedKind, more: Partial<Need> = {}): Need => ({ id: crypto.randomUUID().slice(0, 8), kind, name: '', url: '', level: 'Required', state: NEEDS[kind].words[0]?.[0] ?? '', ...more });
+export const newNeed = (kind: NeedKind, more: Partial<Need> = {}): Need => ({ id: newId(), kind, name: '', url: '', level: 'Required', state: NEEDS[kind].words[0]?.[0] ?? '', ...more });
 
 type Said = Pick<Need, 'kind' | 'state'>;
 /** The two words to choose from now, or null for a kind without any. */
 export const wordsOf = ({ kind, state }: Said): Words | null => NEEDS[kind].words.find((pair) => pair.includes(state as NeedState)) ?? NEEDS[kind].words[0] ?? null;
+/** It has to be gone or off, so nobody has to get it. */
+export const isOff = ({ state }: Said): boolean => KINDS.some((kind) => NEEDS[kind].words.some(([, off]) => off === state));
 /** The same with other words, counted from 0. */
 export const inWords = (need: Said, at: number): NeedState => NEEDS[need.kind].words[at]![wordsOf(need)![1] === need.state ? 1 : 0];
 /** What an earlier requirement is, by its words. Most have none at all, and are something to download. */

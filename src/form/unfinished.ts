@@ -35,8 +35,6 @@ const MOST = 100_000_000;
 const ROOT = 'New/';
 const placeOf = (draft: string): string => ROOT + draft;
 
-export const newDraftId = (): string => crypto.randomUUID().slice(0, 8);
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const textsIn = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []);
 

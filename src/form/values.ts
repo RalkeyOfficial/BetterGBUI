@@ -1,5 +1,8 @@
 // What someone fills in for a post. It is plain data, so it can be kept as a draft.
 
+/** Short, for an unfinished post and for everything in it. */
+export const newId = (): string => crypto.randomUUID().slice(0, 8);
+
 export interface Person {
   id: string;
   name: string;

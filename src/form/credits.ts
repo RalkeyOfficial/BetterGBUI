@@ -1,4 +1,5 @@
 import type { Heading, Person, PostValues } from './values';
+import { newId } from './values';
 import { creditsIn, hasPerson } from './write';
 
 // The credits of a post: who is in them, and reading a pasted list.
@@ -15,15 +16,26 @@ const MAKERS = 'Key Authors';
 /** The headings for work of others that is in it. */
 export const BY_OTHERS = ['Original Authors', 'Included Work'];
 
-const newId = () => crypto.randomUUID().slice(0, 8);
 export const newPerson = (more: Partial<Person> = {}): Person => ({ id: newId(), name: '', role: '', url: '', member: 0, me: false, ...more });
 export const newHeading = (name = '', people: Person[] = [newPerson()]): Heading => ({ id: newId(), name, people });
 
-/** The names of those whose work is in it, each once. The user, with the number of their `account`, is nobody else. */
-export const others = (values: PostValues, account = 0): string[] => {
+/** Whether this is the user, with the number of their account. */
+export const isMe = (one: Person, account: number): boolean => one.me || (account > 0 && one.member === account);
+/** The names of those whose work is in it, each once. The user is nobody else. */
+export const others = (values: PostValues, account: number): string[] => {
   const people = creditsIn(values).filter((one) => BY_OTHERS.includes(one.name)).flatMap((one) => one.people);
-  return [...new Set(people.filter((one) => one.name && !one.me && !(account && one.member === account)).map(({ name }) => name))];
+  return [...new Set(people.filter((one) => one.name && !isMe(one, account)).map(({ name }) => name))];
 };
+
+/** The heading of who made it, which someone can have given another name. */
+const makersIn = (credits: Heading[], account: number): Heading | undefined =>
+  credits.find((one) => one.name.trim() === MAKERS) ?? credits.find((one) => !HEADS.some(([head]) => head === one.name.trim()) && one.people.some((person) => isMe(person, account)));
+/** Whether anyone else made it with the user, or is credited for something else. */
+export function whoElse({ credits }: PostValues, account: number): { made: boolean; credited: boolean } {
+  const makers = makersIn(credits, account);
+  const hasOthers = (all: Heading[]) => all.some(({ people }) => people.some((one) => hasPerson(one) && !isMe(one, account)));
+  return { made: hasOthers(makers ? [makers] : []), credited: hasOthers(credits.filter((one) => one !== makers)) };
+}
 
 interface Place { heading: { id: string; name: string; at: number }; at: number; person: Person }
 /** The rows of the user that were taken out, by the id of each heading that was there then. They are not in the values, so they are not sent or kept with a draft. */
@@ -57,28 +69,26 @@ export const forgetMe = ({ credits }: PostValues): void => credits.forEach(({ id
 /** Says who made it, and puts the user in the Key Authors or takes them out of the credits. Without a name in `me`, which has to be loaded, the one they have there stays. What they typed in their own rows comes back with them. Everyone else stays as they are. */
 export function setWho(values: PostValues, who: 'me' | 'us' | 'them', me: { id: number; name: string }): void {
   const { credits } = values;
-  const isMe = (one: Person) => one.me || (me.id > 0 && one.member === me.id);
-  const hasMe = (one: Heading) => one.people.some(isMe);
-  const isOwnName = ({ name }: Heading) => !HEADS.some(([head]) => head === name.trim());
+  const isMine = (one: Person) => isMe(one, me.id);
+  const hasMe = (one: Heading) => one.people.some(isMine);
   values.who = who;
   // Someone who is in the credits again already stays as they are now.
   if (credits.some(hasMe)) forgetMe(values);
   const isBack = who !== 'them' && !credits.some(hasMe) && putBack(credits);
 
-  // Someone can have given the Key Authors another name.
-  let makers = credits.find((one) => one.name.trim() === MAKERS) ?? credits.find((one) => isOwnName(one) && hasMe(one));
+  let makers = makersIn(credits, me.id);
   if (!makers) {
     credits.unshift(newHeading(MAKERS, []));
     makers = credits[0]!;
   }
 
-  if (who === 'them') takeOut(credits, isMe);
+  if (who === 'them') takeOut(credits, isMine);
   else {
     if (!isBack && !hasMe(makers)) {
       const from = credits.find(hasMe)?.people;
-      makers.people.unshift(...(from?.splice(from.findIndex(isMe), 1) ?? [newPerson({ me: true })]));
+      makers.people.unshift(...(from?.splice(from.findIndex(isMine), 1) ?? [newPerson({ me: true })]));
     }
-    for (const one of credits.flatMap(({ people }) => people).filter(isMe)) Object.assign(one, { me: true, member: me.id, name: me.name || one.name });
+    for (const one of credits.flatMap(({ people }) => people).filter(isMine)) Object.assign(one, { me: true, member: me.id, name: me.name || one.name });
   }
   if (who === 'me') makers.people = makers.people.filter(hasPerson);
   else if (makers.people.every((one) => one.me)) makers.people.push(newPerson());

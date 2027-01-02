@@ -2,6 +2,7 @@ import type { listUnfinished, Unfinished } from '../../form/unfinished';
 import { sectionOf } from '../../nav/sections';
 import { gb } from '../../origin';
 import { longAgo } from '../format';
+import { STEPS } from './parts';
 
 /** What someone can add to a game, by its model, with what it is for. */
 export const GROUPS: { title: string; kinds: [model: string, about: string][] }[] = [
@@ -70,9 +71,6 @@ export const CATEGORIES: [name: string, slug?: string][] = [
   ['Generator'],
 ];
 
-/** The steps of the form, in their order. */
-export const STEP_NAMES = ['Files', 'Installing', 'Pictures', 'Text', 'Credits', 'License', 'Settings', 'Check'] as const;
-
 /** The form for a new post. The game is 0 for what belongs to none. */
 export const formHref = (model: string, game: number): string => gb(`/${sectionOf(model).slug}/add${game ? `?gameid=${game}` : ''}`);
 
@@ -85,5 +83,5 @@ export const titleOf = ({ model, values }: Unfinished): string => values.title.t
 export function aboutOf({ at, sent, post: { model, game, step } }: Draft): string {
   const what = `${sectionOf(model).one}${game.name && ` for ${game.name}`}.`;
   if (sent) return `${what} It was on its way ${longAgo(at)}, without an answer.`;
-  return `${what} You stopped ${longAgo(at)}${STEP_NAMES[step] ? ` at ${STEP_NAMES[step]}` : ''}.`;
+  return `${what} You stopped ${longAgo(at)}${STEPS[step] ? ` at ${STEPS[step].title}` : ''}.`;
 }

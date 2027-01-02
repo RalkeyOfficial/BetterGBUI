@@ -3,10 +3,12 @@ import { computed } from 'vue';
 import Icon from '../../Icon.vue';
 import { KNOWN_RATINGS } from '../parts';
 import { useForm } from '../useForm';
+import { useOptions } from './useOptions';
 
 /** What is in the mod that someone may not want to see. */
-const { values, copy } = useForm();
-const ratings = computed(() => copy.value?.parts.find(({ id }) => id === 'ContentRatings')?.fields[0]?.options ?? KNOWN_RATINGS);
+const { values } = useForm();
+const optionsOf = useOptions('ContentRatings');
+const ratings = computed(() => optionsOf('[]') ?? KNOWN_RATINGS);
 
 function turnNone(): void {
   values.value.unrated = !values.value.unrated;

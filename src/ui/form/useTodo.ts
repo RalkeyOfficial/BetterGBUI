@@ -2,7 +2,7 @@ import { computed, type ComputedRef, type Ref } from 'vue';
 import type { FormCopy, FormPart } from '../../form/copy';
 import { LONG_TEXTS, type LongText, type PostValues } from '../../form/values';
 import { refusal, unknown } from '../../form/write';
-import { missing, type PartKey, PARTS, STEPS, stopped, wanted } from './parts';
+import { missing, needOf, type PartKey, PARTS, STEPS, stopped, wanted } from './parts';
 import { ACCESS, isOurs, stepOf } from './steps';
 
 /** Something that is still open, in a part of ours or in one of GameBanana. */
@@ -21,6 +21,7 @@ export interface Todo {
 interface Given {
   values: Ref<PostValues>;
   copy: Ref<FormCopy | null>;
+  account: number;
   /** What GameBanana said, by its own ids. */
   said: Ref<Record<string, string>>;
   /** Why a part cannot be sent for a reason that is not in the values, or empty. */
@@ -43,14 +44,14 @@ export function othersIn(values: PostValues, copy: FormCopy | null, original: st
 }
 
 /** The one list of what is open. The bar, the steps and Check all say what is in here. */
-export function useTodo({ values, copy, said, stuckIn, refused }: Given) {
+export function useTodo({ values, copy, account, said, stuckIn, refused }: Given) {
   const open = computed(() => {
     const empty = missing(values.value, copy.value);
     return STEPS.flatMap(({ parts }) => parts).filter((part) => empty.includes(part) || stuckIn(part));
   });
-  const advice = computed(() => wanted(values.value, [], copy.value).filter(({ part }) => !open.value.includes(part)));
-  const needOf = (part: PartKey) => (stuckIn(part) ? '' : PARTS[part].need) || PARTS[part].title;
-  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${needOf(part)}.`;
+  const advice = computed(() => wanted(values.value, [], copy.value, account).filter(({ part }) => !open.value.includes(part)));
+  const need = (part: PartKey) => (stuckIn(part) ? PARTS[part].title : needOf(part, copy.value));
+  const whyOf = (part: PartKey) => stopped(part, values.value, copy.value) || stuckIn(part) || `Needed to post: ${need(part)}.`;
 
   /** What is worth a look without stopping anything, by part. */
   const remarks = computed(() => {
@@ -63,7 +64,7 @@ export function useTodo({ values, copy, said, stuckIn, refused }: Given) {
     for (const { part, why } of advice.value) add(part, why);
     return all;
   });
-  const row = (id: string, why: string, must: boolean): Todo => (isOurs(id) ? { id, title: PARTS[id].title, why, need: needOf(id), step: stepOf(id), must } : { id, title: nameOfPart(id, copy.value), why, need: nameOfPart(id, copy.value), step: stepOf(id), must });
+  const row = (id: string, why: string, must: boolean): Todo => (isOurs(id) ? { id, title: PARTS[id].title, why, need: need(id), step: stepOf(id), must } : { id, title: nameOfPart(id, copy.value), why, need: nameOfPart(id, copy.value), step: stepOf(id), must });
   const todo: ComputedRef<Todo[]> = computed(() => {
     const form = copy.value;
     // What is not in a part of ours, and has no place on the form.

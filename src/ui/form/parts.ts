@@ -1,9 +1,10 @@
 import type { FormCopy } from '../../form/copy';
-import { others } from '../../form/credits';
+import { isMe, others, whoElse } from '../../form/credits';
 import { licenseOf } from '../../form/licenses';
 import { type AiLevel, type Area, emptyValues, type PostValues } from '../../form/values';
 import { CHOOSE_AGAIN, creditsIn, GONE, halfCredits, halfLicense, halfNeeds, MEDIA, needsIn, refusal } from '../../form/write';
 import { plainText } from '../../nav/html';
+import { isOff } from './needs';
 
 // What the parts of a new post are called and for, what is missing, and what would make the post better.
 
@@ -24,11 +25,11 @@ export interface PartInfo {
   /** For what GameBanana requires: what is missing, such as "a title". */
   need?: string;
   /** Whether someone filled it in or chose something. */
-  filled(values: PostValues): boolean;
+  filled(values: PostValues, copy: FormCopy | null): boolean;
   /** What is filled in halfway, so that it cannot be sent, or empty. `stopped` has all reasons. */
   stops?(values: PostValues): string;
-  /** What would make it better, or empty. */
-  advice?(values: PostValues): string;
+  /** What would make it better for the post of this account, or empty. */
+  advice?(values: PostValues, account: number): string;
   /** In one line, for a closed part and for Check. Also says what it is without an answer, and is empty when that is nothing. */
   shown(values: PostValues, copy: FormCopy | null): string;
 }
@@ -146,10 +147,10 @@ function choice(id: string): Plain {
 const LOCKS: Record<string, string> = { PortfolioImage: 'Portfolio', PortfolioToggle: 'Portfolio', AnalyticsToggle: 'Analytics', DownloadLogMode: 'Download Log' };
 const lockedIn = (copy: FormCopy) => copy.parts.filter((one) => one.locked);
 
-function adviseCredits(values: PostValues): string {
-  const groups = creditsIn(values);
-  if (values.who && !others(values).length && values.others !== 'no') return values.others === 'yes' ? 'Add what others made, with their name.' : 'Say whether anything in it is made by someone else.';
-  const bare = groups.flatMap((one) => one.people).filter((one) => !one.role && !one.me).map((one) => one.name);
+function adviseCredits(values: PostValues, account: number): string {
+  if (values.who && !values.others && !others(values, account).length) return 'Say whether anything in it is made by someone else.';
+  if (values.who && values.others === 'yes' && !whoElse(values, account).credited) return 'Add what others made, with their name.';
+  const bare = creditsIn(values).flatMap((one) => one.people).filter((one) => !one.role && !isMe(one, account)).map((one) => one.name);
   return bare.length ? `Say what ${bare.slice(0, 2).join(' and ')}${bare.length > 2 ? ` and ${bare.length - 2} more` : ''} made.` : '';
 }
 
@@ -157,7 +158,7 @@ function adviseNeeds(values: PostValues): string {
   if (!values.needs) return 'Say whether people need something else first. Otherwise they only find out when it does not work.';
   if (values.needs === 'no') return '';
   const needs = needsIn(values);
-  const bare = needs.filter((one) => ['mod', 'file'].includes(one.kind) && !one.url && !['Uninstalled', 'Absent'].includes(one.state));
+  const bare = needs.filter((one) => ['mod', 'file'].includes(one.kind) && !one.url && !isOff(one));
   if (!needs.length) return 'Add what people need.';
   return bare.length ? `Add a link for ${bare.map((one) => one.name).join(' and ')}, so people can find it.` : '';
 }
@@ -165,8 +166,8 @@ function adviseNeeds(values: PostValues): string {
 /** In capitals, and with more letters from A to Z than anything else. */
 const isLoud = (title: string) => title.length > 7 && title === title.toUpperCase() && (title.match(/[A-Z]/g)?.length ?? 0) * 2 > title.replace(/\s/g, '').length;
 function adviseTitle({ title }: PostValues): string {
-  // "1.5x" is a size.
-  if (/\bv?\d+\.\d+(?!\d*x)/i.test(title)) return 'Leave the version out of the title. It has its own place, and there it changes with every update.';
+  // "1.5x" and "1.5 x" are a size.
+  if (/\bv?\d+\.\d+(?!\d*(?:[x×]|\s[x×](?![a-z])))/i.test(title)) return 'Leave the version out of the title. It has its own place, and there it changes with every update.';
   if (isLoud(title)) return 'A title in capitals is hard to read in a list.';
   return /[[({]?\b(update|updated|new|wip)\b[\])}]/i.test(title) ? 'Leave words such as "Update" out. GameBanana already shows when it was updated.' : '';
 }
@@ -192,6 +193,8 @@ function showOneClick({ oneclick: { mode, managers } }: PostValues, copy: FormCo
   if (mode !== 'enable_specific') return { '': 'Not chosen', enable_all: 'All', disable_all: 'None' }[mode];
   return labelsOf(copy, 'OCMMSupport', '[managers][]', managers)?.join(', ') ?? many(managers.length, 'mod manager');
 }
+
+const leastPictures = (copy: FormCopy | null) => copy?.pictures?.least ?? 2;
 
 export const PARTS: Record<PartKey, PartInfo> = {
   files: {
@@ -230,8 +233,8 @@ export const PARTS: Record<PartKey, PartInfo> = {
     shown: (values, copy) => showOneClick(values, copy) || 'None yet',
   },
   pics: {
-    ids: ['Screenshots'], title: 'Screenshots', about: 'The first one is the picture people see in lists.', need: '2 pictures',
-    filled: ({ pictures }) => pictures.length >= 2,
+    ids: ['Screenshots'], title: 'Screenshots', about: 'The first one is the picture people see in lists.', need: 'pictures',
+    filled: ({ pictures }, copy) => pictures.length >= leastPictures(copy),
     shown: ({ pictures }) => many(pictures.length, 'picture'),
   },
   media: {
@@ -423,17 +426,20 @@ export function isRequired(part: PartKey, copy: FormCopy | null): boolean {
   const { ids, need } = PARTS[part];
   return copy ? copy.parts.some((one) => one.required && ids.includes(one.id)) : need !== undefined;
 }
-const hasAnswer = (part: PartKey, values: PostValues, copy: FormCopy | null) => PARTS[part].filled(values) || (CHOICES.includes(part) && valueOf(PARTS[part].ids[0]!, values, copy) !== '');
+const hasAnswer = (part: PartKey, values: PostValues, copy: FormCopy | null) => PARTS[part].filled(values, copy) || (CHOICES.includes(part) && valueOf(PARTS[part].ids[0]!, values, copy) !== '');
+
+/** What is missing in a part, in a few words, such as "a title". */
+export const needOf = (part: PartKey, copy: FormCopy | null): string => (part === 'pics' && many(leastPictures(copy), 'picture')) || PARTS[part].need || PARTS[part].title;
 
 /** What keeps it from being posted, in the order of the steps: what is required and empty, and what is `stopped`. */
 export const missing = (values: PostValues, copy: FormCopy | null): PartKey[] =>
   ORDER.filter((part) => isThere(part, values, copy) && ((isRequired(part, copy) && !hasAnswer(part, values, copy)) || stopped(part, values, copy)));
 
-/** What would make it better, in the order of the steps. Without what was left out, and what is missing anyway. */
-export function wanted(values: PostValues, skipped: string[], copy: FormCopy | null): { part: PartKey; why: string }[] {
+/** What would make it better for the post of this account, in the order of the steps. Without what was left out, and what is missing anyway. */
+export function wanted(values: PostValues, skipped: string[], copy: FormCopy | null, account: number): { part: PartKey; why: string }[] {
   const left = new Set<string>([...skipped, ...missing(values, copy)]);
   return ORDER.flatMap((part) => {
-    const why = !left.has(part) && isThere(part, values, copy) && PARTS[part].advice?.(values);
+    const why = !left.has(part) && isThere(part, values, copy) && PARTS[part].advice?.(values, account);
     return why ? [{ part, why }] : [];
   });
 }

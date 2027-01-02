@@ -10,7 +10,7 @@ vi.mock('../../src/ui/form/useForm', async () => {
   const values = ref();
   const form = {
     values, copy: shallowRef(null), said: ref({}), game: { id: 3 }, tried: reactive(new Set()), unfolded: reactive(new Set()), target: shallowRef(null),
-    open: computed(() => missing(values.value, null)), advice: computed(() => wanted(values.value, [], null)), whyOf: () => 'Not done yet.',
+    open: computed(() => missing(values.value, null)), advice: computed(() => wanted(values.value, [], null, 1)), whyOf: () => 'Not done yet.',
   };
   return { useForm: () => form };
 });

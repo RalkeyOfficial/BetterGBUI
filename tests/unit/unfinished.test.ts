@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { reactive } from 'vue';
 import { type Draft, keepDraft } from '../../src/drafts';
-import { claim, dropFile, dropUnfinished, filesKept, keepFile, keepUnfinished, listUnfinished, newDraftId, type Unfinished } from '../../src/form/unfinished';
-import { emptyValues } from '../../src/form/values';
+import { claim, dropFile, dropUnfinished, filesKept, keepFile, keepUnfinished, listUnfinished, type Unfinished } from '../../src/form/unfinished';
+import { emptyValues, newId } from '../../src/form/values';
 
 // There is no IndexedDB here. The real store is tested in the browser, in start.spec.ts and unfinished.test.mjs.
 const store = vi.hoisted(() => ({ kept: new Map<string, unknown>(), full: false, unread: false }));
@@ -49,7 +49,7 @@ const file = (name: string, size: number) => Object.defineProperty(new File(['x'
 const names = async (account: number, id: string) => [...(await filesKept(account, id))].map(([key, { name }]) => [key, name]);
 
 test('a new one gets an id of 8 letters and digits, each another', () => {
-  const ids = Array.from({ length: 50 }, newDraftId);
+  const ids = Array.from({ length: 50 }, newId);
   for (const id of ids) expect(id).toMatch(/^[a-z\d]{8}$/);
   expect(new Set(ids).size).toBe(50);
 });

@@ -3,6 +3,7 @@ import { computed, useId } from 'vue';
 import type { PostValues } from '../../../form/values';
 import Icon from '../../Icon.vue';
 import { useForm } from '../useForm';
+import { useOptions } from './useOptions';
 
 /** Which mod managers can install it. */
 const { values, copy } = useForm();
@@ -13,12 +14,11 @@ const MODES: { value: Mode; title: string; about: string }[] = [
   { value: 'disable_all', title: 'None', about: 'People download and install it themselves.' },
   { value: 'enable_specific', title: 'Only these', about: 'You choose.' },
 ];
-const part = computed(() => copy.value?.parts.find(({ id }) => id === 'OCMMSupport'));
-const optionsOf = (ending: string) => part.value?.fields.find(({ name }) => name === part.value!.name + ending)?.options ?? [];
-const managers = computed(() => optionsOf('[managers][]'));
+const optionsOf = useOptions('OCMMSupport');
+const managers = computed(() => optionsOf('[managers][]') ?? []);
 /** Some of them can only be chosen when GameBanana's form has a list of them. */
 const modes = computed(() => MODES.filter(({ value }) => {
-  const isOffered = !copy.value || optionsOf('[mode]').some(([one]) => one === value);
+  const isOffered = !copy.value || optionsOf('[mode]')?.some(([one]) => one === value);
   return value === 'enable_specific' ? now.value.mode === value || (isOffered && managers.value.length > 0) : isOffered;
 }));
 const turn = (manager: string) => (now.value.managers = now.value.managers.includes(manager) ? now.value.managers.filter((one) => one !== manager) : [...now.value.managers, manager]);

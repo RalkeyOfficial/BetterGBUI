@@ -18,11 +18,11 @@ vi.mock('../../src/ui/account', async () => {
 });
 vi.mock('../../src/fallback', () => ({ openLogin: () => now.login++ }));
 vi.mock('../../src/ui/form/AddForm.vue', () => ({ default: { props: ['begin'], template: '<p class="form" />' } }));
+vi.mock('../../src/form/values', async (original) => ({ ...(await original<object>()), newId: () => 'newnewne' }));
 vi.mock('../../src/form/unfinished', () => {
   const wait = () => (now.isSlow ? new Promise<void>((done) => now.give.push(done)) : Promise.resolve());
   const list = async () => (await wait(), []);
   return {
-    newDraftId: () => 'newnewne',
     claim: async (draft: string) => {
       if (now.held.has(draft)) return null;
       now.held.add(draft);

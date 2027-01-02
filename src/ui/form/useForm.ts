@@ -356,7 +356,7 @@ export function startForm({ model, account: me, draft, was, game: ofGame, isOwn,
     if (part === 'category' && category.isLost.value) return 'GameBanana no longer has this category. Choose another one.';
     return part === 'license' && textless.value === values.value.license.id && textless.value && !long.data.value ? 'The text of this license could not be loaded. Try again there, or choose another one.' : '';
   }
-  const { open, advice, whyOf, todo } = useTodo({ values, copy, said, stuckIn, refused: (of) => pictures.states[of].refused });
+  const { open, advice, whyOf, todo } = useTodo({ values, copy, account: me, said, stuckIn, refused: (of) => pictures.states[of].refused });
 
   const form: Form = { model, account: me, draft, game, values, skipped, lost, sentAt, went, copy, opening, reopen, step, said, attached, pictures, category, self, shown, go, open, advice, whyOf, todo, seen, tried, unfolded, target, asking, kept, wasKept: () => hasKept, settled, uploaded: attached.uploaded, whyStay, mayLeave, leaving, leaveNow, staying, forget };
   provide(FORM, form);

@@ -66,7 +66,7 @@ async function close(): Promise<void> {
     <template v-if="unseen.length || others.length">
       <h3 class="upd-optional">Settings that do not show on the post</h3>
       <div class="upd-folds">
-        <div v-for="part in unseen" :key="part" class="upd-fold"><button type="button" :data-parts="part" @click="edit([part])"><b>{{ PARTS[part].title }}</b><span :class="{ muted: !PARTS[part].filled(values) }">{{ shown(part) }}</span><Icon name="pencil" /></button></div>
+        <div v-for="part in unseen" :key="part" class="upd-fold"><button type="button" :data-parts="part" @click="edit([part])"><b>{{ PARTS[part].title }}</b><span :class="{ muted: !PARTS[part].filled(values, copy) }">{{ shown(part) }}</span><Icon name="pencil" /></button></div>
         <div v-for="one in others" :key="one.id" class="upd-fold"><button type="button" :data-parts="one.id" @click="edit([one.id])"><b>{{ nameOfPart(one.id, copy) }}</b><span :class="{ muted: !(one.id in values.plain) }">{{ one.original ? 'As GameBanana has it' : shownOf(one.id) }}</span><Icon name="pencil" /></button></div>
       </div>
     </template>

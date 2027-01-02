@@ -27,7 +27,7 @@ const field = FIELDS[props.part];
 const isOpen = computed(() => props.boxed || isMain(props.part, copy.value));
 const isMissing = computed(() => open.value.includes(props.part));
 const better = computed(() => advice.value.find(({ part }) => part === props.part)?.why ?? '');
-const isFilled = computed(() => info.filled(values.value));
+const isFilled = computed(() => info.filled(values.value, copy.value));
 /** Something else is open here, such as what GameBanana said. */
 const isOpenStill = computed(() => todo.value.some(({ id }) => id === props.part));
 const mark = computed(() => (isMissing.value ? 'needed' : better.value ? 'wanted' : isOpenStill.value || (props.boxed && !isFilled.value) ? undefined : 'done'));

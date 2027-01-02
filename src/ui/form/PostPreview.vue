@@ -13,7 +13,7 @@ import { useForm } from './useForm';
 const emit = defineEmits<{ edit: [parts: PartKey[]] }>();
 const { model, values, copy, attached, category, shown } = useForm();
 
-const isFilled = (...parts: PartKey[]) => parts.some((part) => PARTS[part].filled(values.value));
+const isFilled = (...parts: PartKey[]) => parts.some((part) => PARTS[part].filled(values.value, copy.value));
 const there = (...parts: PartKey[]) => parts.filter((part) => isThere(part, values.value, copy.value));
 const filled = (list: string[]) => list.map((one) => one.trim()).filter(Boolean);
 

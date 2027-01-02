@@ -179,13 +179,13 @@ test('whose work is in it', () => {
     heading('Included Work', person('Bo', { role: 'Sound' }), person('Ann', { role: 'Font' })),
     heading('Special Thanks', person('Cy')),
   );
-  expect(others(values)).toEqual(['Ann', 'Bo']);
-  expect(others(emptyValues())).toEqual([]);
+  expect(others(values, ME.id)).toEqual(['Ann', 'Bo']);
+  expect(others(emptyValues(), ME.id)).toEqual([]);
   // The user is nobody else, also when they were added by hand.
   values.credits[1]!.people.push(me());
   values.credits[2]!.people.push(person('Sammy', { member: ME.id }), person('Di', { member: 7 }));
   expect(others(values, ME.id)).toEqual(['Ann', 'Bo', 'Di']);
-  expect(others(valuesWith(heading('Included Work', me())))).toEqual([]);
+  expect(others(valuesWith(heading('Included Work', me())), ME.id)).toEqual([]);
 });
 
 const read = (text: string) => readPeople(text).map(({ name, role, url }) => [name, role, url]);
