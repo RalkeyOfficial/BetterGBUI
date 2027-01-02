@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 import { expect, test } from 'vitest';
-import { HEADS, others, readPeople, setWho } from '../../src/form/credits';
+import { HEADS, newPerson, others, readPeople, setWho } from '../../src/form/credits';
 import { emptyValues, type Heading, type Person, type PostValues } from '../../src/form/values';
 
 const ME = { id: 1000001, name: 'Sam' };
@@ -78,6 +78,64 @@ test('without Key Authors they come first, unless the user gave that heading a n
   expect(shown(helper)).toEqual([['Key Authors', 'Sam: Code'], ['Contributors']]);
 });
 
+test('someone who goes to "Someone else made it" and back has their own rows again, where they were', () => {
+  const values = valuesWith(heading('Key Authors', person('Ann'), me('Code')), heading('Special Thanks', person('Bo'), { ...me('Testing'), url: 'https://sam.example' }, person('Cy')));
+  const before = JSON.stringify(values.credits);
+  for (const back of ['me', 'us'] as const) {
+    setWho(values, 'them', ME);
+    setWho(values, 'them', ME);
+    expect(shown(values)).toEqual([['Key Authors', 'Ann'], ['Special Thanks', 'Bo', 'Cy']]);
+    // Nothing of it is sent or kept in the draft.
+    expect(JSON.stringify(values)).not.toMatch(/Sam|Code|Testing|sam\.example/);
+    setWho(values, back, ME);
+    expect(JSON.stringify(values.credits)).toBe(before);
+  }
+});
+
+test('what comes back finds its place among what changed meanwhile', () => {
+  const values = valuesWith(heading('Key Authors', person('Ann'), person('Bo'), me('Code')), heading('Contributors', me('Testing')), heading('Included Work', person('Cy')));
+  setWho(values, 'them', ME);
+  values.credits[0]!.people = [newPerson({ name: 'Ann' })];
+  values.credits = values.credits.filter((one) => one.name !== 'Contributors').reverse();
+  setWho(values, 'us', ME);
+  expect(shown(values)).toEqual([['Included Work', 'Cy'], ['Contributors', 'Sam: Testing'], ['Key Authors', 'Ann', 'Sam: Code']]);
+  // Another object with the same credits, as after taking out what has no place on the form any more.
+  setWho(values, 'them', ME);
+  const other = reactive({ ...values });
+  setWho(other, 'us', ME);
+  expect(shown(other)).toEqual([['Included Work', 'Cy'], ['Contributors', 'Sam: Testing'], ['Key Authors', 'Ann', 'Sam: Code']]);
+});
+
+test('someone who put themselves under another heading comes back there, and once', () => {
+  const values = valuesWith(heading('Key Authors', person('Ann')), heading('Contributors', me('Code')));
+  setWho(values, 'them', ME);
+  setWho(values, 'us', ME);
+  expect(shown(values)).toEqual([['Key Authors', 'Ann'], ['Contributors', 'Sam: Code']]);
+  // Removed by hand.
+  values.credits[1]!.people = [];
+  setWho(values, 'me', ME);
+  expect(shown(values)).toEqual([['Key Authors', 'Sam', 'Ann'], ['Contributors']]);
+});
+
+test('nothing comes back twice, or in another post', () => {
+  const values = valuesWith(heading('Key Authors', me('Code')), heading('Contributors'));
+  setWho(values, 'them', ME);
+  const other = valuesWith(heading('Key Authors', person('Ann')));
+  setWho(other, 'us', ME);
+  expect(shown(other)).toEqual([['Key Authors', 'Sam', 'Ann']]);
+  values.credits[1]!.people.push(person('sam', { member: ME.id, role: 'Icons' }));
+  setWho(values, 'me', ME);
+  expect(shown(values)).toEqual([['Key Authors', 'Sam: Icons'], ['Contributors']]);
+  setWho(values, 'us', ME);
+  expect(shown(values)).toEqual([['Key Authors', 'Sam: Icons', ''], ['Contributors']]);
+});
+
+test('without the number of the user, names typed by hand are not theirs', () => {
+  const values = valuesWith(heading('Key Authors', person('Ann', { role: 'Models' }), person('Bo')));
+  setWho(values, 'them', { id: 0, name: '' });
+  expect(shown(values)).toEqual([['Key Authors', 'Ann: Models', 'Bo']]);
+});
+
 test('whose work is in it', () => {
   const values = valuesWith(
     heading('Key Authors', me()),
@@ -111,8 +169,13 @@ test.each([
   ['Jean-Luc - hand-made', 'Jean-Luc', 'hand-made', ''],
   ['Ann - models, textures - and icons', 'Ann', 'models, textures - and icons', ''],
   ['Doe, Jane\tTextures', 'Doe, Jane', 'Textures', ''],
-  ['Doe, Jane; Textures', 'Doe, Jane', 'Textures', ''],
-  ['Doe, Jane - Textures', 'Doe, Jane', 'Textures', ''],
+  // One line has nothing to compare with, and the page asks for a comma.
+  ['Ann, Art -- more', 'Ann', 'Art -- more', ''],
+  ['Ann, Art; icons', 'Ann', 'Art; icons', ''],
+  ['Ann -- Art, icons', 'Ann', 'Art, icons', ''],
+  ['Ann | Art | https://x.example', 'Ann', 'Art', 'https://x.example'],
+  ['Ann|Art|https://x.example', 'Ann', 'Art', 'https://x.example'],
+  ['| Ann | Art |', 'Ann', 'Art', ''],
   // Links anywhere.
   ['https://ann.example Ann, Textures', 'Ann', 'Textures', 'https://ann.example'],
   ['https://ann.example, Ann, Textures', 'Ann', 'Textures', 'https://ann.example'],
@@ -127,6 +190,26 @@ test.each([
   ['Ann (https://ann.example/a_(b)), Textures', 'Ann', 'Textures', 'https://ann.example/a_(b)'],
   ['Ann ( https://ann.example ) icons', 'Ann', 'icons', 'https://ann.example'],
   ['Ann, https://', 'Ann', 'https://', ''],
+  ['Ann (https://x.example) Textures, icons', 'Ann', 'Textures, icons', 'https://x.example'],
+  ['Ann https://x.example Textures\tIcons', 'Ann', 'Textures, Icons', 'https://x.example'],
+  ['Doe Jane https://x.example; Art', 'Doe Jane', 'Art', 'https://x.example'],
+  ['Ann (models, textures)', 'Ann (models, textures)', '', ''],
+  ['Ann (Art | Code), icons', 'Ann (Art | Code)', 'icons', ''],
+  ['Ann (see, https://x.example), icons', 'Ann (see,)', 'icons', 'https://x.example'],
+  ['Ann, icons from https://x.example and sounds', 'Ann', 'icons from and sounds', 'https://x.example'],
+  ['Ann (site: https://x.example) - Textures', 'Ann (site:)', 'Textures', 'https://x.example'],
+  ['Ann, Art, "https://x.example"', 'Ann', 'Art', 'https://x.example'],
+  ["Ann 'https://x.example' Art", 'Ann', 'Art', 'https://x.example'],
+  ['Ann, “https://x.example”, Art', 'Ann', 'Art', 'https://x.example'],
+  ['Ann,"github.com/ann",Art', 'Ann', 'Art', 'https://github.com/ann'],
+  ['Ann - github.com/ann - Art', 'Ann', 'Art', 'https://github.com/ann'],
+  // No links.
+  ['Ann, Awww.so nice', 'Ann', 'Awww.so nice', ''],
+  ['Ann, made the v2.psd/png files', 'Ann', 'made the v2.psd/png files', ''],
+  ['Ann, node.js/react code', 'Ann', 'node.js/react code', ''],
+  ['Ann, ftp://x.example/a', 'Ann', 'ftp://x.example/a', ''],
+  ['Ann, ftp://www.x.example/a', 'Ann', 'ftp://www.x.example/a', ''],
+  ['Ann, see github.com/ann', 'Ann', 'see github.com/ann', ''],
   ['[Ann](https://ann.example) - Textures', 'Ann', 'Textures', 'https://ann.example'],
   ['Ann, www.ann.example', 'Ann', '', 'https://www.ann.example'],
   ['Ann, github.com/ann', 'Ann', '', 'https://github.com/ann'],
@@ -168,6 +251,8 @@ test('a list of people, one on each line', () => {
 });
 
 test('what stands between name and work on every line is what counts', () => {
+  expect(read('Doe, Jane; Textures\nAnn; Models')).toEqual([['Doe, Jane', 'Textures', ''], ['Ann', 'Models', '']]);
+  expect(read('Doe, Jane | Textures\nAnn | Models')).toEqual([['Doe, Jane', 'Textures', ''], ['Ann', 'Models', '']]);
   expect(read('Doe, Jane - Textures\nAnn - Models, icons')).toEqual([['Doe, Jane', 'Textures', ''], ['Ann', 'Models, icons', '']]);
   // Otherwise it is the first on each line.
   expect(read('Igor Pavlov, 7-Zip - to open files\nAnn - Models, icons\nBo, Sound')).toEqual([['Igor Pavlov', '7-Zip - to open files', ''], ['Ann', 'Models, icons', ''], ['Bo', 'Sound', '']]);

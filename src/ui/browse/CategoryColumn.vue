@@ -8,7 +8,7 @@ const withEmpty = ref(false);
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import { allCategories, type Category, loadCategories, rememberPath } from '../../api/games';
 import { viewHref } from '../../mode';
 import { sectionOf } from '../../nav/sections';
@@ -70,6 +70,9 @@ const href = (path: Category[]) =>
 const wanted = ref('');
 const everything = shallowRef<Category[][]>([]);
 const searching = ref(false);
+/** Stops the search through all categories. */
+let turn = new AbortController();
+onBeforeUnmount(() => turn.abort());
 const text = computed(() => wanted.value.trim().toLowerCase());
 const canFind = computed(() => text.value || kids.value.length > 12 || (!here.value && kids.value.some((c) => c.inside)));
 const matches = (category: Category) => category.name.toLowerCase().includes(text.value) && (category.count > 0 || withEmpty.value);
@@ -79,6 +82,8 @@ const found = computed(() => everything.value.filter((path) => matches(path.at(-
 watch(
   () => [props.model, props.game, here.value?.id],
   () => {
+    turn.abort();
+    searching.value = false;
     wanted.value = '';
     everything.value = [];
   },
@@ -88,20 +93,27 @@ const deep = computed(() => text.value.length > 1 && !here.value);
 watch(deep, async (now) => {
   if (!now || searching.value || everything.value.length) return;
   searching.value = true;
+  const { signal } = (turn = new AbortController());
   await new Promise((resolve) => setTimeout(resolve, 300));
+  if (signal.aborted) return;
   if (!deep.value) return void (searching.value = false);
   const { model, game } = props;
   try {
     const roots = await loadCategories(model, { game }, 'a_to_z', true);
-    await allCategories(model, roots, (paths) => {
-      if (model !== props.model || game !== props.game) return;
-      paths.forEach((path) => rememberPath(model, path));
-      everything.value = [...everything.value, ...paths];
-    });
+    if (signal.aborted) return;
+    await allCategories(
+      model,
+      roots,
+      (paths) => {
+        paths.forEach((path) => rememberPath(model, path));
+        everything.value = [...everything.value, ...paths];
+      },
+      signal,
+    );
   } catch {
-    everything.value = kids.value.map((category) => [category]);
+    if (!signal.aborted) everything.value = kids.value.map((category) => [category]);
   }
-  searching.value = false;
+  if (!signal.aborted) searching.value = false;
 });
 
 const column = useTemplateRef('column');

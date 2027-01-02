@@ -1,12 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { earlierNeeds, findMembers, findNeeds, tagsFor } from '../../src/form/suggest';
-import { madeOld } from '../../src/queries/changes';
+import { after, madeOld } from '../../src/queries/changes';
 import { queryClient } from '../../src/queries/client';
-import { keys } from '../../src/queries/keys';
 import { json, stubFetch } from './fetch';
 
 afterEach(() => {
   queryClient.clear();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -80,7 +80,15 @@ test('members by name', async () => {
   expect(await findMembers('nobody', signal)).toEqual([]);
 });
 
-test.each([['a page instead of an answer', page('<html>Log in</html>')], ['an error', page('', 500)], ['something else', page('"no"')]])('%s is no list of members or tags', async (_, reply) => {
+test.each([
+  ['a page instead of an answer', page('<html>Log in</html>')],
+  ['an error', page('', 500)],
+  ['a text', page('"no"')],
+  ['a refusal', page({ _sErrorCode: 'ACCESS_DENIED', _sErrorMessage: 'Log in' })],
+  ['another list', page({ All: ['Blender'] })],
+  ['a list of texts', page(['Blender'])],
+  ['a set without lists', page({ All: { Style: 'Blender' } })],
+])('%s is no list of members or tags', async (_, reply) => {
   stubFetch({ '/responders/us': reply, '/responders/sar': reply });
   await expect(findMembers('ann', signal)).rejects.toThrow('GameBanana');
   await expect(tagsFor(5)).rejects.toThrow('GameBanana');
@@ -114,6 +122,14 @@ test('tags are asked once for each category, and again after a failure', async (
   }
 });
 
+test('what cannot be read is left out of the tags', async () => {
+  stubFetch({ '/responders/sar': page({ All: { Style: ['Custom', 5, null, ['x'], ''], Odd: 'text', None: null }, More: ['Blender'], Empty: [] }) });
+  expect(await tagsFor(30)).toEqual([['Style', ['Style: Custom']]]);
+  queryClient.clear();
+  stubFetch({ '/responders/sar': page({ All: [], More: { Style: [] } }) });
+  expect(await tagsFor(30)).toEqual([]);
+});
+
 const profile = (id: number, ...needs: unknown[]) => json({ _idRow: id, _sName: `Post ${id}`, _aRequirements: needs });
 const LATEST = 'Member/5/Submissions/Sublog';
 
@@ -137,11 +153,13 @@ test('requirements of the five latest posts that can have them, each once', asyn
 });
 
 test('earlier requirements are remembered until the member posts something', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   const fetch = stubFetch({ [LATEST]: () => answer([post('Mod', 2, 'A')]), 'Mod/2/ProfilePage': profile(2, ['Loader', '']) });
   await earlierNeeds(5);
+  vi.setSystemTime(Date.now() + 5 * 60_000);
   await earlierNeeds(5);
   expect(fetch).toHaveBeenCalledTimes(2);
-  await madeOld([keys.member(5)]);
+  await madeOld(after.posted('Mod', 7, 5));
   await earlierNeeds(5);
   expect(fetch).toHaveBeenCalledTimes(4);
 });

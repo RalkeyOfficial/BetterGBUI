@@ -1,5 +1,5 @@
 import { ApiError, pageGet } from '../api/client';
-import { count, nameFrom } from '../api/entries';
+import { count, nameFrom, text as textOf } from '../api/entries';
 import { searchList } from '../api/lists';
 import { loadPost } from '../api/post';
 import { sublog } from '../api/profileLists';
@@ -43,40 +43,48 @@ async function readNeeds(member: number, signal: AbortSignal): Promise<{ name: s
   }
   return [...found.values()];
 }
-/** The requirements of a member's five latest posts that can have them, the newest first. Kept until they post something. */
+/** The requirements of a member's five latest posts that can have them, the newest first. Kept until they post something, or for ten minutes after the last use. */
 export const earlierNeeds = (member: number): Promise<{ name: string; url: string }[]> =>
-  queryClient.fetchQuery({ queryKey: [...keys.member(member), 'earlier needs'], queryFn: asks((signal) => readNeeds(member, signal)) });
+  queryClient.fetchQuery({ queryKey: [...keys.member(member), 'earlier needs'], queryFn: asks((signal) => readNeeds(member, signal)), staleTime: Infinity });
 
 /** Asks what GameBanana's own forms ask. It calls its JSON a page, and says `false` for nothing. */
-async function askForm(name: string, params: Record<string, string>, signal: AbortSignal): Promise<object> {
+async function askForm(name: string, params: Record<string, string>, signal: AbortSignal): Promise<Record<string, unknown>> {
   const said = await pageGet(`responders/${name}?${new URLSearchParams(params)}`, { signal });
   signal.throwIfAborted();
-  let answer: unknown;
+  let answer: any;
   try {
     answer = JSON.parse(said);
   } catch {
     throw new ApiError('shape');
   }
+  if (answer?._sErrorCode) throw new ApiError('http', 200, textOf(answer._sErrorMessage), String(answer._sErrorCode));
   if (answer && typeof answer !== 'object') throw new ApiError('shape');
-  return answer || [];
+  return answer || {};
 }
 
 /** Members whose name starts with this. Rejects when the signal stops it. */
 export async function findMembers(text: string, signal: AbortSignal): Promise<{ id: number; name: string }[]> {
   const name = text.trim();
   if (name.length < LEAST) return [];
-  const rows = Object.values(await askForm('us', { name }, signal));
-  return rows.map((row) => ({ id: count(row?.[0]), name: nameFrom(row?.[1]) })).filter((one) => one.id && one.name);
+  const rows = Object.values<any>(await askForm('us', { name }, signal));
+  const found = rows.map((row) => ({ id: count(row?.[0]), name: nameFrom(row?.[1]) })).filter((one) => one.id && one.name);
+  if (rows.length && !found.length) throw new ApiError('shape');
+  return found;
 }
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const isNothing = (value: unknown) => isObject(value) && !Object.keys(value).length;
 
 /** The library of tags for a category, 0 for none yet. Each tag is written as it is sent, so it starts with its group: "Software Used: Blender" in "Software Used". */
 export const tagsFor = (category: number): Promise<[group: string, tags: string[]][]> =>
   kept(keys.kept('tags', category), async (signal) => {
-    const sets = Object.values(await askForm('sar', { method: 'Webpage\\Generic\\Edit\\EditForm\\Tags', section: 'Mod', catid: String(category) }, signal));
+    const sets = Object.values(await askForm('sar', { method: 'Webpage\\Generic\\Edit\\EditForm\\Tags', section: 'Mod', catid: String(category) }, signal)).filter((set) => !isNothing(set));
+    const lists = sets.flatMap((set) => (isObject(set) && !Array.isArray(set) ? Object.entries(set) : [])).filter((entry): entry is [string, Record<string, unknown>] => isObject(entry[1]));
+    if (sets.length && !lists.length) throw new ApiError('shape');
     const groups = new Map<string, Set<string>>();
-    for (const [title, tags] of sets.flatMap((set) => Object.entries<unknown>(set ?? {}))) {
+    for (const [title, tags] of lists) {
       const group = nameFrom(title);
-      const names = Object.values(tags ?? {}).map(nameFrom).filter(Boolean);
+      const names = Object.values(tags).map(nameFrom).filter(Boolean);
       if (names.length) groups.set(group, new Set([...(groups.get(group) ?? []), ...names.map((name) => `${group}: ${name}`)]));
     }
     return [...groups].map(([group, tags]): [string, string[]] => [group, [...tags]]);
