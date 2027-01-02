@@ -1,16 +1,8 @@
 import { expect, test } from 'vitest';
 import { type FormCopy, readCopy } from '../../src/form/copy';
-import { cleanPage } from '../../src/form/frame';
-import { modForm, nameOf, PARTS } from '../fixtures/forms.ts';
-import { runScripts } from './forms';
+import { nameOf, PARTS } from '../fixtures/forms.ts';
+import { formPage as open } from './forms';
 
-/** The page of the form with its scripts done, after changing its HTML. */
-function open(change = (html: string) => html): Document {
-  const page = new DOMParser().parseFromString(cleanPage(change(modForm(19567))), 'text/html');
-  page.querySelector('body > script:last-of-type')!.remove();
-  runScripts(page);
-  return page;
-}
 const formOf = (page: Document) => page.querySelector<HTMLFormElement>('form.MainForm')!;
 const part = (copy: FormCopy, id: string) => copy.parts.find((one) => one.id === id)!;
 const sent = (copy: FormCopy) => copy.sends.flatMap((one) => one.entries);

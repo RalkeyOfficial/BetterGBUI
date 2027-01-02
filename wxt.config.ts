@@ -34,7 +34,7 @@ export default defineConfig({
     description: 'GameBanana, if it were modern',
     // The styles of members are on GameBanana's file servers, which only an extension may read.
     host_permissions: [`${protocol}//*.${hostname}/*`],
-    web_accessible_resources: [{ resources: ['fonts/*'], matches: [`${protocol}//${hostname}/*`] }],
+    web_accessible_resources: [{ resources: ['fonts/*', 'licenses/*'], matches: [`${protocol}//${hostname}/*`] }],
     // `AbortSignal.any` needs these versions. Without it, no request works.
     ...(browser === 'firefox'
       ? {

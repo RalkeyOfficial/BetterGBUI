@@ -1,0 +1,78 @@
+// What someone fills in for a post. It is plain data, so it can be kept as a draft.
+
+export interface Person {
+  id: string;
+  name: string;
+  role: string;
+  url: string;
+  /** Their number when they are a member. */
+  member: number;
+  me: boolean;
+}
+export interface Heading { id: string; name: string; people: Person[] }
+
+export type NeedKind = 'mod' | 'file' | 'setting' | 'other';
+export type NeedState = 'Installed' | 'Uninstalled' | 'Present' | 'Absent' | 'Enabled' | 'Disabled' | 'On' | 'Off' | 'True' | 'False';
+export interface Need { id: string; kind: NeedKind; name: string; url: string; level: '' | 'Required' | 'Recommended'; state: '' | NeedState }
+
+export interface Picture { id: string; name: string; caption: string }
+export interface PostFile { id: string; name: string; size: number; about: string; version: string }
+
+export type Right = 'yes' | 'no' | 'ask' | 'only_if_same';
+export type Area = 'art' | 'code' | 'audio' | 'concept' | 'profile';
+export type AiLevel = 'na' | 'no' | 'mi' | 'mo' | 'ma';
+
+export interface PostValues {
+  title: string;
+  category: number;
+  subtitle: string;
+  version: string;
+  /** HTML, as are the three below it. */
+  body: string;
+  asks: string;
+  notes: string;
+  install: string;
+  ratings: string[];
+  /** "None of these", which is ours. */
+  unrated: boolean;
+  port: '' | 'yes' | 'no';
+  who: '' | 'me' | 'us' | 'them';
+  /** Whether others made something in it, which is ours. */
+  others: '' | 'yes' | 'no';
+  credits: Heading[];
+  /** The numbers of studios that helped. */
+  helpers: string[];
+  license: {
+    id: string;
+    /** Who it is from, as the text says it. */
+    name: string;
+    /** HTML, only for a text of one's own. */
+    own: string;
+    /** The seven answers of the checklist. */
+    rights: (Right | '')[];
+  };
+  pictures: Picture[];
+  files: PostFile[];
+  media: string[];
+  alt: { url: string; name: string }[];
+  tags: string[];
+  needs: '' | 'yes' | 'no';
+  requirements: Need[];
+  ai: Partial<Record<Area, AiLevel>>;
+  oneclick: { mode: '' | 'enable_all' | 'disable_all' | 'enable_specific'; managers: string[] };
+  /** Settings, lists to choose one from and simple parts we do not know, by the id of their part. What is not in it stays as GameBanana has it. */
+  plain: Record<string, string>;
+}
+
+export const emptyValues = (): PostValues => ({
+  title: '', category: 0, subtitle: '', version: '',
+  body: '', asks: '', notes: '', install: '',
+  ratings: [], unrated: false,
+  port: '', who: '', others: '', credits: [], helpers: [],
+  license: { id: '', name: '', own: '', rights: ['', '', '', '', '', '', ''] },
+  pictures: [], files: [], media: [], alt: [], tags: [],
+  needs: '', requirements: [],
+  ai: {},
+  oneclick: { mode: '', managers: [] },
+  plain: {},
+});
