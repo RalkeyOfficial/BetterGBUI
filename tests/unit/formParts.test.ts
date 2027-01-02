@@ -131,6 +131,7 @@ test.each<[string, Partial<PostValues>, PartKey, string]>([
   ['no subtitle', { subtitle: ' ' }, 'subtitle', 'One line that says what it is, for people who only see the top of your post.'],
   ['no ratings', { unrated: false }, 'ratings', 'Say whether any of these are in it. A post with the wrong rating can be reported or withheld.'],
   ['not said whether others made something', { others: '' }, 'authors', 'Say whether anything in it is made by someone else.'],
+  ['the user is the only one under work of others', { others: 'yes', credits: [heading('Included Work', ME)] }, 'authors', 'Add what others made, with their name.'],
   ['others made something, but nobody is named', { others: 'yes', credits: [heading('Key Authors', ME), heading('Included Work', person(''))] }, 'authors', 'Add what others made, with their name.'],
   ['someone without what they made', { credits: [heading('Key Authors', ME, person('Ann'))] }, 'authors', 'Say what Ann made.'],
   ['more of them', { others: 'yes', credits: [heading('Key Authors', ME, person('Ann ')), heading('Included Work', person('Bo'), person('Cy'), person('Di'))] }, 'authors', 'Say what Ann and Bo and 2 more made.'],

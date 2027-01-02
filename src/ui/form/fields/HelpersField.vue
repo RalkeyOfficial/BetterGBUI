@@ -56,5 +56,6 @@ async function takeOut(id: string, at: number): Promise<void> {
     <template v-else-if="!all">{{ opening.is === 'loading' ? 'The studios are still being loaded.' : "The studios come with GameBanana's form, which is not there now." }}</template>
     <template v-else-if="!found.length">No studio with this name.</template>
     <template v-else-if="found.length > MOST">And {{ found.length - MOST }} more. Type more of the name to find yours.</template>
+    <template v-else>{{ found.length === 1 ? 'One studio' : `${found.length} studios` }} found.</template>
   </p>
 </template>

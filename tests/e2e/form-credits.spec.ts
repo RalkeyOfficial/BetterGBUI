@@ -411,6 +411,25 @@ test('a list that is pasted in the field for a name does not become one name', a
   await expect(head(page, 'Key Authors').locator('.add-seen')).toHaveCount(0);
   expect(await paste('Ann, Models\nBo, Sound\n')).toBe(false);
   await expect(head(page, 'Key Authors').locator('.add-seen li')).toHaveText([/^Ann\s*Models$/, /^Bo\s*Sound$/]);
+  const list = head(page, 'Key Authors').getByRole('textbox', { name: 'One per line: name, what they made or did, link' });
+  await expect(list).toBeFocused();
+  // Also when the list is there already.
+  expect(await paste('Cy\nDi')).toBe(false);
+  await expect(list).toBeFocused();
+  await expect(list).toHaveValue('Ann, Models\nBo, Sound\nCy\nDi');
+});
+
+test('the user is nobody else under a heading for work of others, and the name that was kept stays', async ({ page, server }) => {
+  server.set(`Member/${ME}/ProfilePage`, { status: 500 });
+  await goOn(page, 'credits', { others: '', credits: [heading('h1', 'Key Authors', person('a', 'Ann')), heading('h2', 'Included Work', SAM)] });
+  const asked = authors(page).getByRole('radiogroup', { name: 'Is anything in it' });
+  await asked.getByRole('radio', { name: 'Yes' }).click();
+  await expect(crew(page, 'Included Work')).toHaveCount(2);
+  await expect(crew(page, 'Included Work').nth(1).getByLabel('Name', { exact: true })).toBeFocused();
+  await page.keyboard.type('Bo');
+  await expect(asked).toHaveCount(0);
+  await who(page, 'I made it with others').check();
+  expect((await post(page, server))('SubmissionAuthors').filter(([ending]) => /names/.test(ending)).map(([, value]) => value)).toEqual(['Sam', 'Ann', 'Bo']);
 });
 
 test('whether it is a port, and where AI was used', async ({ page, server }) => {
@@ -455,6 +474,11 @@ test('studios that helped are found among thousands, without putting all of them
   await expect(helpers(page).getByText('And 2964 more. Type more of the name to find yours.')).toBeVisible();
   await find.fill('MAKE');
   await expect(found).toHaveText(['"Pixel" Makers']);
+  await expect(helpers(page).getByRole('status')).toHaveText('One studio found.');
+  await find.fill('studio 297');
+  await expect(helpers(page).getByRole('status')).toHaveText('8 studios found.');
+  await find.fill('MAKE');
+  await expect(found).toHaveCount(1);
   await found.click();
   await expect(find).toBeFocused();
   await expect(find).toHaveValue('');
@@ -571,6 +595,15 @@ test('a text of your own, with answers of your own', async ({ page, server }) =>
   await choose(page, 'MIT');
   await choose(page, 'Another license, or my own text');
   await expect(license(page).getByRole('textbox', { name: 'Text of your license' })).toHaveText('Be <nice> to it');
+  expect(await rights(page)).toEqual(['only_if_same']);
+  // Also after another step and a reload, and a license from the list still has its own.
+  await choose(page, 'Choose a license');
+  await choose(page, 'GPL 3.0');
+  expect(await rights(page)).toEqual(['yes', 'only_if_same', 'only_if_same', 'only_if_same', 'only_if_same', 'yes', 'yes']);
+  await expect.poll(async () => (await kept(page)).license.id).toBe('gpl3');
+  await page.reload({ waitUntil: 'commit' });
+  await choose(page, 'Another license, or my own text');
+  expect(await rights(page)).toEqual(['only_if_same']);
 });
 
 test('a license whose text does not load says so, can be tried again, and is never posted without it', async ({ page, server }) => {

@@ -13,7 +13,7 @@ import SegPick from './SegPick.vue';
 import { useOptions } from './useOptions';
 
 /** What others may do with it: a license with its text, and the short answers that follow from it. */
-const { values, self } = useForm();
+const { values, account, self } = useForm();
 const now = computed(() => values.value.license);
 const license = computed(() => licenseOf(now.value.id));
 const isOwn = computed(() => now.value.id === 'own');
@@ -42,7 +42,9 @@ const isOpen = computed(() => isOwn.value && rows.value.some(({ answer }) => !an
 const rightsOf = (id: string) => RIGHTS.map((_, i): Right | '' => licenseOf(id)?.rights[i] ?? '');
 function choose(event: Event): void {
   const id = (event.target as HTMLSelectElement).value;
-  Object.assign(now.value, { id, rights: rightsOf(id) });
+  const { rights, ownRights } = now.value;
+  if (isOwn.value) now.value.ownRights = rights;
+  Object.assign(now.value, { id, rights: (id === 'own' && ownRights) || rightsOf(id) });
   if (id) fillName();
 }
 /** Without a name the text is from nobody. */
@@ -64,7 +66,7 @@ const isRead = ref(false);
 const isNameless = computed(() => hasName(now.value.id) && !now.value.name.trim() && self.failed.value);
 
 const theirs = computed(() => {
-  const all = others(values.value);
+  const all = others(values.value, account);
   return all.length ? `${all.slice(0, 2).join(' and ')}${all.length > 2 ? ` and ${all.length - 2} more` : ''} in your credits ${all.length > 1 ? 'have' : 'has'} their own rules` : '';
 });
 </script>

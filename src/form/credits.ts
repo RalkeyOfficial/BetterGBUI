@@ -19,10 +19,11 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 export const newPerson = (more: Partial<Person> = {}): Person => ({ id: newId(), name: '', role: '', url: '', member: 0, me: false, ...more });
 export const newHeading = (name = '', people: Person[] = [newPerson()]): Heading => ({ id: newId(), name, people });
 
-/** The names of those whose work is in it, each once. */
-export const others = (values: PostValues): string[] => [
-  ...new Set(creditsIn(values).filter((one) => BY_OTHERS.includes(one.name)).flatMap((one) => one.people.map((person) => person.name)).filter(Boolean)),
-];
+/** The names of those whose work is in it, each once. The user, with the number of their `account`, is nobody else. */
+export const others = (values: PostValues, account = 0): string[] => {
+  const people = creditsIn(values).filter((one) => BY_OTHERS.includes(one.name)).flatMap((one) => one.people);
+  return [...new Set(people.filter((one) => one.name && !one.me && !(account && one.member === account)).map(({ name }) => name))];
+};
 
 interface Place { heading: { id: string; name: string; at: number }; at: number; person: Person }
 /** The rows of the user that were taken out, by the id of each heading that was there then. They are not in the values, so they are not sent or kept with a draft. */
@@ -53,7 +54,7 @@ function putBack(credits: Heading[]): boolean {
 /** For a user who is in the credits again by hand. */
 export const forgetMe = ({ credits }: PostValues): void => credits.forEach(({ id }) => taken.get(id)?.splice(0));
 
-/** Says who made it, and puts the user in the Key Authors or takes them out of the credits. What they typed in their own rows comes back with them. Everyone else stays as they are. */
+/** Says who made it, and puts the user in the Key Authors or takes them out of the credits. Without a name in `me`, which has to be loaded, the one they have there stays. What they typed in their own rows comes back with them. Everyone else stays as they are. */
 export function setWho(values: PostValues, who: 'me' | 'us' | 'them', me: { id: number; name: string }): void {
   const { credits } = values;
   const isMe = (one: Person) => one.me || (me.id > 0 && one.member === me.id);
@@ -77,7 +78,7 @@ export function setWho(values: PostValues, who: 'me' | 'us' | 'them', me: { id: 
       const from = credits.find(hasMe)?.people;
       makers.people.unshift(...(from?.splice(from.findIndex(isMe), 1) ?? [newPerson({ me: true })]));
     }
-    for (const one of credits.flatMap(({ people }) => people).filter(isMe)) Object.assign(one, { me: true, member: me.id, name: me.name });
+    for (const one of credits.flatMap(({ people }) => people).filter(isMe)) Object.assign(one, { me: true, member: me.id, name: me.name || one.name });
   }
   if (who === 'me') makers.people = makers.people.filter(hasPerson);
   else if (makers.people.every((one) => one.me)) makers.people.push(newPerson());
@@ -108,7 +109,7 @@ const BARE_LINK = new RegExp(either(
 const AROUND = /(["'])\n\.?\1|“ ?\n[ .]?”|‘ ?\n[ .]?’|\( ?\n[ .]?\)|\[ ?\n[ .]?\]|< ?\n[ .]?>|（ ?\n[ .]?）|【 ?\n[ .]?】/;
 /** Takes the first link out of a line. */
 function withoutLink(line: string): { rest: string; url: string } {
-  const text = line.replace(/\[([^[\]]+)\]\(([^\s()]+\.[^\s()]+)\)/, '$1 ($2)');
+  const text = line.replace(/\[([^[\]]+)\]\((?=[^\s()]+\.[^\s()])((?:[^\s()]|\([^\s()]*\))+)\)/, '$1 ($2)');
   const found = LINK.exec(text) ?? BARE_LINK.exec(text);
   if (!found) return { rest: text, url: '' };
   let link = found[0];

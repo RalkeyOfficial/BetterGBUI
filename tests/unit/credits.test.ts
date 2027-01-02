@@ -158,6 +158,14 @@ test('once the user is in the credits again by hand, what was taken out is forgo
   }
 });
 
+test('while the name of the user is not loaded, the one that was kept stays', () => {
+  const values = valuesWith(heading('Key Authors', me('Code')), heading('Contributors', person('Old', { member: ME.id })));
+  for (const who of ['us', 'them', 'me'] as const) setWho(values, who, { id: ME.id, name: '' });
+  expect(shown(values)).toEqual([['Key Authors', 'Sam: Code'], ['Contributors', 'Old']]);
+  setWho(values, 'us', ME);
+  expect(shown(values)).toEqual([['Key Authors', 'Sam: Code', ''], ['Contributors', 'Sam']]);
+});
+
 test('without the number of the user, names typed by hand are not theirs', () => {
   const values = valuesWith(heading('Key Authors', person('Ann', { role: 'Models' }), person('Bo')));
   setWho(values, 'them', { id: 0, name: '' });
@@ -173,6 +181,11 @@ test('whose work is in it', () => {
   );
   expect(others(values)).toEqual(['Ann', 'Bo']);
   expect(others(emptyValues())).toEqual([]);
+  // The user is nobody else, also when they were added by hand.
+  values.credits[1]!.people.push(me());
+  values.credits[2]!.people.push(person('Sammy', { member: ME.id }), person('Di', { member: 7 }));
+  expect(others(values, ME.id)).toEqual(['Ann', 'Bo', 'Di']);
+  expect(others(valuesWith(heading('Included Work', me())))).toEqual([]);
 });
 
 const read = (text: string) => readPeople(text).map(({ name, role, url }) => [name, role, url]);
@@ -245,6 +258,8 @@ test.each([
   ['Ann www.x.example', 'Ann', '', 'https://www.x.example'],
   ['Ann www.x.example/a Textures, icons', 'Ann', 'Textures, icons', 'https://www.x.example/a'],
   ['[Ann](x.example/a) - Textures', 'Ann', 'Textures', 'https://x.example/a'],
+  ['[Ann](https://a.example/x_(y)) - Art', 'Ann', 'Art', 'https://a.example/x_(y)'],
+  ['[Ann](a.example/x_(y)/z), Art', 'Ann', 'Art', 'https://a.example/x_(y)/z'],
   ['[Ann](www.x.example)', 'Ann', '', 'https://www.x.example'],
   ['Ann (Paint.NET)', 'Ann (Paint.NET)', '', ''],
   ['Ann (made the v2.psd/png files)', 'Ann (made the v2.psd/png files)', '', ''],

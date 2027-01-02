@@ -1,5 +1,5 @@
 import type { FormCopy } from '../../form/copy';
-import { BY_OTHERS } from '../../form/credits';
+import { others } from '../../form/credits';
 import { licenseOf } from '../../form/licenses';
 import { type AiLevel, type Area, emptyValues, type PostValues } from '../../form/values';
 import { CHOOSE_AGAIN, creditsIn, GONE, halfCredits, halfLicense, halfNeeds, MEDIA, needsIn, refusal } from '../../form/write';
@@ -148,8 +148,7 @@ const lockedIn = (copy: FormCopy) => copy.parts.filter((one) => one.locked);
 
 function adviseCredits(values: PostValues): string {
   const groups = creditsIn(values);
-  const hasOthers = groups.some((one) => BY_OTHERS.includes(one.name));
-  if (values.who && !hasOthers && values.others !== 'no') return values.others === 'yes' ? 'Add what others made, with their name.' : 'Say whether anything in it is made by someone else.';
+  if (values.who && !others(values).length && values.others !== 'no') return values.others === 'yes' ? 'Add what others made, with their name.' : 'Say whether anything in it is made by someone else.';
   const bare = groups.flatMap((one) => one.people).filter((one) => !one.role && !one.me).map((one) => one.name);
   return bare.length ? `Say what ${bare.slice(0, 2).join(' and ')}${bare.length > 2 ? ` and ${bare.length - 2} more` : ''} made.` : '';
 }

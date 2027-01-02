@@ -71,6 +71,8 @@ export interface PostValues {
     own: string;
     /** The seven answers of the checklist. */
     rights: (Right | '')[];
+    /** Those with a text of one's own, kept while another license is chosen. Ours, and never sent. */
+    ownRights?: (Right | '')[];
   };
   pictures: Picture[];
   files: PostFile[];

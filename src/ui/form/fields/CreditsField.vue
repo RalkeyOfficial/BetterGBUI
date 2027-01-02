@@ -69,10 +69,13 @@ const answer = (who: PostValues['who']) => who && setWho(values.value, who, self
 const isClick = ref(false);
 function sayOthers(answer: PostValues['others']): void {
   values.value.others = answer;
-  if (answer !== 'yes' || credits.value.some(({ name }) => BY_OTHERS.includes(name.trim()))) return;
-  const one = newHeading('Included Work');
-  credits.value.push(one);
-  if (isClick.value) void focusOn(`${rowOf(one.people[0]!.id)} input`);
+  if (answer !== 'yes') return;
+  const found = credits.value.find(({ name }) => BY_OTHERS.includes(name.trim()));
+  if (found?.people.some((one) => !isMe(one))) return;
+  const one = newPerson();
+  if (found) found.people.push(one);
+  else credits.value.push(newHeading('Included Work', [one]));
+  if (isClick.value) void focusOn(`${rowOf(one.id)} input`);
 }
 
 function addHeading(name: string): void {
@@ -125,6 +128,7 @@ function onPaste(event: ClipboardEvent, to: Heading): void {
   if (!/\S\s*[\r\n]\s*\S/.test(text) || (event.target as Element).matches('textarea')) return;
   event.preventDefault();
   to.pasted = [to.pasted?.trimEnd(), text.trim()].filter(Boolean).join('\n');
+  void focusOn(`${rowOf(to.id)} .upd-paste textarea`);
 }
 
 /** In another list it is a new element, so the focus has to go there. */
@@ -185,7 +189,7 @@ function byKey(order: Order, id: string, event: KeyboardEvent): void {
       <button v-for="[head, about] in free" :key="head" type="button" @click="addHeading(head)"><b><Icon name="plus" />{{ head }}</b><small>{{ about }}</small></button>
       <button type="button" @click="addHeading('')"><b><Icon name="plus" />Your own</b><small>Any name you want</small></button>
     </div>
-    <template v-if="!others(values).length">
+    <template v-if="!others(values, account).length">
       <h4 class="add-sub">Is anything in it made by someone else?</h4>
       <p class="upd-about">Models, textures, sounds, code or programs. Also when they are free to use.</p>
       <CardPick :modelValue="values.others" label="Is anything in it made by someone else?" :options="OTHERS" @pointerdown="isClick = true" @keydown="isClick = false" @update:modelValue="sayOthers" />
