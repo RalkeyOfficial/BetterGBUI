@@ -1,7 +1,7 @@
 import { plainText } from '../nav/html';
-import type { FormCopy, FormPart } from './copy';
+import type { FormCopy, FormField, FormPart } from './copy';
 import { licenseOf } from './licenses';
-import type { NeedState, Person, PostValues } from './values';
+import type { NeedState, PostValues } from './values';
 
 // Puts what someone filled in in the copy of GameBanana's form. A part without a value stays exactly as the form has it.
 
@@ -11,14 +11,24 @@ export interface Uploaded {
   files: Map<string, { row: string; receipt: string }>;
 }
 
+/** Something filled in cannot be sent. Has a reason for people by the id of each part of GameBanana it is about. */
+export class NoPlace extends Error {
+  constructor(readonly parts: Record<string, string>) {
+    super(Object.values(parts).join(' '));
+  }
+}
+const GONE = 'GameBanana has no place for this on its form right now.';
+const CHOOSE_AGAIN = 'Choose again, because this one is no longer there.';
+
 type Entries = [string, string][];
+/** What to send, a reason why that is not possible, or nothing to leave the part as it is. */
+type Result = Entries | string | null;
 interface Input { values: PostValues; texts: { license: string }; done: Uploaded }
 /** A part with a place of its own in our values. Its fields go by what comes after the name of the part. */
 interface Known {
   /** The fields that have to be there. */
   fields: string[];
-  /** Nothing leaves the part as it is. */
-  write(part: FormPart, input: Input): Entries | null;
+  write(part: FormPart, input: Input): Result;
 }
 
 const NOT_CHOSEN = '< select >';
@@ -45,52 +55,77 @@ function row(part: FormPart, values: Record<string, string>): Entries {
 }
 const rows = (part: FormPart, list: Record<string, string>[]) => (list.length ? list.flatMap((one) => row(part, one)) : null);
 
+const isChoice = (field: FormField) => field.options.length > 0 || !['text', 'hidden'].includes(field.kind);
+
+/** What was ticked, in the order of the form. A field to type in keeps our order. */
+function inOrder(part: FormPart, ending: string, values: string[]): string[] {
+  const field = part.fields.find((one) => one.name === part.name + ending);
+  if (!field || !isChoice(field)) return values;
+  const place = (value: string) => field.options.findIndex(([one]) => one === value);
+  return [...new Set(values)].sort((a, b) => place(a) - place(b));
+}
+
 const filledIn = (list: string[]) => list.map((one) => one.trim()).filter(Boolean);
 
 const html = (of: (values: PostValues) => string): Known => ({ fields: [''], write: (part, { values }) => (of(values) ? withValues(part, { '': of(values) }) : null) });
 const line = (of: (values: PostValues) => string) => html((values) => of(values).trim());
-const list = (of: (values: PostValues) => string[]): Known => ({ fields: ['[]'], write: (part, { values }) => rows(part, filledIn(of(values)).map((one) => ({ '[]': one }))) });
+const list = (of: (values: PostValues) => string[]): Known => ({ fields: ['[]'], write: (part, { values }) => rows(part, inOrder(part, '[]', filledIn(of(values))).map((one) => ({ '[]': one }))) });
 
-function writeCredits(part: FormPart, { values }: Input): Entries | null {
-  const named = (people: Person[]) => people.filter((one) => one.name.trim());
-  const groups = values.credits.filter((one) => named(one.people).length);
+function writeCredits(part: FormPart, { values }: Input): Result {
+  const groups = values.credits
+    .map(({ name, people }) => ({ name: name.trim(), people: people.map((one) => ({ ...one, name: one.name.trim(), role: one.role.trim(), url: one.url.trim() })).filter((one) => one.name || one.role || one.url || one.member) }))
+    .filter((one) => one.people.length);
+  const reasons = [
+    ...(groups.every((one) => one.name) ? [] : ['Give every heading a name.']),
+    ...(groups.every((one) => one.people.every((person) => person.name)) ? [] : ['Give everyone in the credits a name.']),
+  ];
+  if (reasons.length) return reasons.join(' ');
   return rows(part, groups.flatMap(({ name, people }, i) => [
-    { [`[${i + 1}][group_name]`]: name.trim() },
-    ...named(people).map((one) => {
-      const fields = [one.member ? String(one.member) : '', one.name.trim(), one.member ? '' : one.url.trim(), one.role.trim()];
+    { [`[${i + 1}][group_name]`]: name },
+    ...people.map((one) => {
+      const fields = [one.member ? String(one.member) : '', one.name, one.member ? '' : one.url, one.role];
       return Object.fromEntries(PERSON.map((ending, at) => [`[${i + 1}]${ending}`, fields[at]!]));
     }),
   ]));
 }
 
-function writeNeeds(part: FormPart, { values }: Input): Entries | null {
+function writeNeeds(part: FormPart, { values }: Input): Result {
   if (values.needs === 'no') return null;
   /** GameBanana counts its choices from 1. */
   const choice = (choices: string[], chosen: string) => (chosen ? String(choices.indexOf(chosen) + 1) : NOT_CHOSEN);
-  return rows(part, values.requirements.filter((one) => one.name.trim()).map((one) => {
-    const fields = [one.name.trim(), one.url.trim(), choice(LEVELS, one.level), choice(STATES, one.kind === 'other' ? '' : one.state)];
+  // The choices of a new row are filled in by themselves, so only what was typed counts.
+  const needs = values.requirements.map((one) => ({ ...one, name: one.name.trim(), url: one.url.trim() })).filter((one) => one.name || one.url);
+  if (needs.some((one) => !one.name)) return 'Give every requirement a name.';
+  return rows(part, needs.map((one) => {
+    const fields = [one.name, one.url, choice(LEVELS, one.level), choice(STATES, one.kind === 'other' ? '' : one.state)];
     return Object.fromEntries(NEED.map((ending, at) => [ending, fields[at]!]));
   }));
 }
 
-/** The text of the license, or nothing when none was chosen. */
+const hasText = (html: string) => plainText(html) !== '' || new DOMParser().parseFromString(html, 'text/html').querySelector('img, iframe, video, audio, embed, object') !== null;
+
+/** The text of the license, or nothing when there is none. */
 function textOf({ values: { license }, texts }: Input): string {
   if (!license.id) return '';
-  if (license.id === 'own') return plainText(license.own) && license.own;
+  if (license.id === 'own') return hasText(license.own) ? license.own : '';
   // GameBanana would fill in another license.
   if (!texts.license) throw new Error(`The text of the license ${license.id} is missing.`);
   return texts.license;
 }
 
-function writeChecklist(part: FormPart, input: Input): Entries | null {
+function writeLicense(part: FormPart, input: Input): Result {
+  const text = textOf(input);
+  if (text) return withValues(part, { '': text });
+  return input.values.license.id ? 'Write or paste the text of your license.' : null;
+}
+
+function writeChecklist(part: FormPart, input: Input): Result {
   if (!textOf(input)) return null;
   const { id, rights } = input.values.license;
   const answers = licenseOf(id)?.rights ?? [];
-  const box = part.fields.find((one) => one.name === `${part.name}[_bIsEnabled]`);
-  return withValues(part, {
-    '[_bIsEnabled]': box?.options[0]?.[0],
-    ...Object.fromEntries(RIGHTS.map((ending, i) => [ending, rights[i] || answers[i]])),
-  });
+  const ticked = part.fields.find((one) => one.name === `${part.name}[_bIsEnabled]`)?.options[0]?.[0];
+  if (ticked === undefined) return GONE;
+  return withValues(part, { '[_bIsEnabled]': ticked, ...Object.fromEntries(RIGHTS.map((ending, i) => [ending, rights[i] || answers[i]])) });
 }
 
 /** What GameBanana gave for an upload. Leaving one out would post something else than what is on screen. */
@@ -101,15 +136,14 @@ function given<T>(uploads: Map<string, T>, { id, name }: { id: string; name: str
 }
 const fieldsOf = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
 
-/** The list of programs, which is only there when the game has any. */
-const managersIn = (part: FormPart) => part.fields.find((one) => one.kind === 'check' || one.kind === 'many');
-
-function writeOneClick(part: FormPart, { values: { oneclick: { mode, managers } } }: Input): Entries | null {
+function writeOneClick(part: FormPart, { values: { oneclick: { mode, managers } } }: Input): Result {
   if (!mode) return null;
   const chosen = withValues(part, { '[mode]': mode });
   if (mode !== 'enable_specific') return chosen;
-  const field = managersIn(part);
-  return field ? [...chosen.filter(([name]) => name !== field.name), ...managers.map((one): [string, string] => [field.name, one])] : null;
+  // The list is only there when the game has managers.
+  const name = `${part.name}[managers][]`;
+  if (!part.fields.some((one) => one.name === name)) return GONE;
+  return [...chosen.filter(([sent]) => sent !== name), ...inOrder(part, '[managers][]', managers).map((one): [string, string] => [name, one])];
 }
 
 const KNOWN: Record<string, Known> = {
@@ -123,7 +157,7 @@ const KNOWN: Record<string, Known> = {
   WhoIsTheCreator: line(({ who }) => who && String(who !== 'them')),
   SubmissionAuthors: { fields: ['[1][group_name]', ...PERSON.map((ending) => `[1]${ending}`)], write: writeCredits },
   ContributingStudios: list((values) => values.helpers),
-  License: { fields: [''], write: (part, input) => (textOf(input) ? withValues(part, { '': textOf(input) }) : null) },
+  License: { fields: [''], write: writeLicense },
   LicenseChecklist: { fields: ['[_bIsEnabled]', ...RIGHTS], write: writeChecklist },
   Screenshots: {
     fields: [''],
@@ -165,31 +199,52 @@ function isSimple({ fields }: FormPart): boolean {
 }
 const isKnown = (part: FormPart) => part.id in KNOWN || (SETTINGS.includes(part.id) && isSimple(part));
 
-function writePlain(part: FormPart, value: string | undefined): Entries | null {
-  if (value === undefined || !isSimple(part)) return null;
-  return withValues(part, { '': part.fields[0]!.kind === 'text' ? value.trim() : value });
+function writePlain(part: FormPart, value: string): Result {
+  if (!isSimple(part)) return value.trim() ? GONE : null;
+  const { name, kind } = part.fields[0]!;
+  return [[name, kind === 'text' ? value.trim() : value]];
 }
 
-/** Everything to send, in the order of the form. Throws when something would be left out without anyone knowing. */
+const partOf = (copy: FormCopy, id: string) => copy.parts.find((one) => one.id === id);
+/** Stands in for a part that is not there, to find out whether something was filled in for it. */
+const missing = (id: string): FormPart => ({ id, title: '', about: '', required: false, locked: false, name: '', fields: [], sends: [] });
+
+const hasFields = (part: FormPart, endings: string[]) => part.name !== '' && !part.locked && endings.every((ending) => part.fields.some((one) => one.name === part.name + ending));
+/** Whether GameBanana's own page could send this too. */
+const canBeSent = (part: FormPart) => ([name, value]: [string, string]) => {
+  const field = part.fields.find((one) => one.name === name);
+  return !field || !isChoice(field) || field.options.some(([one]) => one === value) || part.sends.some((one) => one[0] === name && one[1] === value);
+};
+
+/** Everything to send, in the order of the form. Throws `NoPlace` when something that was filled in cannot be in it. */
 export function write(copy: FormCopy, values: PostValues, texts: { license: string }, done: Uploaded): [string, string][] {
   const input = { values, texts, done };
-  return copy.sends.flatMap(({ part: id, entries }) => {
-    const part = copy.parts.find((one) => one.id === id);
-    if (!part) return entries;
-    const known = KNOWN[part.id];
-    return (known ? known.write(part, input) : writePlain(part, values.plain[part.id])) ?? entries;
-  });
+  const changed = new Map<string, Entries>();
+  const reasons: Record<string, string> = {};
+  const put = (part: FormPart, result: Result, fields: string[] = []) => {
+    if (result === null) return;
+    if (typeof result === 'string') reasons[part.id] = result;
+    else if (!hasFields(part, fields)) reasons[part.id] = GONE;
+    else if (!result.every(canBeSent(part))) reasons[part.id] = CHOOSE_AGAIN;
+    else changed.set(part.id, result);
+  };
+  for (const [id, known] of Object.entries(KNOWN)) {
+    const part = partOf(copy, id) ?? missing(id);
+    put(part, known.write(part, input), known.fields);
+  }
+  for (const [id, value] of Object.entries(values.plain)) {
+    const part = partOf(copy, id) ?? missing(id);
+    if (!(id in KNOWN)) put(part, writePlain(part, value));
+  }
+  if (Object.keys(reasons).length) throw new NoPlace(reasons);
+  return copy.sends.flatMap(({ part, entries }) => changed.get(part ?? '') ?? entries);
 }
 
 /** Parts that the page must have and know, or that are required and unknown to us. Not empty means GameBanana's own form. */
 export function strange(copy: FormCopy): string[] {
   const limits: Record<string, unknown> = { Screenshots: copy.pictures, Files: copy.files };
-  const isGood = (id: string) => {
-    const part = copy.parts.find((one) => one.id === id);
-    return part?.name && limits[id] !== null && KNOWN[id]!.fields.every((ending) => part.fields.some((one) => one.name === part.name + ending));
-  };
   return [
-    ...Object.keys(KNOWN).filter((id) => !isGood(id)),
+    ...Object.entries(KNOWN).filter(([id, { fields }]) => limits[id] === null || !hasFields(partOf(copy, id) ?? missing(id), fields)).map(([id]) => id),
     ...copy.parts.filter((one) => one.required && !isKnown(one)).map((one) => one.id),
   ];
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { type FormCopy, readCopy } from '../../src/form/copy';
 import { emptyValues, type Heading, type Need, type Person, type PostValues } from '../../src/form/values';
-import { strange, unknown, type Uploaded, write } from '../../src/form/write';
+import { NoPlace, strange, unknown, type Uploaded, write } from '../../src/form/write';
 import { nameOf } from '../fixtures/forms.ts';
 import { formPage } from './forms';
 
@@ -38,7 +38,7 @@ test('nothing in the values or the copy is changed by it', () => {
 });
 
 const HEADINGS: Heading[] = [
-  { id: '1', name: 'Nobody', people: [person(''), person(' ', { role: 'Art' })] },
+  { id: '1', name: 'Nobody', people: [person(''), person(' ', { me: true })] },
   { id: '2', name: ' Key Authors ', people: [person('Mika', { member: 501, url: 'https://gamebanana.com/members/501', role: ' Models ', me: true }), person('')] },
   { id: '3', name: 'Included Work', people: [person(' Ann <3 ', { url: 'ann.example/work' }), person('Bo', { role: 'Sound' })] },
 ];
@@ -52,7 +52,7 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
   ['how it was made', { notes: '<p>Notes</p>' }, 'DevNotes', [['', '<p>Notes</p>']]],
   ['how to install it', { install: '<p>Unzip</p>' }, 'InstallationInstructions', [['', '<p>Unzip</p>']]],
   ['a category', { category: 30395 }, 'Category', [['', '19567'], ['_chld', '30395']]],
-  ['ratings', { ratings: ['cp', 'ps'] }, 'ContentRatings', [['[]', 'cp'], ['[]', 'ps']]],
+  ['ratings, in the order of the form', { ratings: ['ps', 'cp', 'ps'] }, 'ContentRatings', [['[]', 'cp'], ['[]', 'ps']]],
   ['a port', { port: 'yes' }, 'Ported', [['', 'true']]],
   ['no port', { port: 'no' }, 'Ported', [['', 'false']]],
   ['made by me', { who: 'me' }, 'WhoIsTheCreator', [['', 'true']]],
@@ -65,7 +65,7 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
     ['[2][author_userids][]', ''], ['[2][author_names][]', 'Ann <3'], ['[2][author_offsite_urls][]', 'ann.example/work'], ['[2][author_roles][]', ''],
     ['[2][author_userids][]', ''], ['[2][author_names][]', 'Bo'], ['[2][author_offsite_urls][]', ''], ['[2][author_roles][]', 'Sound'],
   ]],
-  ['studios that helped', { helpers: ['12', '13'] }, 'ContributingStudios', [['[]', '12'], ['[]', '13']]],
+  ['studios that helped, in the order of the form', { helpers: ['13', '12'] }, 'ContributingStudios', [['[]', '12'], ['[]', '13']]],
   ['pictures, in our order', { pictures: [{ id: 'b', name: 'b.png', caption: ' The "first" <level> ' }, { id: 'a', name: 'a.png', caption: '' }] }, 'Screenshots', [
     ['', JSON.stringify(json(['_sCaption', 'The "first" <level>'], ['_sTicketId', 'ticket-b'], ['_sCaption', ''], ['_sTicketId', 'ticket-a']))],
   ]],
@@ -79,7 +79,7 @@ const CASES: [what: string, values: Partial<PostValues>, part: string, entries: 
   ['other sources', { alt: [{ url: ' https://a.example/mod.zip ', name: ' Mirror ' }, { url: '', name: ' ' }, { url: 'https://b.example', name: '' }] }, 'AlternateFileSources', [
     ['[_aUrls][]', 'https://a.example/mod.zip'], ['[_aDescriptions][]', 'Mirror'], ['[_aUrls][]', 'https://b.example'], ['[_aDescriptions][]', ''],
   ]],
-  ['tags', { tags: ['Made with: Blender', ' cute ', ''] }, 'Tags', [['[]', 'Made with: Blender'], ['[]', 'cute']]],
+  ['tags, in our order', { tags: ['Made with: Blender', ' cute ', ''] }, 'Tags', [['[]', 'Made with: Blender'], ['[]', 'cute']]],
   ['requirements', { needs: 'yes', requirements: [need('XXMI'), need(' '), need(' Bloom ', { kind: 'setting', url: 'a.example ', level: 'Recommended', state: 'False' }), need('16 GB', { kind: 'other', level: '' })] }, 'Requirements', [
     ['[_aDescriptions][]', 'XXMI'], ['[_aUrls][]', ''], ['[_aActions][]', '1'], ['[_aActionRecommendations][]', '1'],
     ['[_aDescriptions][]', 'Bloom'], ['[_aUrls][]', 'a.example'], ['[_aActions][]', '2'], ['[_aActionRecommendations][]', '10'],
@@ -99,13 +99,12 @@ test.each(CASES)('%s: only that part is different', (_, values, part, entries) =
 test.each<[string, Partial<PostValues>]>([
   ['what is only ours', { unrated: true, others: 'yes', needs: 'no' }],
   ['requirements after saying that it needs nothing', { needs: 'no', requirements: [need('XXMI')] }],
-  ['requirements without a name', { needs: 'yes', requirements: [need(''), need('  ', { url: 'https://a.example' })] }],
+  ['requirements in which nothing was typed', { needs: 'yes', requirements: [need(''), need('  ', { url: ' ', level: 'Recommended', state: 'Absent', kind: 'file' })] }],
   ['headings without people', { credits: HEADINGS.slice(0, 1) }],
   ['empty rows', { media: [''], tags: [' '], alt: [{ url: '', name: '' }] }],
   ['lines with only spaces', { title: ' ', subtitle: '  ', version: ' ' }],
   ['no license, with answers left over', license('', { rights: ['no', 'no', 'no', 'no', 'no', 'no', 'no'] })],
-  ['a license of one\'s own without a text', license('own', { own: '<p> </p>', rights: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] })],
-  ['a part that is locked or not there', { plain: { AnalyticsToggle: 'true', Gone: '1' } }],
+  ['a part that is not there, without a value', { plain: { AnalyticsToggle: '', Gone: ' ' } }],
 ])('%s: as the form has it', (_, values) => {
   expect(sent(values)).toEqual(sent({}));
 });
@@ -138,15 +137,29 @@ test('a picture or file that was not uploaded is never left out in silence', () 
   expect(() => sent({ files: [{ id: 'new', name: 'new.zip', size: 1, about: '', version: '' }] })).toThrow('new.zip');
 });
 
-const MANAGERS = (html: string) => html.replace(/(<fieldset id="OCMMSupport"[^]*?)<\/ul>/, `$1</ul><ul class="OCMMSupportManagerList">${['7', '8', '9'].map((id) => `<li><label><input type="checkbox" name="${nameOf('OCMMSupport')}[managers][]" value="${id}">Manager ${id}</label></li>`).join('')}</ul>`);
+const MANAGERS = (html: string) => html.replace(/(<fieldset id="OCMMSupport"[^]*?)<\/ul>/, `$1<li><input type="radio" id="OCMMSupportMode_enable_specific" name="${nameOf('OCMMSupport')}[mode]" value="enable_specific"><label for="OCMMSupportMode_enable_specific">Only selected mod managers</label>
+  <ul class="CheckboxList OCMMSupportManagerList IsHidden">${['mm7', 'mm8', 'mm9'].map((id) => `<li><input type="checkbox" id="OCMMSupportManager_${id}" name="${nameOf('OCMMSupport')}[managers][]" value="${id}"><label for="OCMMSupportManager_${id}">Manager ${id}</label></li>`).join('')}</ul></li></ul>`);
 
 test('only some programs can be chosen when the form has a list of them', () => {
-  const values: Partial<PostValues> = { oneclick: { mode: 'enable_specific', managers: ['7', '9'] } };
   const from = copyOf(MANAGERS);
-  expect(sent(values, from)).toEqual(formWith({ OCMMSupport: [['[mode]', 'enable_specific'], ['[managers][]', '7'], ['[managers][]', '9']] }, from));
-  expect(sent({ oneclick: { mode: 'enable_all', managers: ['7'] } }, from)).toEqual(formWith({ OCMMSupport: [['[mode]', 'enable_all']] }, from));
-  expect(sent(values)).toEqual(sent({}));
+  expect(sent({ oneclick: { mode: 'enable_specific', managers: ['mm9', 'mm7'] } }, from)).toEqual(formWith({ OCMMSupport: [['[mode]', 'enable_specific'], ['[managers][]', 'mm7'], ['[managers][]', 'mm9']] }, from));
+  expect(sent({ oneclick: { mode: 'enable_all', managers: ['mm7'] } }, from)).toEqual(formWith({ OCMMSupport: [['[mode]', 'enable_all']] }, from));
 });
+
+/** What `write` says about the parts it cannot fill in. */
+function refused(values: Partial<PostValues>, from: FormCopy = copy): Record<string, string> {
+  try {
+    sent(values, from);
+  } catch (error) {
+    if (error instanceof NoPlace) return error.parts;
+    throw error;
+  }
+  return {};
+}
+const GONE = 'GameBanana has no place for this on its form right now.';
+const AGAIN = 'Choose again, because this one is no longer there.';
+const NAMES = 'Give everyone in the credits a name.';
+const credits = (name: string, ...people: Person[]): Partial<PostValues> => ({ credits: [{ id: 'h', name, people }] });
 
 test('fields keep the order of the form', () => {
   const from = copyOf((html) => html.replace(/(<input class="Url" name="\w+\[_aUrls\]\[\]" type="text" value=""\/>)(<input class="Description"[^>]*>)/, '$2$1'));
@@ -157,6 +170,50 @@ test('fields keep the order of the form', () => {
 
 const added = (body: string, kind = 'OptionalInput', id = 'NewThing') => (html: string) => html.replace('<fieldset id="Version"', `<fieldset id="${id}" class="${kind}"><legend><span class="Title">New</span></legend>${body}</fieldset>$&`);
 const without = (id: string) => (html: string) => html.replace(new RegExp(`<fieldset id="${id}"[^]*?</fieldset>`), '');
+const LOCKED = (html: string) => added('You must unlock this.', 'OptionalInput RestrictedInput', 'Status')(without('Status')(html));
+const TWO = (html: string) => added('<input type="hidden" name="new[a]" value="0"><input type="hidden" name="new[b]" value="0">', 'OptionalInput', 'Status')(without('Status')(html));
+
+test.each<[string, (html: string) => string]>([['is not there', without('Status')], ['is locked', LOCKED], ['has two fields', TWO]])('a private post never goes out when Access %s', (_, change) => {
+  const from = copyOf(change);
+  expect(refused({ plain: { Status: '2' } }, from)).toEqual({ Status: GONE });
+  expect(sent({}, from)).toEqual(from.sends.flatMap((one) => one.entries));
+});
+
+test.each<[string, Partial<PostValues>, Record<string, string>, ((html: string) => string)?]>([
+  ['a title', { title: 'A' }, { Name: GONE }, without('Name')],
+  ['tags', { tags: ['cute'] }, { Tags: GONE }, without('Tags')],
+  ['tags when they are locked', { tags: ['cute'] }, { Tags: GONE }, (html) => html.replace(/(<fieldset id="Tags" class=")/, '$1RestrictedInput ')],
+  ['a category without its field', { category: 5 }, { Category: GONE }, (html) => html.replaceAll('_chld"', '_child"')],
+  ['a license', license('gpl3'), { License: GONE, LicenseChecklist: GONE }, (html) => without('License')(without('LicenseChecklist')(html))],
+  ['a checklist that cannot be turned on', license('gpl3'), { LicenseChecklist: GONE }, (html) => html.replace(/type="checkbox" (name="\w+\[_bIsEnabled\]")/, 'type="hidden" $1')],
+  ['a role that has no field', credits('H', person('A', { role: 'Art' })), { SubmissionAuthors: GONE }, (html) => html.replaceAll('[author_roles]', '[author_jobs]')],
+  ['programs without a list of them', { oneclick: { mode: 'enable_specific', managers: ['mm7'] } }, { OCMMSupport: GONE }],
+  ['a program that is gone', { oneclick: { mode: 'enable_specific', managers: ['mm7', 'mm1'] } }, { OCMMSupport: AGAIN }, MANAGERS],
+  ['a jam that is gone', { plain: { Jam: '20' } }, { Jam: AGAIN }],
+  ['a rating that is gone', { ratings: ['cp', 'zz'] }, { ContentRatings: AGAIN }],
+  ['a studio that is gone', { helpers: ['99'] }, { ContributingStudios: AGAIN }],
+  ['a studio when there are none left', { helpers: ['11'] }, { ContributingStudios: AGAIN }, (html) => html.replace(/(<select name="\w+\[\]" multiple[^>]*>)[^]*?<\/select>/, '$1</select>')],
+  ['a word for a requirement that is gone', { needs: 'yes', requirements: [need('XXMI')] }, { Requirements: AGAIN }, (html) => html.replace('<option value="1">Installed</option>', '')],
+  ['a license of one\'s own without a text', license('own', { own: '<p>&nbsp;</p>' }), { License: 'Write or paste the text of your license.' }],
+  ['a requirement with only an address', { needs: 'yes', requirements: [need('XXMI'), need(' ', { url: 'a.example' })] }, { Requirements: 'Give every requirement a name.' }],
+  ['someone with only an address', credits('H', person('A'), person(' ', { url: 'a.example' })), { SubmissionAuthors: NAMES }],
+  ['someone with only a role', credits('H', person('', { role: 'Art' })), { SubmissionAuthors: NAMES }],
+  ['a member without a name', credits('H', person('', { member: 5 })), { SubmissionAuthors: NAMES }],
+  ['a heading without a name', credits(' ', person('A')), { SubmissionAuthors: 'Give every heading a name.' }],
+  ['a heading and someone in it without a name', credits('', person('', { role: 'Art' })), { SubmissionAuthors: `Give every heading a name. ${NAMES}` }],
+])('%s: it says so and sends nothing', (_, values, parts, change) => {
+  expect(refused(values, copyOf(change))).toEqual(parts);
+});
+
+test('everything without a place is named at once', () => {
+  expect(refused({ title: 'A', plain: { Jam: '20', Gone: '1' }, ...credits('', person('A')) })).toEqual({ Jam: AGAIN, Gone: GONE, SubmissionAuthors: 'Give every heading a name.' });
+});
+
+test('a license with only a picture or a video has a text', () => {
+  for (const own of ['<p><img src="https://a.example/1.png"></p>', '<video src="https://a.example/1.mp4"></video>']) {
+    expect(sent(license('own', { own }))).toContainEqual([nameOf('License'), own]);
+  }
+});
 
 test('the form as it is now has nothing strange and nothing unknown', () => {
   expect(strange(copy)).toEqual([]);
@@ -195,12 +252,19 @@ test.each<[string, string, [string, string][]]>([
   ['a list', '<select name="new"><option value="1">One</option><option value="2" selected>Two</option></select>', [['new', '1']]],
   ['a line of text', '<input type="text" name="new" value="old" maxlength="20">', [['new', '1']]],
   ['a choice', '<div class="AdvancedElement_Switch"><ul><li data-value="0">No</li><li data-value="1">Yes</li></ul><input type="hidden" name="new" value="0"></div>', [['new', '1']]],
+  ['a name between brackets', '<select name="new[mode]"><option value="0">No</option><option value="1">Yes</option></select>', [['new[mode]', '1']]],
   ['a choice with nothing chosen', '<label><input type="radio" name="new" value="0">No</label><label><input type="radio" name="new" value="1">Yes</label>', [['new', '1']]],
 ])('an optional part with %s can be shown and filled in', (_, body, entries) => {
   const from = copyOf(added(body));
   expect(unknown(from)).toEqual({ simple: [from.parts.find((one) => one.id === 'NewThing')], other: [] });
   expect(sent({}, from)).toEqual(from.sends.flatMap((one) => one.entries));
   expect(sent({ plain: { NewThing: '1' } }, from)).toEqual(from.sends.flatMap((one) => (one.part === 'NewThing' ? entries : one.entries)));
+});
+
+test('a choice that starts without a value can stay that way', () => {
+  const from = copyOf(added('<div class="AdvancedElement_Switch"><ul><li data-value="1">Yes</li></ul><input type="hidden" name="new" value=""></div>'));
+  expect(sent({ plain: { NewThing: '' } }, from)).toEqual(sent({}, from));
+  expect(refused({ plain: { NewThing: '2' } }, from)).toEqual({ NewThing: AGAIN });
 });
 
 test('a line of text we do not know is trimmed, and can be made empty', () => {
@@ -218,7 +282,7 @@ test.each([
   const from = copyOf(added(body));
   expect(unknown(from)).toEqual({ simple: [], other: [from.parts.find((one) => one.id === 'NewThing')] });
   expect(sent({}, from)).toEqual(from.sends.flatMap((one) => one.entries));
-  expect(sent({ plain: { NewThing: '9' } }, from)).toEqual(sent({}, from));
+  expect(refused({ plain: { NewThing: '9' } }, from)).toEqual({ NewThing: GONE });
 });
 
 test('a part that is locked or has nothing to fill in is not unknown', () => {

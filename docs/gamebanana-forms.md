@@ -54,6 +54,7 @@ What is between brackets comes after the name of the part.
 - `SubmissionAuthors`: for each group, counted from 1, `[1][group_name]`, and for each person in it `[1][author_userids][]`, `[1][author_names][]`, `[1][author_offsite_urls][]` and `[1][author_roles][]`. A member has a user id and no address. A new form starts with Key Authors, Original Authors, Contributors and Special Thanks, each with one empty person.
 - `Requirements`: `[_aDescriptions][]`, `[_aUrls][]`, `[_aActions][]` (1 Required, 2 Recommended) and `[_aActionRecommendations][]` (1 Installed, 2 Uninstalled, 3 Present, 4 Absent, 5 Enabled, 6 Disabled, 7 On, 8 Off, 9 True, 10 False). Without a choice these two send the text `< select >`.
 - `LicenseChecklist`: `[_bIsEnabled]` with `true` when it is ticked, and `[_aOptions][0]` to `[7]` with `yes`, `no`, `ask`, and for 2 to 5 also `only_if_same`. They are: download and install it, share it on other sites, share a changed version on GameBanana, the same elsewhere, use parts of it in something on GameBanana, the same elsewhere, use it commercially, and use it in adult content. The first is always `yes` and is not sent. The one for commercial use starts as `no`, the others as `ask`.
+- `OCMMSupport`: `[mode]` is a choice of `enable_all`, `disable_all` and, when the game has managers, `enable_specific`. Inside that third choice stands a list of boxes to tick, `[managers][]`, one for each manager. The value is `mm` with the number of the tool, such as `mm21814` for `/tools/21814`. Seen in the form to edit a tool.
 
 ## The parts
 
@@ -99,7 +100,7 @@ How many each kind has: Mod 39, Tool 36, Sound 35, Script 23, Spray 34, Model 39
 | `PortfolioToggle` | Mod, Model, WiP, Tutorial | No | Needs the unlock Portfolio |
 | `DownloadLogMode` | Mod, Tool, Sound, Spray, Model, WiP | No | Needs the unlock Download Logs |
 | `PaidContent` | Mod, Tool, Sound, Spray, Model, WiP | No | `free`, which it starts as, `freemium` or `paid` |
-| `OCMMSupport` | Mod, Tool, Sound, Spray, Model, WiP | No | `[mode]` with `enable_all`, `disable_all` or `enable_specific`. Nothing is chosen at the start. The last one and the list of managers are only there when the game has managers |
+| `OCMMSupport` | Mod, Tool, Sound, Spray, Model, WiP | No | `[mode]` with `enable_all`, `disable_all` or `enable_specific`. Nothing is chosen at the start. The last one and the list of managers are only there when the game has managers, see above |
 | `Homepage` | Tool | No | One line of at most 100 letters |
 | `DownloadPage` | Tool | No | One line of at most 100 letters |
 | `Icon` | Tool, Game | No | As pictures, one of 32 x 32 px |
